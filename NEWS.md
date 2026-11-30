@@ -6,16 +6,33 @@ unchanged and gives the same results.
 ## Performance
 
 - `venn_abers()`, `cross_venn_abers()`, `venn_abers_regression()` and
-  `cross_venn_abers_regression()` fit about two and a half to three times
-  faster when most calibration predictions are distinct: the isotonic scans
-  compute their cross products inline, and binary fits count events per
-  distinct probability from cumulative sums. Results are bitwise unchanged.
+  `cross_venn_abers_regression()` fit about two and a half to five times
+  faster when most calibration predictions are distinct, from about 10,000
+  calibration rows on: about two and a half to three times for the regression
+  calibrators and three to five times for binary and multiclass fits. The
+  gain depends on the platform; it is largest where R function calls cost
+  more, as on Linux x86_64. The isotonic scans compute their cross products
+  inline, and binary fits count events per distinct probability from
+  cumulative sums. Results are bitwise unchanged.
 - `predict()` for `cross_venn_abers_regression()` fits, and regression
   postprocessing that averages an inner ensemble, now average the fold
   results for all rows at once instead of row by row. Results are bitwise
-  unchanged; predictions are 25 to 85 times faster. Large predictions need
-  more memory: with one million rows and five folds, the peak process memory
-  of `predict()` rises by about a third.
+  unchanged; predictions are 25 to 85 times faster, depending on the number
+  of folds. Large predictions need more memory: with one million rows and
+  five folds, the peak process memory of `predict()` rises by 30 to 45
+  percent, depending on the platform.
+- `calibrated_workflow()` resampling and tuning at usual sizes (a few
+  thousand rows) take about as long as before, because the model fit,
+  preprocessing and tuning dominate the run time. Regression workflows with
+  Cross calibration resample about a quarter faster through the faster
+  `predict()`.
+- Fits with 10,000 to 100,000 calibration rows can reach a higher peak
+  process memory than in 1.0.0, up to about a third (about 10 to 40 MB). The
+  faster scans create far fewer short-lived R objects, so R's garbage
+  collector runs less often during the fit and collects unused memory later,
+  up to R's vector heap trigger (64 MB at start-up in R 4.6; see `?Memory` and
+  `R_VSIZE`). The memory a fit keeps is unchanged, and fits with a million or
+  more rows peak no higher than in 1.0.0.
 
 ## Documentation
 
