@@ -114,6 +114,21 @@ behaviour/platform/performance evidence, and rerun it before release. Old green
 runs cannot certify changed code. This local build does not complete any of
 the later platform or Linux benchmark gates.
 
+**Text-only correction.** A new candidate is a text-only correction of the
+previous candidate when the file hashes of both archives (`contents.csv`, or
+computed from the two tarballs) differ only in `DESCRIPTION`, `NEWS.md`,
+`inst/CITATION`, `inst/WORDLIST` and `build/partial.rdb`, and the two
+`DESCRIPTION` files differ only in `Title`, `Description` and the fields the
+build sets (`Packaged`). Then the performance comparison and the
+counter-comparisons are carried over from the previous candidate: the release
+log names that candidate's commit and archive hash, the commands of the
+comparison and their output. Everything that checks identity, Rd,
+`DESCRIPTION` or NEWS reruns on the new candidate: build, `R CMD INSTALL`,
+`--as-cran`, `verify.R`, the suite, the package acceptance, the tool tests, the
+local archive comparison and, on CI, the matrix and the archive comparison. If
+the comparison shows any other difference, stop before any rerun and record the
+finding for a decision; do not start the long reruns on your own.
+
 ## Minor checkpoint (1.x)
 
 Before each 1.x minor candidate, record in the release log
