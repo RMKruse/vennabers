@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd with tools/build-readme.R. Edit README.Rmd. -->
 
-# vennabers
+# ![vennabers — Classification and regression calibration in R](man/figures/vennabers-header.svg)
 
 <!-- badges: start -->
 

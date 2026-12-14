@@ -9,7 +9,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
                       fig.path = "man/figures/README-", dpi = 96)
 ```
 
-# vennabers
+# ![vennabers — Classification and regression calibration in R](man/figures/vennabers-header.svg)
 
 <!-- badges: start -->
 [![CRAN status](https://www.r-pkg.org/badges/version/vennabers)](https://CRAN.R-project.org/package=vennabers)

@@ -1,4 +1,4 @@
-# vennabers
+# ![vennabers — Classification and regression calibration in R](reference/figures/vennabers-header.svg) {#vennabers}
 
 <!-- badges: start -->
 [![CRAN status](https://www.r-pkg.org/badges/version/vennabers)](https://CRAN.R-project.org/package=vennabers)
