@@ -182,10 +182,14 @@ jobs:
           for run in "$RUNNER_TEMP"/runs/part-*; do
             if [ -e "$run/measurements.csv" ]; then runs+=("$run"); fi
           done
+          # The combiner exits nonzero when a part failed or missed cases;
+          # run.md is still kept with the summary.
           set -o pipefail
+          status=0
           Rscript --vanilla tools/performance-comparison.R --combine "$RUNNER_TEMP/combined/summary" "${runs[@]}" |
-            tee -a "$GITHUB_STEP_SUMMARY"
+            tee -a "$GITHUB_STEP_SUMMARY" || status=$?
           mv "$RUNNER_TEMP/run.md" "$RUNNER_TEMP/combined/run.md"
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

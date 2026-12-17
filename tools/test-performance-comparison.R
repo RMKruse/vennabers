@@ -203,21 +203,79 @@ stopifnot(identical(shared_quick$lines, expected), identical(shared_quick$status
                   file.path(v09_full$out, "v09-candidate-tuned-ensemble-full.rds"))),
   !is.na(pc_parse_time(readLines(file.path(v09_quick$out, "v09-candidate-ovo-holdout-full.time")))),
   grepl("Unknown part", paste(runner("new", 0)$lines, collapse = " ")))
+# The catalog of expected cases matches what the runner runs per part and size.
+ran <- function(result, part, library) pc_runner_cases(grep(paste0("-", library, "-"), result$lines, value = TRUE), part)
+stopifnot(identical(pc_expected_cases("shared", FALSE), ran(shared_full, "shared", "previous")),
+  identical(pc_expected_cases("shared", TRUE), ran(shared_quick, "shared", "previous")),
+  identical(pc_expected_cases("v09", FALSE), ran(v09_full, "v09", "candidate")),
+  identical(pc_expected_cases("v09", TRUE), ran(v09_quick, "v09", "candidate")))
+
+# A first pass ignores a BENCH_CASES filter inherited from the caller; a
+# remeasurement runs only its flagged cases, on both releases.
+run_from_starter <- function(part, cases = NULL) {
+  context <- modifyList(part_context(FALSE, part = part), list(tools = tools, dir = tempfile()))
+  context$cases <- cases
+  command <- pc_runner_command(context, part)
+  env <- command$env
+  env[startsWith(env, "PATH=")] <- paste0("PATH=", shQuote(paste(stub, Sys.getenv("PATH"), sep = ":")))
+  lines <- suppressWarnings(system2("sh", command$args, stdout = TRUE, stderr = TRUE, env = env))
+  unlink(context$dir, recursive = TRUE)
+  lines
+}
+Sys.setenv(BENCH_CASES = "binary-grid")
+stale_shared <- run_from_starter("shared")
+stale_v09 <- run_from_starter("v09")
+flagged <- run_from_starter("shared", c("binary-grid", "ovo-fixed"))
+Sys.unsetenv("BENCH_CASES")
+stopifnot(identical(length(grep("^(done|FAILED) shared-previous-", stale_shared)), 12L),
+  identical(length(grep("^(done|FAILED) shared-candidate-", stale_shared)), 12L),
+  identical(length(grep("^done v09-previous-", stale_v09)), 17L),
+  identical(length(grep("^done v09-candidate-", stale_v09)), 17L),
+  identical(flagged, paste("done", labels("shared", c("binary-grid", "ovo-fixed")))))
 unlink(c(stub, shared_quick$out, shared_full$out, v09_quick$out, v09_full$out, shared_some$out, v09_some$out),
        recursive = TRUE)
 
+# The full catalog: 9 new, 64 performance, 12 shared and 17 v09 cases; a smoke
+# run keeps the documented exclusions (the tuned cases of shared and v09).
+catalog <- lapply(stats::setNames(nm = pc_parts), pc_expected_cases, quick = FALSE)
+smoke_catalog <- lapply(stats::setNames(nm = pc_parts), pc_expected_cases, quick = TRUE)
+stopifnot(identical(lengths(catalog), c(new = 9L, performance = 64L, shared = 12L, v09 = 17L)),
+  identical(lengths(smoke_catalog), c(new = 9L, performance = 64L, shared = 6L, v09 = 16L)),
+  !any(vapply(catalog, anyDuplicated, 0L) > 0L), identical(catalog$new, pc_new_cases$case),
+  all(utils::read.csv(file.path(tools, "performance-comparison-examples", "performance", "output", "plan.csv"))$case %in%
+        catalog$performance),
+  all(c("workflow_pair_10_cross_full", "regression_cross_epsilon01", "3_cross_ovo_brier_p2",
+        "workflow_ovr_frozen_encoded", "workflow_regression_cross_full") %in% catalog$performance))
+
+# Coverage compares the cases measured on each release with the expected ones
+# as sets: an empty part misses every case on both releases, a case measured
+# only on one release is missing on the other, and a duplicate does not hide
+# an omission.
+measured <- function(previous, candidate) {
+  data.frame(case = c(previous, candidate), library = rep(c("previous", "candidate"), c(length(previous), length(candidate))),
+             run = 1L, metric = "fit_seconds", value = 1, unit = "seconds")
+}
+stopifnot(identical(pc_missing_cases(pc_empty_long()[-1L], c("a", "b")),
+                    list(previous = c("a", "b"), candidate = c("a", "b"))),
+  identical(pc_missing_cases(measured(c("a", "b"), "a"), c("a", "b")), list(previous = character(), candidate = "b")),
+  identical(pc_missing_cases(measured(c("a", "a", "b"), c("a", "b", "c")), c("a", "b", "c")),
+            list(previous = "c", candidate = character())),
+  identical(pc_missing_cases(measured(c("b", "a", "x"), c("a", "b")), c("a", "b")),
+            list(previous = character(), candidate = character())))
+
 # The starter runs the runner from the repository root with its own Rscript
-# first on PATH, only the part's cases, and BENCH_QUICK under --quick.
+# first on PATH, only the part's cases, and BENCH_QUICK under --quick. A first
+# pass sets BENCH_CASES empty, so an inherited filter never applies.
 command <- pc_runner_command(part_context(FALSE, part = "shared"), "shared")
 stopifnot(identical(command$args, c(shQuote("/t/run-benchmarks-v09.sh"), shQuote("/o/candidate-lib"),
                                     shQuote("/o/previous-lib"), shQuote("/deps"), shQuote("/o/shared/output"),
                                     "shared")),
   identical(command$env, c(paste0("PATH=", shQuote(paste(R.home("bin"), Sys.getenv("PATH"), sep = .Platform$path.sep))),
-                           "BENCH_QUICK=0")),
+                           "BENCH_QUICK=0", "BENCH_CASES=")),
   identical(pc_runner_command(part_context(TRUE, quick = TRUE, part = "v09"), "v09")$env[[2L]], "BENCH_QUICK=1"),
   identical(pc_runner_command(part_context(TRUE, part = "v09"), "v09")$args[[6L]], "v09"),
   identical(pc_runner_command(c(part_context(TRUE, part = "shared"), list(cases = c("binary-grid", "ovo-fixed"))),
-                              "shared")$env, c(command$env, "BENCH_CASES=binary-grid,ovo-fixed")),
+                              "shared")$env, c(command$env[1:2], "BENCH_CASES=binary-grid,ovo-fixed")),
   identical(pc_runner_cases(c("done shared-previous-binary-grid", "FAILED shared-candidate-binary-grid",
                               "FAILED shared-previous-ovo-fixed", "FAILED shared-candidate-ovo-fixed",
                               "FAILED v09-candidate-ovo-holdout-full", "Unknown part: x"), "shared", "FAILED"),
@@ -438,8 +496,67 @@ stopifnot(identical(cases, "x"), identical(length(seen), 3L),
   identical(status$cases, "x"), identical(status$exit, "0"),
   is.null(pc_read_keys(file.path(stage, "new", "status.csv"))$cases),
   identical(none, character()), !dir.exists(file.path(quick_stage, "new-remeasure")))
+# The stub measured none of the nine new cases: the first pass is incomplete.
+first_status <- pc_read_keys(file.path(stage, "new", "status.csv"))
+stopifnot(identical(first_status$exit, "1"),
+  identical(first_status$missing_previous, paste(pc_new_cases$case, collapse = ";")),
+  identical(first_status$missing_candidate, first_status$missing_previous),
+  identical(status$missing_previous, ""), identical(status$missing_candidate, ""))
 run_part_new <- original$run
 read_part_new <- original$read
+
+# Coverage in the part result: shared lacks binary-grid on the candidate and
+# its remeasurement lacks the flagged case on the previous release; v09 still
+# runs after it and is complete. The run exits nonzero and the summary names
+# the missing case with its release.
+original <- list(run_shared = run_part_shared, read_shared = read_part_shared,
+                 run_v09 = run_part_v09, read_v09 = read_part_v09)
+ran_parts <- character()
+run_part_shared <- function(context) {
+  ran_parts <<- c(ran_parts, if (length(context$cases)) "shared-remeasure" else "shared")
+  list(exit = 0L, failed_cases = character())
+}
+read_part_shared <- function(dir) {
+  if (endsWith(dir, "-remeasure")) return(data.frame(part = "shared", measured("ivap-fixed", character())))
+  cases <- pc_expected_cases("shared", FALSE)
+  long <- measured(cases, setdiff(cases, "binary-grid"))
+  long$value[long$case == "ivap-fixed" & long$library == "candidate"] <- 2
+  data.frame(part = "shared", long)
+}
+run_part_v09 <- function(context) {
+  ran_parts <<- c(ran_parts, "v09")
+  list(exit = 0L, failed_cases = character())
+}
+read_part_v09 <- function(dir) {
+  data.frame(part = "v09", measured(pc_expected_cases("v09", FALSE), pc_expected_cases("v09", FALSE)))
+}
+coverage <- tempfile()
+dir.create(coverage)
+context <- part_context(FALSE)
+context$dir <- NULL
+for (part in c("shared", "v09")) suppressMessages(pc_run_with_remeasure(part, context, coverage))
+shared_status <- pc_read_keys(file.path(coverage, "shared", "status.csv"))
+again_status <- pc_read_keys(file.path(coverage, "shared-remeasure", "status.csv"))
+v09_status <- pc_read_keys(file.path(coverage, "v09", "status.csv"))
+pc_write_keys(c(kind("Linux", "x86_64", c("shared", "v09"), FALSE),
+                pc_read_keys(file.path(examples, "run.csv"))[-(1:5)]), file.path(coverage, "run.csv"))
+summary <- suppressMessages(pc_summarize(coverage))
+run <- pc_read_keys(file.path(coverage, "run.csv"))
+stopifnot(identical(ran_parts, c("shared", "shared-remeasure", "v09")),
+  identical(shared_status$exit, "1"), identical(shared_status$missing_previous, ""),
+  identical(shared_status$missing_candidate, "binary-grid"),
+  identical(again_status$cases, "ivap-fixed"), identical(again_status$exit, "1"),
+  identical(again_status$missing_previous, ""), identical(again_status$missing_candidate, "ivap-fixed"),
+  identical(v09_status$exit, "0"), identical(v09_status$missing_previous, ""),
+  identical(run$missing_candidate_shared, "binary-grid"), identical(run$missing_candidate_remeasure_shared, "ivap-fixed"),
+  identical(run$missing_previous_v09, ""),
+  "- Failed: shared (missing on candidate: binary-grid); shared remeasure (missing on candidate: ivap-fixed)" %in% summary,
+  !pc_run_ok(run), pc_run_ok(modifyList(run, list(parts = "v09"))))
+run_part_shared <- original$run_shared
+read_part_shared <- original$read_shared
+run_part_v09 <- original$run_v09
+read_part_v09 <- original$read_v09
+unlink(coverage, recursive = TRUE)
 
 # --summarize with a remeasurement: the peak of cvar-predict-1e5 stays above
 # 1.10 (confirmed), its heap does not (not confirmed).
@@ -470,7 +587,15 @@ stopifnot(identical(row("process_peak_bytes")$status, "confirmed"), identical(ro
   "- Remeasured: new 0:01:00 (exit 0; cases: cvar-predict-1e5)" %in% summary, "- Failed: none" %in% summary,
   any(grepl("| > 1.10 (heap not confirmed, peak confirmed) |", summary, fixed = TRUE)))
 failed_again <- summarize_copy(remeasure("1"))
-stopifnot("- Failed: new remeasure" %in% readLines(file.path(failed_again, "summary.md")))
+failed_case <- summarize_copy(function(out) {
+  remeasure("1")(out)
+  status <- pc_read_keys(file.path(out, "new-remeasure", "status.csv"))
+  status$failed_cases <- "cvar-predict-1e5"
+  pc_write_keys(status, file.path(out, "new-remeasure", "status.csv"))
+})
+stopifnot("- Failed: new remeasure" %in% readLines(file.path(failed_again, "summary.md")),
+  "- Failed: new remeasure (cases: cvar-predict-1e5)" %in% readLines(file.path(failed_case, "summary.md")))
+unlink(failed_case, recursive = TRUE)
 
 # --combine joins one run per CI job into one run: a reference run for Linux
 # x86_64 with all parts at measurement size, with the same measurements and
@@ -492,6 +617,7 @@ stopifnot(identical(run$parts, paste(pc_parts, collapse = ",")), identical(run$r
   identical(summary[[3L]], "**Reference run**"), identical(run$combined_runs, "2"), identical(run$packages, "identical"),
   identical(run$cpu, "CPU B | CPU A"), identical(run$cpu_new, "CPU A"), identical(run$cpu_v09, "CPU B"),
   identical(run$exit_v09, "1"), identical(run$failed_cases_v09, "ovo-holdout-full"), identical(run$wall_seconds_total, "1620"),
+  !pc_run_ok(run),
   identical(csv(combined, "measurements.csv"), csv(all_parts, "measurements.csv")),
   identical(csv(combined, "comparison.csv"), csv(all_parts, "comparison.csv")),
   any(startsWith(summary, "- Combined from 2 runs, each measuring both libraries: new on CPU A, 8 cores, 16 GiB; performance on CPU B")),

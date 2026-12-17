@@ -318,6 +318,19 @@ The parts run serially. A failed part does not stop the others; the summary
 names failed parts and cases, and the starter then exits with status 1.
 Repeat a failed part as a partial run into a new directory.
 
+**Coverage.** After each pass the starter reads the part's output and checks
+the cases measured on each release against the cases expected for its part
+and size: 9 new, 64 performance, 12 shared and 17 v09 cases on both releases.
+A smoke run expects the same, except that shared has 6 cases (only the fixed
+ones) and v09 has 16 (without `tuned-ensemble-full`). A remeasurement expects
+only its flagged cases, on both releases. Cases are compared as sets, so a
+case measured twice never hides a missing one. A part with missing cases
+records them per release in its `status.csv` (`missing_previous`,
+`missing_candidate`), exits with a nonzero status and is named in the summary
+with each missing case and release; the other parts still run. A first pass
+always measures every case of its part: the starter clears an inherited
+`BENCH_CASES` filter.
+
 Every part measures each case on the previous release and then on the
 candidate before it goes on to the next case. **Remeasurement:** at
 measurement size, a part whose cases carry a `> 1.10` flag runs once more
@@ -325,7 +338,8 @@ with only those cases (both libraries, same order) into
 `<out>/<part>-remeasure/`. A flag counts as a regression only if the
 remeasurement flags it again. `counters differ` is not remeasured, because
 counters do not vary between runs. A smoke run has no flags and never
-remeasures. A failed remeasurement also makes the exit status 1.
+remeasures. A failed or incomplete remeasurement also makes the exit
+status 1.
 
 **Combined runs.** `--combine <out> <run>...` joins summarized runs of
 disjoint parts into one run, as the CI workflow does with its one job per
@@ -336,7 +350,9 @@ each job measures both libraries. The joined run counts as a reference run
 under the same rule as a single run (Linux x86_64, all four parts,
 measurement size). `run.csv`, `packages.csv` and `measurements.csv` of each
 run go to `<out>/runs/<parts>/`, the status files to `<out>/<part>/`;
-`--summarize` rebuilds a combined run from those copies.
+`--summarize` rebuilds a combined run from those copies. `--combine` exits
+with status 1 when a joined part, or its remeasurement, failed or missed
+cases, so an accidentally filtered part is never taken for complete results.
 
 On a Mac (Apple M5 Pro, 1.0.0 against itself) the smoke run of all parts
 takes about 16 minutes and `<out>` holds about 0.85 GB; the run of all parts
@@ -362,10 +378,11 @@ sections below give the time of each part.
   (no remeasurement value, for example after a failure).
 - `run.csv`: the run header as key-value pairs: run kind, start and end in
   UTC, CPU, cores, RAM, OS, R, BLAS/LAPACK, thread variables, both archives
-  with file, version and SHA-256, and per part wall time, exit code and failed
-  cases, plus the remeasured cases, wall time and exit code of its
-  remeasurement. The starter writes it before measuring and adds the derived
-  fields afterwards. A combined run adds `combined_runs`, `packages`
+  with file, version and SHA-256, and per part wall time, exit code, failed
+  cases and the cases missing on each release (`missing_previous_<part>`,
+  `missing_candidate_<part>`), plus the remeasured cases, wall time, exit
+  code and missing cases of its remeasurement. The starter writes it before
+  measuring and adds the derived fields afterwards. A combined run adds `combined_runs`, `packages`
   (`identical` or `differ`) and `cpu_<part>`, `cores_<part>`,
   `ram_bytes_<part>`.
 - `packages.csv`: name and version of every package in `<deps-lib>`.
@@ -514,7 +531,8 @@ with status 1 and the summary names the case. `BENCH_QUICK=1` (set by
 `--quick`) makes one measured run (`BENCH_REPS=1`) and skips the tuned cases:
 the six Grid/Bayes cases of part shared and `tuned-ensemble-full` of part v09.
 `BENCH_CASES=a,b` (set by the remeasurement) runs only the named cases, such
-as `binary-grid` or `ovo-holdout-full`, in the runner's order.
+as `binary-grid` or `ovo-holdout-full`, in the runner's order. A first pass
+sets it empty, whatever the calling shell exported.
 
 The readers take the single values per run from each RDS and the process
 peak from the `.time` file (bytes on macOS, kilobytes in GNU time) once per
@@ -593,7 +611,8 @@ A last job joins the parts with `--combine` and uploads
 (dispatched commit, previous release, run URL, SHA-256 of both archives
 built on CI, runner image per part). It also runs when a part failed, and then
 summarizes only the parts that produced a summary, so the headline is no
-reference run. Copy `summary/summary.md` unchanged to `.scratch/<version>/`;
+reference run. It fails, still uploading both files, when a joined part failed
+or missed cases. Copy `summary/summary.md` unchanged to `.scratch/<version>/`;
 `run.md` carries the run data for the release log.
 
 `quick=true` makes a smoke run of the whole workflow. Rerunning only failed

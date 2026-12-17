@@ -15,12 +15,15 @@
 # part measures each case on the previous release, then on the candidate. A
 # case with a "> 1.10" flag is measured once more, both libraries, into
 # <part>-remeasure/; it counts as a regression only if the remeasurement
-# flags it again. A failed part does not stop the others, but the run then
-# exits with status 1. Flags never fail a run. Improvements (ratio below 0.90)
-# of the historical parts are listed in summary.md but never remeasured and
-# never change the exit status. --summarize rebuilds
-# measurements.csv, comparison.csv, summary.md and the derived fields of
-# run.csv from the raw outputs without measuring. --combine joins summarized
+# flags it again. Each pass checks the cases it measured on each release
+# against those expected for its part and size (a remeasurement: its flagged
+# cases); missing cases go to the part's status.csv and fail the part. A
+# failed part does not stop the others, but the run then exits with status 1.
+# Flags never fail a run. Improvements (ratio below 0.90) of the historical
+# parts are listed in summary.md but never remeasured and never change the
+# exit status. --summarize rebuilds measurements.csv, comparison.csv,
+# summary.md and the derived fields of run.csv from the raw outputs without
+# measuring. --combine joins summarized
 # runs of disjoint parts with the same archives, platform and size (one CI
 # job per part) into one run under <out>. Not part of R CMD check.
 
@@ -38,6 +41,45 @@ pc_new_cases <- data.frame(
            "cvar-predict-1e5", "cvar-predict-1e6", "ivap-ties-1e7"),
   method = c("ivap", "ivap", "ivar", "ivar", "cvap", "cvar", "cvar_predict", "cvar_predict", "ivap_ties"),
   rows = c(1e6, 1e7, 1e6, 1e7, 1e6, 1e6, 1e5, 1e6, 1e7))
+
+# The 64 v0.3-v0.7 cases of performance.R in its plan order; a 1.x previous
+# release runs all of them.
+pc_performance_cases <- local({
+  cross <- c("inductive", "cross")
+  methods <- c("binary", "ovo", "ovr", "regression")
+  variants <- c("encoded_inductive", "encoded_cross", "ordered", "encoded_ordered", "frozen", "frozen_encoded")
+  grid <- function(...) do.call(paste, c(rev(expand.grid(rev(list(...)), stringsAsFactors = FALSE)), sep = "_"))
+  c("binary_inductive", "binary_cross", grid(c("3", "10"), cross, c("ovo", "ovr")),
+    "binary_cross_brier_p2", "3_cross_ovo_brier_p2", grid("regression", cross, c("m1", "epsilon01")),
+    grid("workflow", methods, cross), grid("workflow", methods, variants), paste0(grid("workflow", methods, cross), "_full"),
+    grid("workflow_pair", c("3", "10"), cross, c("matched", "full")))
+})
+
+# The cases of parts shared and v09 in the order of run-benchmarks-v09.sh. A
+# smoke run skips the tuned ones: Grid and Bayes in shared, tuned-ensemble-full
+# in v09.
+pc_shared_cases <- c("ivap-fixed", "binary-fixed", "binary-grid", "binary-bayes", "pairwise-fixed", "pairwise-grid",
+                     "pairwise-bayes", "ovo-fixed", "ovr-fixed", "regression-fixed", "regression-grid", "regression-bayes")
+pc_v09_cases <- c(paste(rep(c("binary", "pairwise", "ovo", "regression"), each = 4L),
+                        rep(c("holdout", "ensemble"), each = 2L), c("matched", "full"), sep = "-"),
+                  "tuned-ensemble-full")
+
+# The cases a first pass of `part` must measure on both releases.
+pc_expected_cases <- function(part, quick) {
+  switch(part,
+         new = pc_new_cases$case,
+         performance = pc_performance_cases,
+         shared = if (quick) pc_shared_cases[endsWith(pc_shared_cases, "-fixed")] else pc_shared_cases,
+         v09 = if (quick) setdiff(pc_v09_cases, "tuned-ensemble-full") else pc_v09_cases)
+}
+
+# The expected cases without a measurement, per release. Measured cases are
+# compared as sets, so a duplicate never stands in for a missing case.
+pc_missing_cases <- function(long, expected) {
+  lapply(c(previous = "previous", candidate = "candidate"), function(release) {
+    setdiff(expected, long$case[long$library == release])
+  })
+}
 
 # Canonical metrics in comparison order; counters keep their part's name.
 pc_metrics <- c("fit_seconds", "predict_seconds", "outer_seconds", "schema_seconds", "encode_seconds",
@@ -253,7 +295,9 @@ pc_run_header <- function(kind, archives, deps) {
 
 pc_derived_keys <- function(run) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
-  fields <- c("wall_seconds_", "exit_", "failed_cases_", "remeasured_", "wall_seconds_remeasure_", "exit_remeasure_")
+  fields <- c("wall_seconds_", "exit_", "failed_cases_", "missing_previous_", "missing_candidate_", "remeasured_",
+              "wall_seconds_remeasure_", "exit_remeasure_", "failed_cases_remeasure_", "missing_previous_remeasure_",
+              "missing_candidate_remeasure_")
   c("end_utc", "wall_seconds_total", paste0(rep(fields, length(parts)), rep(parts, each = length(fields))))
 }
 
@@ -269,9 +313,14 @@ pc_derive <- function(run, out) {
     derived[[paste0("wall_seconds_", part)]] <- status$wall_seconds %||% ""
     derived[[paste0("exit_", part)]] <- status$exit %||% "not run"
     derived[[paste0("failed_cases_", part)]] <- status$failed_cases %||% ""
+    derived[[paste0("missing_previous_", part)]] <- status$missing_previous %||% ""
+    derived[[paste0("missing_candidate_", part)]] <- status$missing_candidate %||% ""
     derived[[paste0("remeasured_", part)]] <- again$cases %||% ""
     derived[[paste0("wall_seconds_remeasure_", part)]] <- again$wall_seconds %||% ""
     derived[[paste0("exit_remeasure_", part)]] <- again$exit %||% ""
+    derived[[paste0("failed_cases_remeasure_", part)]] <- again$failed_cases %||% ""
+    derived[[paste0("missing_previous_remeasure_", part)]] <- again$missing_previous %||% ""
+    derived[[paste0("missing_candidate_remeasure_", part)]] <- again$missing_candidate %||% ""
     ends <- c(ends, status$end_utc, again$end_utc)
   }
   end <- if (length(ends)) max(ends) else ""
@@ -279,6 +328,15 @@ pc_derive <- function(run, out) {
     format(round(as.numeric(difftime(pc_parse_utc(end), pc_parse_utc(run$start_utc), units = "secs")), 3))
   } else ""
   c(list(end_utc = end, wall_seconds_total = total), derived)
+}
+
+# Whether every part of a run, and each remeasurement, ended with exit 0; a
+# part with missing cases has a nonzero exit.
+pc_run_ok <- function(run) {
+  parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
+  all(vapply(parts, function(part) {
+    identical(run[[paste0("exit_", part)]], "0") && (run[[paste0("exit_remeasure_", part)]] %||% "") %in% c("", "0")
+  }, TRUE))
 }
 
 pc_empty_long <- function() {
@@ -384,13 +442,15 @@ read_part_performance <- function(dir) {
 # Parts shared (v0.8) and v09: tools/run-benchmarks-v09.sh with only the
 # part's cases, run from the repository root with this R's Rscript first on
 # PATH. The runner sets R_LIBS=<lib>:<deps-lib> per case; BENCH_QUICK=1 makes
-# one measured run and skips the tuned cases; BENCH_CASES limits the cases.
+# one measured run and skips the tuned cases; BENCH_CASES limits the cases. A
+# first pass sets BENCH_CASES empty: system2() adds to the inherited
+# environment, so a filter left in the caller's shell would otherwise apply.
 pc_runner_command <- function(context, part) {
   list(args = c(shQuote(file.path(context$tools, "run-benchmarks-v09.sh")), shQuote(context$candidate_lib),
                 shQuote(context$previous_lib), shQuote(context$deps), shQuote(file.path(context$dir, "output")), part),
        env = c(paste0("PATH=", shQuote(paste(R.home("bin"), Sys.getenv("PATH"), sep = .Platform$path.sep))),
                paste0("BENCH_QUICK=", if (context$quick) 1L else 0L),
-               if (length(context$cases)) paste0("BENCH_CASES=", paste(context$cases, collapse = ","))))
+               paste0("BENCH_CASES=", paste(context$cases, collapse = ","))))
 }
 
 # The cases of `part` in the runner's log, in order, from its done and FAILED lines.
@@ -400,8 +460,8 @@ pc_runner_cases <- function(lines, part, status = c("done", "FAILED")) {
 }
 
 pc_run_runner <- function(context, part) {
-  # The measurement size is the scripts' default, whatever the calling shell set.
-  Sys.unsetenv(c("BENCH_REPS", "BENCH_ROWS"))
+  # The measurement size and cases are the scripts' default, whatever the calling shell set.
+  Sys.unsetenv(c("BENCH_REPS", "BENCH_ROWS", "BENCH_CASES"))
   command <- pc_runner_command(context, part)
   log <- file.path(context$dir, "part.log")
   owd <- setwd(dirname(context$tools))
@@ -520,11 +580,18 @@ pc_summary <- function(run, comparison, plan) {
                                                 run[[paste0("exit_", part)]] %||% "not run"), "")
   failed_parts <- parts[vapply(parts, function(part) !identical(run[[paste0("exit_", part)]], "0"), TRUE)]
   failed_again <- parts[vapply(parts, function(part) !(run[[paste0("exit_remeasure_", part)]] %||% "") %in% c("", "0"), TRUE)]
+  # A failed part with its failed cases and the cases missing per release.
+  failure <- function(label, part, pass = "") {
+    field <- function(name) gsub(";", ", ", run[[paste0(name, pass, part)]] %||% "")
+    details <- c(cases = field("failed_cases_"), "missing on previous" = field("missing_previous_"),
+                 "missing on candidate" = field("missing_candidate_"))
+    details <- details[nzchar(details)]
+    if (length(details)) sprintf("%s (%s)", label, paste(names(details), details, sep = ": ", collapse = "; ")) else label
+  }
   failed <- if (length(failed_parts) || length(failed_again)) {
-    paste(c(vapply(failed_parts, function(part) {
-      cases <- run[[paste0("failed_cases_", part)]] %||% ""
-      if (nzchar(cases)) sprintf("%s (cases: %s)", part, gsub(";", ", ", cases)) else part
-    }, ""), if (length(failed_again)) paste(failed_again, "remeasure")), collapse = "; ")
+    paste(c(vapply(failed_parts, function(part) failure(part, part), ""),
+            vapply(failed_again, function(part) failure(paste(part, "remeasure"), part, "remeasure_"), "")),
+          collapse = "; ")
   } else "none"
   remeasured_parts <- parts[vapply(parts, function(part) nzchar(run[[paste0("remeasured_", part)]] %||% ""), TRUE)]
   remeasured <- if (length(remeasured_parts)) {
@@ -706,7 +773,11 @@ pc_combine <- function(out, runs) {
 }
 
 # Runs one part into context$dir and writes its status.csv; a remeasurement
-# (context$cases) also records its cases.
+# (context$cases) also records its cases. The part's output must cover the
+# expected cases on both releases: the first pass those of its part and size,
+# a remeasurement its flagged cases. Cases missing on a release are recorded
+# as missing_previous and missing_candidate and make the exit nonzero. The
+# result carries the part's long form, NULL if it could not be read.
 pc_run_part <- function(part, context) {
   dir.create(context$dir)
   label <- if (length(context$cases)) paste(part, "remeasure") else paste("part", part)
@@ -717,9 +788,21 @@ pc_run_part <- function(part, context) {
     list(exit = 1L, failed_cases = character())
   })
   end <- Sys.time()
+  result$long <- tryCatch(pc_part_function("read", part)(context$dir), error = function(e) {
+    message("Reading ", label, " failed: ", conditionMessage(e))
+    NULL
+  })
+  expected <- if (length(context$cases)) context$cases else pc_expected_cases(part, context$quick)
+  missing <- pc_missing_cases(if (is.null(result$long)) pc_empty_long() else result$long, expected)
+  for (release in names(missing)) {
+    if (length(missing[[release]])) message(label, " is missing on ", release, ": ", paste(missing[[release]], collapse = ", "))
+  }
+  if (result$exit == 0L && length(unlist(missing))) result$exit <- 1L
   pc_write_keys(c(list(start_utc = pc_utc(start), end_utc = pc_utc(end),
                        wall_seconds = format(round(as.numeric(difftime(end, start, units = "secs")), 3)),
-                       exit = as.character(result$exit), failed_cases = paste(result$failed_cases, collapse = ";")),
+                       exit = as.character(result$exit), failed_cases = paste(result$failed_cases, collapse = ";"),
+                       missing_previous = paste(missing$previous, collapse = ";"),
+                       missing_candidate = paste(missing$candidate, collapse = ";")),
                   if (length(context$cases)) list(cases = paste(context$cases, collapse = ";"))),
                 file.path(context$dir, "status.csv"))
   message(label, " ended with exit ", result$exit)
@@ -728,12 +811,8 @@ pc_run_part <- function(part, context) {
 
 # Runs a part and, at measurement size, once more for its flagged cases.
 pc_run_with_remeasure <- function(part, context, out) {
-  pc_run_part(part, c(context, list(dir = file.path(out, part))))
+  long <- pc_run_part(part, c(context, list(dir = file.path(out, part))))$long
   if (context$quick) return(invisible(character()))
-  long <- tryCatch(pc_part_function("read", part)(file.path(out, part)), error = function(e) {
-    message("Reading part ", part, " for the remeasurement failed: ", conditionMessage(e))
-    NULL
-  })
   cases <- if (!is.null(long)) pc_remeasure_cases(pc_compare(long, smoke = FALSE)) else character()
   if (length(cases)) pc_run_part(part, c(context, list(dir = file.path(out, paste0(part, "-remeasure")), cases = cases)))
   invisible(cases)
@@ -764,9 +843,11 @@ pc_main <- function(args, tools) {
     writeLines(pc_summarize(normalizePath(options$out)))
     return(0L)
   }
+  # A combined run fails like its parts, so an incomplete part is not mistaken
+  # for complete results.
   if (isTRUE(options$combine)) {
     writeLines(pc_combine(options$out, options$runs))
-    return(0L)
+    return(if (pc_run_ok(pc_read_keys(file.path(options$out, "run.csv")))) 0L else 1L)
   }
   if (dir.exists(options$out) && length(list.files(options$out, all.files = TRUE, no.. = TRUE))) {
     stop(options$out, " is not empty; every run needs an empty output directory.", call. = FALSE)
@@ -795,11 +876,7 @@ pc_main <- function(args, tools) {
                   linux_x86_64 = identical(kind$linux_x86_64, "TRUE"), tools = tools)
   for (part in options$parts) pc_run_with_remeasure(part, context, out)
   writeLines(pc_summarize(out))
-  run <- pc_read_keys(file.path(out, "run.csv"))
-  ok <- vapply(options$parts, function(part) {
-    identical(run[[paste0("exit_", part)]], "0") && run[[paste0("exit_remeasure_", part)]] %in% c("", "0")
-  }, TRUE)
-  if (all(ok)) 0L else 1L
+  if (pc_run_ok(pc_read_keys(file.path(out, "run.csv")))) 0L else 1L
 }
 
 if (sys.nframe() == 0L) {
