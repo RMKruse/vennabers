@@ -13,7 +13,8 @@
 # print() output, warnings and the stored object fields. This process then
 # compares the two records bitwise with identical(), writes comparison.csv
 # and summary.md, prints the summary and exits with status 1 on any
-# difference. Not part of R CMD check.
+# difference, error or missing output. An error never counts as a match, even
+# when both releases raise it alike. Not part of R CMD check.
 
 # Stored fields without what may differ between two releases or processes
 # without a changed result: recorded package versions, parsnip's timing of
@@ -44,26 +45,36 @@ archive_object_fields <- function(object) {
   archive_fields(unclass(object))
 }
 
+# An output that could not be produced, with the operation that failed.
+archive_error <- function(operation, message) {
+  structure(list(operation = operation, message = message), class = "archive_error")
+}
+
 # All outputs of one case. Each output is evaluated on its own, so an error
 # or a warning becomes part of the compared record instead of ending the run.
+# A failed fit leaves every required output as that fit error.
 archive_outputs <- function(case, candidate = FALSE) {
   options <- if (candidate) case$new_options else list(fit = list(), predict = list())
   warnings <- character()
-  run <- function(expr) withCallingHandlers(
-    tryCatch(expr, error = function(e) structure(conditionMessage(e), class = "archive_error")),
+  run <- function(operation, expr) withCallingHandlers(
+    tryCatch(expr, error = function(e) archive_error(operation, conditionMessage(e))),
     warning = function(w) {
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-  object <- run(do.call(case$fit, options$fit))
-  if (inherits(object, "archive_error")) return(list(fit = object, warnings = warnings))
-  outputs <- lapply(case$predict, function(args) {
-    run(do.call(stats::predict, c(list(object, case$new), args, options$predict)))
+  predictions <- stats::setNames(case$predict, paste0("predict.", names(case$predict)))
+  required <- c(names(predictions), if (case$details) "details", "print", "fields")
+  object <- run("fit", do.call(case$fit, options$fit))
+  if (inherits(object, "archive_error")) {
+    return(c(stats::setNames(rep(list(object), length(required)), required), list(warnings = warnings)))
+  }
+  outputs <- lapply(stats::setNames(nm = names(predictions)), function(output) {
+    run(output, do.call(stats::predict, c(list(object, case$new), predictions[[output]], options$predict)))
   })
-  names(outputs) <- paste0("predict.", names(case$predict))
-  if (case$details) outputs$details <- run(venn_abers_details(object, case$new))
-  c(outputs, list(print = run(utils::capture.output(print(object))),
-                  fields = run(archive_object_fields(object)), warnings = warnings))
+  # `[<-` keeps a NULL result as an output; `$<-` would drop it.
+  if (case$details) outputs["details"] <- list(run("details", venn_abers_details(object, case$new)))
+  c(outputs, list(print = run("print", utils::capture.output(print(object))),
+                  fields = run("fields", archive_object_fields(object)), warnings = warnings))
 }
 
 # Where two values first differ, as "path: previous vs candidate".
@@ -95,37 +106,63 @@ archive_first_difference <- function(a, b, path = "") {
   sprintf("%s: attributes differ", if (nzchar(path)) path else "value")
 }
 
-# One row per case and output; `identical` is bitwise (num.eq = FALSE).
-archive_compare <- function(previous, candidate) {
+# Why one side has no usable output, or NULL when it has one. An output that
+# is absent or NULL is missing.
+archive_failure <- function(outputs, output, label) {
+  value <- outputs[[output]]
+  if (is.null(value)) return(sprintf("%s: missing", label))
+  if (inherits(value, "archive_error")) return(sprintf("%s: error in %s: %s", label, value$operation, value$message))
+  NULL
+}
+
+# One row per case and output. `status` is "failed" when either side has an
+# error or lacks the output, even if both sides agree; otherwise "identical" or
+# "different", compared bitwise (num.eq = FALSE). `detail` names each failing
+# side with the operation and message, or the first difference.
+archive_compare <- function(previous, candidate, releases = c(previous = "previous", candidate = "candidate")) {
   cases <- union(names(previous), names(candidate))
   rows <- lapply(cases, function(case) {
     a <- previous[[case]]
     b <- candidate[[case]]
     outputs <- union(names(a), names(b))
-    difference <- vapply(outputs, function(output) archive_first_difference(a[[output]], b[[output]]), "")
-    data.frame(case = case, output = outputs, identical = is.na(difference), difference = unname(difference))
+    compared <- lapply(outputs, function(output) {
+      failure <- c(archive_failure(a, output, releases[["previous"]]),
+                   archive_failure(b, output, releases[["candidate"]]))
+      if (length(failure)) return(list(status = "failed", detail = paste(failure, collapse = "; ")))
+      difference <- archive_first_difference(a[[output]], b[[output]])
+      list(status = if (is.na(difference)) "identical" else "different", detail = difference)
+    })
+    data.frame(case = rep(case, length(outputs)), output = as.character(outputs),
+               status = vapply(compared, `[[`, "", "status"), detail = vapply(compared, `[[`, "", "detail"))
   })
   do.call(rbind, rows)
 }
 
+# Exit status of the tool: 0 only when every output is identical.
+archive_status <- function(result) if (all(result$status == "identical")) 0L else 1L
+
 archive_summary <- function(result, previous, candidate) {
   record <- function(x) c(sprintf("| %s | %s | `%s` |", x$role, x$vennabers, x$source))
   packages <- paste(sprintf("%s %s", names(candidate$packages), candidate$packages), collapse = ", ")
-  differences <- result[!result$identical, ]
+  problems <- result[result$status != "identical", ]
+  count <- function(status) sum(result$status == status)
+  verdict <- if (count("failed")) "FAILED" else if (count("different")) "DIFFERENT" else "identical"
+  # Keeps error messages on one table row and inside their code span.
+  table_cell <- function(x) gsub("`", "'", gsub("|", "\\|", gsub("\\s*\n\\s*", " ", x), fixed = TRUE), fixed = TRUE)
   c("# Archive comparison",
     "",
     sprintf("- Platform: %s (%s)", candidate$platform, candidate$os),
     sprintf("- R: %s", candidate$r),
     sprintf("- Integration packages: %s", packages),
-    sprintf("- Result: %s (%d cases, %d outputs, %d different)",
-            if (nrow(differences)) "DIFFERENT" else "identical",
-            length(unique(result$case)), nrow(result), nrow(differences)),
+    sprintf("- Result: %s (%d cases, %d outputs, %d different, %d failed)",
+            verdict, length(unique(result$case)), nrow(result), count("different"), count("failed")),
     "",
     "| Role | vennabers | Source |",
     "| --- | --- | --- |",
     record(previous), record(candidate),
-    if (nrow(differences)) c("", "| Case | Output | First difference (previous vs candidate) |", "| --- | --- | --- |",
-      sprintf("| %s | %s | `%s` |", differences$case, differences$output, differences$difference)))
+    if (nrow(problems)) c("",
+      "| Case | Output | Status | Failure, or first difference (previous vs candidate) |", "| --- | --- | --- | --- |",
+      sprintf("| %s | %s | %s | `%s` |", problems$case, problems$output, problems$status, table_cell(problems$detail))))
 }
 
 # A tarball path stays as it is; a URL or CRAN version is downloaded to `out`.
@@ -193,11 +230,13 @@ if (sys.nframe() == 0L) {
       record$source <- sources[[role]]
       record
     })
-    result <- archive_compare(records$previous$outputs, records$candidate$outputs)
+    releases <- vapply(records, function(x) paste(x$role, x$vennabers), "")
+    result <- archive_compare(records$previous$outputs, records$candidate$outputs, releases)
     utils::write.csv(result, file.path(out, "comparison.csv"), row.names = FALSE)
     summary <- archive_summary(result, records$previous, records$candidate)
     writeLines(summary, file.path(out, "summary.md"))
     writeLines(summary)
-    if (!all(result$identical)) quit(status = 1L)
+    status <- archive_status(result)
+    if (status != 0L) quit(status = status)
   }
 }

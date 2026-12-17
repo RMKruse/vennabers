@@ -226,19 +226,24 @@ details, and one workflow per target (binary, OvO, OvR, regression). Workflow
 cases start at the handover of the scores: a `model_adapter()` returns fixed
 score columns and explicit splits fix the folds, so engine fits and
 dependencies stay outside the comparison. Each case records its predictions,
-`venn_abers_details()` (workflows), `print()` output, warnings, errors and
-stored object fields. Stored fields leave out recorded package versions,
+`venn_abers_details()` (workflows), `print()` output, warnings and stored
+object fields. Every case must produce all of these on both versions: an
+error (with the operation that raised it; after a failed fit, every output
+carries the fit error) or a missing or `NULL` output fails that row even when
+both versions fail alike. Stored fields leave out recorded package versions,
 parsnip's engine fit timings (`elapsed`), functions and environments; these
 differ between releases or processes without a changed result.
 
-The two records are compared with `identical(num.eq = FALSE, single.NA =
+The remaining outputs are compared with `identical(num.eq = FALSE, single.NA =
 FALSE)`, so a single changed bit counts. The output directory holds
-`comparison.csv` (one row per case and output, with the first difference) and
-`summary.md` (platform, R version, both vennabers versions and sources,
-integration package versions, and each difference with both values to 17
-significant digits). The tool prints the summary and exits with status 1 on
-any difference. Keep only the summary in the release log and remove the
-directory afterwards.
+`comparison.csv` (one row per case and output with `status` `identical`,
+`different` or `failed`, and as `detail` the first difference or, per failing
+version, the operation and error message) and `summary.md` (platform, R
+version, both vennabers versions and sources, integration package versions,
+counts of different and failed outputs, and each such row; differences show
+both values to 17 significant digits). The tool prints the summary and exits
+with status 1 on any difference or failure. Keep only the summary in the
+release log and remove the directory afterwards.
 
 On CI, start the `archive-comparison` workflow by hand on the candidate ref
 (it must also exist on `main` to be offered). It runs the eight required

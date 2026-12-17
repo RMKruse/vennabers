@@ -24,17 +24,41 @@ changed <- record
 changed$binary$fields$calibrator$upper[2] <- .5 * (1 + .Machine$double.eps)
 same <- archive_compare(record, record)
 different <- archive_compare(record, changed)
-stopifnot(identical(nrow(same), 4L), all(same$identical), all(is.na(same$difference)),
-  identical(different$identical, c(TRUE, FALSE, TRUE, TRUE)),
-  identical(different$case[!different$identical], "binary"),
-  identical(different$output[!different$identical], "fields"),
-  identical(different$difference[!different$identical],
+stopifnot(identical(names(same), c("case", "output", "status", "detail")),
+  identical(nrow(same), 4L), all(same$status == "identical"), all(is.na(same$detail)),
+  identical(different$status, c("identical", "different", "identical", "identical")),
+  identical(different$case[different$status != "identical"], "binary"),
+  identical(different$output[different$status != "identical"], "fields"),
+  identical(different$detail[different$status != "identical"],
             "$calibrator$upper[2]: 0.5 vs 0.50000000000000011"))
 
-# Bitwise: signed zero differs, and missing outputs or cases are reported.
+# Bitwise: signed zero differs.
 stopifnot(!is.na(archive_first_difference(0, -0)),
-  identical(archive_first_difference(c(a = 1), list(a = 1)), "value: numeric[1] vs list[1]"),
-  identical(archive_compare(record, record["binary"])$difference[3], "value: data.frame[1] vs NULL[0]"))
+  identical(archive_first_difference(c(a = 1), list(a = 1)), "value: numeric[1] vs list[1]"))
+
+# Errors and missing outputs fail even when both releases agree on them; the
+# other cases stay in the result.
+labels <- c(previous = "previous 1.0.0", candidate = "candidate 1.1.0")
+fit_error <- archive_error("fit", "no fit")
+failed_both <- list(binary = list(predict.log = fit_error, print = fit_error, warnings = "ties"), ivar = record$ivar)
+both <- archive_compare(failed_both, failed_both, labels)
+stopifnot(identical(both$status, c("failed", "failed", "identical", "identical", "identical")),
+  identical(both$detail[1], "previous 1.0.0: error in fit: no fit; candidate 1.1.0: error in fit: no fit"),
+  identical(both$output[both$status == "failed"], c("predict.log", "print")))
+one_side <- record
+one_side$ivar$predict.default <- archive_error("predict.default", "bad scores")
+one_side$binary$fields <- NULL
+mixed <- archive_compare(record, one_side, labels)
+stopifnot(identical(mixed$status, c("identical", "failed", "failed", "identical")),
+  identical(mixed$detail[2], "candidate 1.1.0: missing"),
+  identical(mixed$detail[3], "candidate 1.1.0: error in predict.default: bad scores"))
+# An output that came back NULL counts as missing too, even on both sides.
+empty <- list(case = list(details = NULL, print = "x"))
+stopifnot(identical(archive_compare(empty, empty, labels)$status, c("failed", "identical")),
+  identical(archive_compare(empty, empty, labels)$detail[1], "previous 1.0.0: missing; candidate 1.1.0: missing"))
+missing_case <- archive_compare(record, record["binary"], labels)
+stopifnot(identical(missing_case$status, c("identical", "identical", "failed", "failed")),
+  identical(missing_case$detail[3:4], rep("candidate 1.1.0: missing", 2L)))
 
 # Outputs record errors and warnings; new options reach the candidate only.
 case <- list(fit = function(...) stats::lm(y ~ x, data.frame(x = 1:4, y = c(1, 3, 2, 4)), ...),
@@ -49,17 +73,44 @@ stopifnot(identical(warned$warnings, "ties"))
 explicit <- archive_outputs(modifyList(case, list(new_options = list(fit = list(), predict = list(interval = "wrong")))),
                             candidate = TRUE)
 stopifnot(inherits(explicit$predict.plain, "archive_error"), !inherits(archive_outputs(case, candidate = TRUE)$predict.plain, "archive_error"))
-failed <- archive_outputs(modifyList(case, list(fit = function(...) stop("no fit"))))
-stopifnot(identical(names(failed), c("fit", "warnings")), identical(unclass(failed$fit), "no fit"))
+stopifnot(identical(outputs$predict.broken$operation, "predict.broken"))
+# A NULL result stays in the record instead of dropping its output.
+venn_abers_details <- function(object, new) NULL
+nothing <- archive_outputs(modifyList(case, list(details = TRUE)))
+rm(venn_abers_details)
+stopifnot("details" %in% names(nothing), is.null(nothing$details))
+# A failed fit still yields every required output, each naming the fit as the
+# failing operation, so the comparison cannot pass on matching errors.
+failed <- archive_outputs(modifyList(case, list(fit = function(...) { warning("ties"); stop("no fit") },
+                                                details = TRUE)))
+stopifnot(identical(names(failed), c("predict.plain", "predict.level", "predict.broken", "details", "print", "fields",
+                                     "warnings")),
+  all(vapply(failed[names(failed) != "warnings"], function(x) inherits(x, "archive_error") &&
+    identical(x$operation, "fit") && identical(x$message, "no fit"), logical(1))),
+  identical(failed$warnings, "ties"))
+failed_compare <- archive_compare(list(case = failed), list(case = failed), labels)
+stopifnot(identical(failed_compare$status, c(rep("failed", 6L), "identical")),
+  all(grepl("previous 1.0.0: error in fit: no fit; candidate 1.1.0: error in fit: no fit",
+            failed_compare$detail[1:6], fixed = TRUE)))
 
-# The summary names platform, R, both package versions and each difference.
+# The summary names platform, R, both package versions and each difference or failure.
 info <- function(role) list(role = role, vennabers = "1.0.0", source = paste0(role, ".tar.gz"),
   r = R.version.string, platform = R.version$platform, os = "test OS", packages = c(parsnip = "1.6.0"))
 summary <- archive_summary(different, info("previous"), info("candidate"))
-stopifnot(any(grepl("Result: DIFFERENT (2 cases, 4 outputs, 1 different)", summary, fixed = TRUE)),
+stopifnot(any(grepl("Result: DIFFERENT (2 cases, 4 outputs, 1 different, 0 failed)", summary, fixed = TRUE)),
   any(grepl(R.version.string, summary, fixed = TRUE)), any(grepl("parsnip 1.6.0", summary, fixed = TRUE)),
   any(grepl("| previous | 1.0.0 | `previous.tar.gz` |", summary, fixed = TRUE)),
-  any(grepl("| binary | fields | `$calibrator$upper[2]", summary, fixed = TRUE)))
+  any(grepl("| binary | fields | different | `$calibrator$upper[2]", summary, fixed = TRUE)))
+summary <- archive_summary(failed_compare, info("previous"), info("candidate"))
+stopifnot(any(grepl("Result: FAILED (1 cases, 7 outputs, 0 different, 6 failed)", summary, fixed = TRUE)),
+  any(grepl("| case | predict.plain | failed | `previous 1.0.0: error in fit: no fit;", summary, fixed = TRUE)))
+# Messages cannot break the table.
+odd <- archive_compare(list(a = list(print = archive_error("print", "x | `y`\nz"))), list(a = list(print = 1)),
+                       labels)
+stopifnot(any(grepl("| a | print | failed | `previous 1.0.0: error in print: x \\| 'y' z` |",
+                    archive_summary(odd, info("previous"), info("candidate")), fixed = TRUE)))
+stopifnot(identical(archive_status(same), 0L), identical(archive_status(different), 1L),
+  identical(archive_status(both), 1L))
 
 # A local tarball is used where it is.
 tarball <- tempfile(fileext = ".tar.gz")
