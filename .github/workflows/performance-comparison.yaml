@@ -1,9 +1,11 @@
 # Performance comparison from RELEASE-ROADMAP-1.x.md, sections 3.4 and 4: the
-# previous release against this ref's source package on the Linux reference
-# machine, a GitHub-hosted ubuntu-24.04 runner. One job per part measures both
-# libraries, case by case, and remeasures flagged cases once; a last job joins
-# the four runs into one summary. Release acceptance only; started by hand,
-# never by a push.
+# previous release against this ref's source package on GitHub-hosted
+# ubuntu-24.04 runners. The reference run happens on the maintainer's Linux
+# machine; this workflow is the fallback when that machine is unavailable, and
+# only its complete run of all parts at measurement size is a reference run
+# (see tools/RELEASE.md). One job per part measures both libraries, case by
+# case, and remeasures flagged cases once; a last job joins the four runs into
+# one summary. Release acceptance only; started by hand, never by a push.
 name: performance-comparison
 
 on:
@@ -177,13 +179,15 @@ jobs:
             echo
           } | tee "$RUNNER_TEMP/run.md" >> "$GITHUB_STEP_SUMMARY"
           # A part whose job stopped before its summary is left out; the
-          # summary then names only the parts it has.
+          # summary then names it as missing (not combined).
           runs=()
           for run in "$RUNNER_TEMP"/runs/part-*; do
             if [ -e "$run/measurements.csv" ]; then runs+=("$run"); fi
           done
-          # The combiner exits nonzero when a part failed or missed cases;
-          # run.md is still kept with the summary.
+          # The combiner exits nonzero when work failed or is missing (a part
+          # or remeasurement that failed or missed cases, a flagged case not
+          # remeasured, a part not combined); run.md is still kept with the
+          # summary.
           set -o pipefail
           status=0
           Rscript --vanilla tools/performance-comparison.R --combine "$RUNNER_TEMP/combined/summary" "${runs[@]}" |

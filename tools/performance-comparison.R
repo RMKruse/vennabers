@@ -23,9 +23,19 @@
 # parts are listed in summary.md but never remeasured and never change the
 # exit status. --summarize rebuilds measurements.csv, comparison.csv,
 # summary.md and the derived fields of run.csv from the raw outputs without
-# measuring. --combine joins summarized
-# runs of disjoint parts with the same archives, platform and size (one CI
-# job per part) into one run under <out>. Not part of R CMD check.
+# measuring. --combine joins summarized runs of disjoint parts with the same
+# archives, platform, machine and size (one CI job per part) into one run
+# under <out>.
+#
+# A run is a reference run only on Linux x86_64 on the maintainer's machine
+# (WSL2) or, as the fallback, a GitHub runner, with all parts at measurement
+# size, every part and every required remeasurement complete: exit 0, its
+# coverage checked with no case missing, each flagged case remeasured. Every
+# other run is a rehearsal. run.csv (reference, failed, missing) and the
+# headline of summary.md say the same after a run, a combination or a
+# rebuild; failed or missing work also makes the exit status 1, after the
+# summary with every available measurement is written. Not part of R CMD
+# check.
 
 pc_parts <- c("new", "performance", "shared", "v09")
 
@@ -124,20 +134,51 @@ pc_parse_args <- function(args) {
        candidate = args[[2L]], deps = args[[3L]], out = args[[4L]])
 }
 
-# The three properties of a run as stored in run.csv. Only Linux x86_64 with
-# all parts at measurement size is a reference run.
-pc_run_kind <- function(sysname, machine, parts, quick) {
-  linux <- identical(sysname, "Linux") && machine %in% c("x86_64", "amd64")
-  list(platform = paste(if (identical(sysname, "Darwin")) "macOS" else sysname, machine),
-       linux_x86_64 = as.character(linux), parts = paste(parts, collapse = ","),
-       size = if (quick) "quick" else "measurement",
-       reference = as.character(linux && setequal(parts, pc_parts) && !quick))
+# The machine a run measures on: "github" in a GitHub Actions job (the
+# fallback), "maintainer" for the maintainer's machine, recognised by its WSL2
+# kernel, "other" for any other machine.
+pc_machine <- function(sysname = Sys.info()[["sysname"]], github = Sys.getenv("GITHUB_ACTIONS"),
+                       kernel = if (file.exists("/proc/sys/kernel/osrelease")) readLines("/proc/sys/kernel/osrelease") else character()) {
+  if (identical(github, "true")) return("github")
+  if (identical(sysname, "Linux") && any(grepl("WSL2", kernel, fixed = TRUE))) return("maintainer")
+  "other"
 }
 
+pc_machine_label <- function(machine) {
+  labels <- c(maintainer = "maintainer's machine (WSL2)", github = "GitHub runner", other = "other machine")
+  label <- labels[machine %||% ""]
+  if (is.na(label)) "unknown machine" else unname(label)
+}
+
+# The properties of a run as stored in run.csv; whether it is a reference run
+# is derived from its results (pc_summarize).
+pc_run_kind <- function(sysname, arch, parts, quick, machine) {
+  linux <- identical(sysname, "Linux") && arch %in% c("x86_64", "amd64")
+  list(platform = paste(if (identical(sysname, "Darwin")) "macOS" else sysname, arch),
+       linux_x86_64 = as.character(linux), machine = machine, parts = paste(parts, collapse = ","),
+       size = if (quick) "quick" else "measurement")
+}
+
+# Whether a run may become a reference run: Linux x86_64 on the maintainer's
+# machine or a GitHub runner, all parts, measurement size. Everything else is a
+# rehearsal.
+pc_eligible <- function(run) {
+  identical(run$linux_x86_64, "TRUE") && (run$machine %||% "") %in% c("maintainer", "github") &&
+    setequal(strsplit(run$parts %||% "", ",", fixed = TRUE)[[1L]], pc_parts) && identical(run$size, "measurement")
+}
+
+# The first line of summary.md, from run.csv: its kind and the derived fields
+# reference, failed and missing. It names the machine of every Linux x86_64 run.
 pc_headline <- function(run) {
   if (identical(run$size, "quick")) return("Smoke run – not a measurement")
-  if (identical(run$reference, "TRUE")) return("Reference run")
-  sprintf("Not acceptance evidence (%s, parts: %s)", run$platform, run$parts)
+  if (identical(run$reference, "TRUE")) {
+    return(paste(c("Reference run –", pc_machine_label(run$machine), if (identical(run$machine, "github")) "(fallback)"),
+                 collapse = " "))
+  }
+  incomplete <- !pc_run_ok(run)
+  sprintf("Not acceptance evidence (%s)",
+          paste(c(run$platform, if (identical(run$linux_x86_64, "TRUE")) pc_machine_label(run$machine),
+                  paste("parts:", run$parts), if (incomplete) "incomplete"), collapse = ", "))
 }
 
 # /usr/bin/time: -l on macOS reports bytes, GNU time -v on Linux kilobytes.
@@ -295,10 +336,17 @@ pc_run_header <- function(kind, archives, deps) {
 
 pc_derived_keys <- function(run) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
-  fields <- c("wall_seconds_", "exit_", "failed_cases_", "missing_previous_", "missing_candidate_", "remeasured_",
-              "wall_seconds_remeasure_", "exit_remeasure_", "failed_cases_remeasure_", "missing_previous_remeasure_",
-              "missing_candidate_remeasure_")
-  c("end_utc", "wall_seconds_total", paste0(rep(fields, length(parts)), rep(parts, each = length(fields))))
+  fields <- c("wall_seconds_", "exit_", "failed_cases_", "missing_previous_", "missing_candidate_", "coverage_",
+              "remeasured_", "wall_seconds_remeasure_", "exit_remeasure_", "failed_cases_remeasure_",
+              "missing_previous_remeasure_", "missing_candidate_remeasure_", "coverage_remeasure_")
+  c("end_utc", "wall_seconds_total", paste0(rep(fields, length(parts)), rep(parts, each = length(fields))),
+    "failed", "missing", "reference")
+}
+
+# Whether a pass's status.csv holds the result of its coverage check: "" if the
+# pass did not run, "not checked" for a status without it.
+pc_coverage <- function(status) {
+  if (!length(status)) "" else if (all(c("missing_previous", "missing_candidate") %in% names(status))) "checked" else "not checked"
 }
 
 # Derived fields of run.csv from each part's status.csv and that of its
@@ -315,12 +363,14 @@ pc_derive <- function(run, out) {
     derived[[paste0("failed_cases_", part)]] <- status$failed_cases %||% ""
     derived[[paste0("missing_previous_", part)]] <- status$missing_previous %||% ""
     derived[[paste0("missing_candidate_", part)]] <- status$missing_candidate %||% ""
+    derived[[paste0("coverage_", part)]] <- pc_coverage(status)
     derived[[paste0("remeasured_", part)]] <- again$cases %||% ""
     derived[[paste0("wall_seconds_remeasure_", part)]] <- again$wall_seconds %||% ""
     derived[[paste0("exit_remeasure_", part)]] <- again$exit %||% ""
     derived[[paste0("failed_cases_remeasure_", part)]] <- again$failed_cases %||% ""
     derived[[paste0("missing_previous_remeasure_", part)]] <- again$missing_previous %||% ""
     derived[[paste0("missing_candidate_remeasure_", part)]] <- again$missing_candidate %||% ""
+    derived[[paste0("coverage_remeasure_", part)]] <- pc_coverage(again)
     ends <- c(ends, status$end_utc, again$end_utc)
   }
   end <- if (length(ends)) max(ends) else ""
@@ -330,14 +380,53 @@ pc_derive <- function(run, out) {
   c(list(end_utc = end, wall_seconds_total = total), derived)
 }
 
-# Whether every part of a run, and each remeasurement, ended with exit 0; a
-# part with missing cases has a nonzero exit.
-pc_run_ok <- function(run) {
+# The failed and the missing work of a run, from its derived fields and the
+# first pass's flags; each entry names a part or its remeasurement. Failed: a
+# pass that ended nonzero or recorded missing cases, which exit 0 never hides.
+# Missing: a part that did not run, a pass without a coverage check, a flagged
+# case of a run at measurement size that was not remeasured, and in a combined
+# run a part no joined run had.
+pc_problems <- function(run, comparison) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
-  all(vapply(parts, function(part) {
-    identical(run[[paste0("exit_", part)]], "0") && (run[[paste0("exit_remeasure_", part)]] %||% "") %in% c("", "0")
-  }, TRUE))
+  field <- function(name, part, pass = "") gsub(";", ", ", run[[paste0(name, pass, part)]] %||% "")
+  describe <- function(label, part, pass = "") {
+    details <- c(cases = field("failed_cases_", part, pass), "missing on previous" = field("missing_previous_", part, pass),
+                 "missing on candidate" = field("missing_candidate_", part, pass))
+    details <- details[nzchar(details)]
+    if (length(details)) sprintf("%s (%s)", label, paste(names(details), details, sep = ": ", collapse = "; ")) else label
+  }
+  broken <- function(part, pass) {
+    !identical(field("exit_", part, pass), "0") || nzchar(field("missing_previous_", part, pass)) ||
+      nzchar(field("missing_candidate_", part, pass))
+  }
+  failed <- failed_again <- missing <- missing_again <- character()
+  for (part in parts) {
+    again <- paste(part, "remeasure")
+    if (identical(field("exit_", part), "not run")) {
+      missing <- c(missing, sprintf("%s (not run)", part))
+    } else {
+      if (broken(part, "")) failed <- c(failed, describe(part, part))
+      if (!identical(field("coverage_", part), "checked")) missing <- c(missing, sprintf("%s (coverage not checked)", part))
+    }
+    if (nzchar(field("exit_remeasure_", part))) {
+      if (broken(part, "remeasure_")) failed_again <- c(failed_again, describe(again, part, "remeasure_"))
+      if (!identical(field("coverage_remeasure_", part), "checked")) {
+        missing_again <- c(missing_again, sprintf("%s (coverage not checked)", again))
+      }
+    }
+    flagged <- if (identical(run$size, "quick")) character() else pc_remeasure_cases(comparison[comparison$part == part, ])
+    skipped <- setdiff(flagged, strsplit(run[[paste0("remeasured_", part)]] %||% "", ";", fixed = TRUE)[[1L]])
+    if (length(skipped)) {
+      missing_again <- c(missing_again, sprintf("%s (flagged but not remeasured: %s)", again, paste(skipped, collapse = ", ")))
+    }
+  }
+  if (!is.null(run$combined_runs)) missing <- c(missing, sprintf("%s (not combined)", setdiff(pc_parts, parts)))
+  list(failed = c(failed, failed_again), missing = c(missing, missing_again))
 }
+
+# Whether a run ends with exit 0: nothing failed and nothing is missing. A
+# valid smoke or partial run does; it is a rehearsal, not a reference run.
+pc_run_ok <- function(run) identical(run$failed, "none") && identical(run$missing, "none")
 
 pc_empty_long <- function() {
   data.frame(part = character(), case = character(), library = character(), run = integer(), metric = character(),
@@ -578,21 +667,6 @@ pc_summary <- function(run, comparison, plan) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
   walls <- vapply(parts, function(part) sprintf("%s %s (exit %s)", part, pc_clock(run[[paste0("wall_seconds_", part)]]),
                                                 run[[paste0("exit_", part)]] %||% "not run"), "")
-  failed_parts <- parts[vapply(parts, function(part) !identical(run[[paste0("exit_", part)]], "0"), TRUE)]
-  failed_again <- parts[vapply(parts, function(part) !(run[[paste0("exit_remeasure_", part)]] %||% "") %in% c("", "0"), TRUE)]
-  # A failed part with its failed cases and the cases missing per release.
-  failure <- function(label, part, pass = "") {
-    field <- function(name) gsub(";", ", ", run[[paste0(name, pass, part)]] %||% "")
-    details <- c(cases = field("failed_cases_"), "missing on previous" = field("missing_previous_"),
-                 "missing on candidate" = field("missing_candidate_"))
-    details <- details[nzchar(details)]
-    if (length(details)) sprintf("%s (%s)", label, paste(names(details), details, sep = ": ", collapse = "; ")) else label
-  }
-  failed <- if (length(failed_parts) || length(failed_again)) {
-    paste(c(vapply(failed_parts, function(part) failure(part, part), ""),
-            vapply(failed_again, function(part) failure(paste(part, "remeasure"), part, "remeasure_"), "")),
-          collapse = "; ")
-  } else "none"
   remeasured_parts <- parts[vapply(parts, function(part) nzchar(run[[paste0("remeasured_", part)]] %||% ""), TRUE)]
   remeasured <- if (length(remeasured_parts)) {
     paste(vapply(remeasured_parts, function(part) {
@@ -644,7 +718,8 @@ pc_summary <- function(run, comparison, plan) {
     sprintf("- Archives: %s; %s", archive("previous"), archive("candidate")),
     sprintf("- Wall time: %s; total %s", paste(walls, collapse = ", "), pc_clock(run$wall_seconds_total)),
     sprintf("- Remeasured: %s", remeasured),
-    sprintf("- Failed: %s", failed),
+    sprintf("- Failed: %s", run$failed),
+    sprintf("- Missing: %s", run$missing),
     combined,
     "",
     "## New performance cases",
@@ -685,16 +760,24 @@ pc_gather <- function(out, run) {
 pc_empty_measurements <- function() data.frame(pc_empty_long(), pass = character())
 
 # Rebuilds measurements.csv, comparison.csv, summary.md and the derived fields
-# of run.csv from the raw outputs under `out`. It never measures.
+# of run.csv from the raw outputs under `out`. It never measures. The derived
+# fields include the failed and the missing work and whether the run is a
+# reference run: eligible (pc_eligible) with nothing failed or missing. A
+# local run, a combined run and a rebuild all decide it here, so run.csv and
+# the headline of summary.md always agree.
 pc_summarize <- function(out) {
   run <- pc_read_keys(file.path(out, "run.csv"))
   if (!length(run)) stop("No run.csv in ", out, call. = FALSE)
   run <- c(run[setdiff(names(run), pc_derived_keys(run))], pc_derive(run, out))
-  pc_write_keys(run, file.path(out, "run.csv"))
   measurements <- pc_gather(out, run)
   utils::write.csv(measurements, file.path(out, "measurements.csv"), row.names = FALSE, na = "")
   comparison <- pc_compare_passes(measurements, smoke = identical(run$size, "quick"))
   utils::write.csv(comparison, file.path(out, "comparison.csv"), row.names = FALSE, na = "")
+  problems <- pc_problems(run, comparison)
+  run$failed <- if (length(problems$failed)) paste(problems$failed, collapse = "; ") else "none"
+  run$missing <- if (length(problems$missing)) paste(problems$missing, collapse = "; ") else "none"
+  run$reference <- as.character(pc_eligible(run) && pc_run_ok(run))
+  pc_write_keys(run, file.path(out, "run.csv"))
   plan_file <- file.path(out, "new", "plan.csv")
   plan <- if (file.exists(plan_file)) utils::read.csv(plan_file) else data.frame(case = character())
   summary <- pc_summary(run, comparison, plan)
@@ -704,14 +787,15 @@ pc_summarize <- function(out) {
 
 # Keys every joined run must share, and host keys that may differ between CI
 # jobs; the latter are kept per part.
-pc_shared_keys <- c("platform", "linux_x86_64", "size", "r", "threads", "previous_file", "previous_version",
+pc_shared_keys <- c("platform", "linux_x86_64", "machine", "size", "r", "threads", "previous_file", "previous_version",
                     "previous_sha256", "candidate_file", "candidate_version", "candidate_sha256")
 pc_host_keys <- c("cpu", "cores", "ram_bytes", "os", "blas", "lapack", "deps_lib")
 
 # Joins summarized runs of disjoint parts into one run under `out`: run.csv,
 # packages.csv and measurements.csv of each go to runs/<parts>/, the status
-# files of each part (and the plan of part new) to <out>/<part>/. Only Linux
-# x86_64 runs of all four parts at measurement size make a reference run.
+# files of each part (and the plan of part new) to <out>/<part>/. The joined
+# run qualifies like a single run (pc_summarize); a part that no joined run
+# has counts as missing.
 pc_combine <- function(out, runs) {
   if (dir.exists(out) && length(list.files(out, all.files = TRUE, no.. = TRUE))) {
     stop(out, " is not empty; combining needs an empty output directory.", call. = FALSE)
@@ -736,8 +820,6 @@ pc_combine <- function(out, runs) {
   all <- pc_parts[pc_parts %in% unlist(parts)]
   run <- first[setdiff(names(first), pc_derived_keys(first))]
   run$parts <- paste(all, collapse = ",")
-  run$reference <- as.character(identical(first$linux_x86_64, "TRUE") && setequal(all, pc_parts) &&
-                                  identical(first$size, "measurement"))
   run$start_utc <- min(vapply(headers, function(header) header$start_utc, ""))
   for (key in pc_host_keys) {
     run[[key]] <- paste(unique(vapply(headers, function(header) header[[key]] %||% "unknown", "")), collapse = " | ")
@@ -843,8 +925,8 @@ pc_main <- function(args, tools) {
     writeLines(pc_summarize(normalizePath(options$out)))
     return(0L)
   }
-  # A combined run fails like its parts, so an incomplete part is not mistaken
-  # for complete results.
+  # A combined run fails like its parts, after writing its summary, so an
+  # incomplete or missing part is not mistaken for complete results.
   if (isTRUE(options$combine)) {
     writeLines(pc_combine(options$out, options$runs))
     return(if (pc_run_ok(pc_read_keys(file.path(options$out, "run.csv")))) 0L else 1L)
@@ -859,7 +941,7 @@ pc_main <- function(args, tools) {
   dir.create(options$out, showWarnings = FALSE, recursive = TRUE)
   out <- normalizePath(options$out)
   archives <- lapply(tarballs, pc_archive_info)
-  kind <- pc_run_kind(Sys.info()[["sysname"]], Sys.info()[["machine"]], options$parts, options$quick)
+  kind <- pc_run_kind(Sys.info()[["sysname"]], Sys.info()[["machine"]], options$parts, options$quick, pc_machine())
   packages <- utils::installed.packages(lib.loc = deps)[, c("Package", "Version"), drop = FALSE]
   utils::write.csv(data.frame(package = packages[, "Package"], version = packages[, "Version"])[
     order(packages[, "Package"]), ], file.path(out, "packages.csv"), row.names = FALSE)

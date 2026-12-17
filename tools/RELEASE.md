@@ -290,7 +290,8 @@ Rscript --vanilla tools/performance-comparison.R --combine <out> <run>...
 ```
 
 The reference run happens on the maintainer's Linux machine (see "Linux
-reference run" below); a run elsewhere serves as a rehearsal. `<out>` must be
+reference run" below), with the `performance-comparison` workflow on GitHub
+runners as the fallback; every other run is a rehearsal. `<out>` must be
 empty or missing. Put it under
 `venn-abers-candidates/<version>-<commit>/`, never in `.scratch`; the input
 RDS files of part new alone take about 0.5 GB. The starter installs both
@@ -304,19 +305,28 @@ On Linux the process peak comes from GNU time (`/usr/bin/time -v`, Debian
 and Ubuntu package `time`); the starter stops at once if it is missing. macOS
 uses its own `/usr/bin/time -l`.
 
-**Run kinds.** A run records three properties in `run.csv`: the platform
-(Linux x86_64 or not, detected by the starter), the scope (all parts, the
-default, or a *partial run* with `--parts`) and the size (measurement size or
-a *smoke run* with `--quick`). Only Linux x86_64 with all parts at
-measurement size is a *reference run* and acceptance evidence; partial runs
-are never combined into one. A smoke run passes every path of the starter in
-little time, typically before the run on the Linux reference machine. There
-is no time budget or limit; the starter records the wall time per part and in
-total.
+**Run kinds.** A run records four properties in `run.csv`: the platform
+(Linux x86_64 or not), the machine, the scope (all parts, the default, or a
+*partial run* with `--parts`) and the size (measurement size or a *smoke run*
+with `--quick`). The starter detects the machine: `github` in a GitHub
+Actions job (`GITHUB_ACTIONS=true`), `maintainer` for a Linux kernel built
+for WSL2 (the maintainer's machine), `other` otherwise. Only a run on Linux
+x86_64 on the maintainer's machine or a GitHub runner, with all parts at
+measurement size, can be a *reference run* and acceptance evidence, and only
+when it is complete: every part ended with exit 0, its coverage was checked
+and no case is missing, and every case flagged `> 1.10` was remeasured by a
+remeasurement that is itself complete. Exit 0 never makes up for a missing
+case. Smoke runs, partial runs, runs on other machines and incomplete runs
+are rehearsals. A smoke run passes every path of the starter in little time,
+typically before the run on the Linux reference machine. There is no time
+budget or limit; the starter records the wall time per part and in total.
 
 The parts run serially. A failed part does not stop the others; the summary
-names failed parts and cases, and the starter then exits with status 1.
-Repeat a failed part as a partial run into a new directory.
+names failed and missing work, keeps every available measurement, and the
+starter then exits with status 1. A valid smoke or partial run exits with
+status 0 and serves as a rehearsal. A combination is meant to join all four
+parts, so one without some part still writes its summary but exits with
+status 1. Repeat a failed part as a partial run into a new directory.
 
 **Coverage.** After each pass the starter reads the part's output and checks
 the cases measured on each release against the cases expected for its part
@@ -343,16 +353,18 @@ status 1.
 
 **Combined runs.** `--combine <out> <run>...` joins summarized runs of
 disjoint parts into one run, as the CI workflow does with its one job per
-part. The runs must agree in platform, size, R, thread variables and both
-archives (file, version, SHA-256); CPU, cores, RAM, OS, BLAS and the
+part. The runs must agree in platform, machine, size, R, thread variables
+and both archives (file, version, SHA-256); CPU, cores, RAM, OS, BLAS and the
 dependency library may differ and are kept per part. Ratios never mix jobs:
-each job measures both libraries. The joined run counts as a reference run
-under the same rule as a single run (Linux x86_64, all four parts,
-measurement size). `run.csv`, `packages.csv` and `measurements.csv` of each
-run go to `<out>/runs/<parts>/`, the status files to `<out>/<part>/`;
-`--summarize` rebuilds a combined run from those copies. `--combine` exits
-with status 1 when a joined part, or its remeasurement, failed or missed
-cases, so an accidentally filtered part is never taken for complete results.
+each job measures both libraries. The joined run qualifies under the same
+rule as a single run; a part that no joined run has is missing. `run.csv`,
+`packages.csv` and `measurements.csv` of each run go to
+`<out>/runs/<parts>/`, the status files to `<out>/<part>/`; `--summarize`
+rebuilds a combined run from those copies and decides its status the same
+way. `--combine` writes the summary and then exits with status 1 when work
+failed or is missing, for example a joined part or remeasurement that failed
+or missed cases or a part without a run, so an accidentally filtered part is
+never taken for complete results.
 
 On a Mac (Apple M5 Pro, 1.0.0 against itself) the smoke run of all parts
 takes about 16 minutes and `<out>` holds about 0.85 GB; the run of all parts
@@ -381,8 +393,13 @@ sections below give the time of each part.
   with file, version and SHA-256, and per part wall time, exit code, failed
   cases and the cases missing on each release (`missing_previous_<part>`,
   `missing_candidate_<part>`), plus the remeasured cases, wall time, exit
-  code and missing cases of its remeasurement. The starter writes it before
-  measuring and adds the derived fields afterwards. A combined run adds `combined_runs`, `packages`
+  code and missing cases of its remeasurement. `coverage_<part>` and
+  `coverage_remeasure_<part>` are `checked` when the pass's status holds its
+  coverage check, `not checked` when it does not, and empty when the pass did
+  not run. Last come `failed` and `missing` (the work the summary names, or
+  `none`) and `reference` (`TRUE` or `FALSE`, under the rule in "Run kinds").
+  The starter writes the header before measuring and adds the derived fields
+  afterwards. A combined run adds `combined_runs`, `packages`
   (`identical` or `differ`) and `cpu_<part>`, `cores_<part>`,
   `ram_bytes_<part>`.
 - `packages.csv`: name and version of every package in `<deps-lib>`.
@@ -396,11 +413,18 @@ median is below 0.01 s. A smoke run has no flags. Flags never fail a run;
 release acceptance investigates and justifies each one.
 
 `summary.md` starts with `Smoke run – not a measurement`,
-`Not acceptance evidence (<platform>, parts: ...)` or `Reference run`, then
-environment, wall times, remeasured cases and failures (for a combined run
-also the host of each part). It always shows the full table of the nine new
-cases (rows and knots from the plan; time, process peak, heap and RDS size of
-the fit cases; the flag names each flagged metric with its status). From the
+`Not acceptance evidence (<platform>, <machine>, parts: ..., incomplete)`
+(the machine only on Linux x86_64, `incomplete` when work failed or is
+missing), `Reference run – maintainer's machine (WSL2)` or
+`Reference run – GitHub runner (fallback)`; the headline always follows
+`reference` in `run.csv`. Then come environment, wall times, remeasured
+cases, the failed work (`Failed:`, a part or remeasurement with its failed
+cases and the cases missing per release) and the missing work (`Missing:`, a
+part that did not run or was not combined, a pass without a coverage check,
+flagged cases not remeasured); for a combined run also the host of each
+part. It always shows the full table of the nine new cases (rows and knots
+from the plan; time, process peak, heap and RDS size of the fit cases; the
+flag names each flagged metric with its status). From the
 historical parts it shows a count of cases, flagged, confirmed and improved
 per part, the flagged rows with remeasure ratio and status, and a table
 "Improvements": every time, peak, heap or RDS size with ratio below 0.90 and
@@ -412,7 +436,9 @@ cases. Copy it unchanged to `.scratch/<version>/`; the other files stay in
 
 `--summarize <out>` rebuilds `measurements.csv`, `comparison.csv`,
 `summary.md` and the derived fields of `run.csv` from the raw outputs and the
-run header. It never measures and never changes the run kind.
+run header. It never measures and never changes the run kind; it decides
+`failed`, `missing` and `reference` anew from the outputs, so a rebuild
+reaches the same status as the run.
 
 ### Part new
 
@@ -581,16 +607,20 @@ The reference run happens on the maintainer's machine: Ubuntu 24.04 under
 WSL2, x86_64, 24 cores, 30 GB RAM. Build both source packages there without
 vignettes or manual (the previous one from `git archive <previous_ref>`), run
 `tools/test-performance-comparison.R`, then a smoke run with `--quick`, then
-one run of all parts at measurement size, as above. Leave the machine
-otherwise idle while it runs: the Windows host underneath shares its CPU.
-Copy `summary.md` unchanged to `.scratch/<version>/` and record the host
-(CPU, cores, RAM, kernel and WSL version), R version and both archive hashes
-in the release log.
+one run of all parts at measurement size, as above. Its headline must read
+`Reference run – maintainer's machine (WSL2)`; any other headline makes it a
+rehearsal. Leave the machine otherwise idle while it runs: the Windows host
+underneath shares its CPU. Copy `summary.md` unchanged to
+`.scratch/<version>/` and record the host (CPU, cores, RAM, kernel and WSL
+version), R version and both archive hashes in the release log.
 
-The `performance-comparison` workflow is the fallback, on GitHub-hosted
-`ubuntu-24.04` runners (Linux x86_64). Like the archive comparison, it is
-started by hand on the candidate ref and must also exist on `main` to be
-offered:
+The `performance-comparison` workflow is the fallback when the
+maintainer's machine is unavailable, on GitHub-hosted `ubuntu-24.04` runners
+(Linux x86_64). A complete run of all parts at measurement size is then a
+valid reference run, headed `Reference run – GitHub runner (fallback)`; the
+release log records that the fallback was used and why. Like the archive
+comparison, it is started by hand on the candidate ref and must also exist on
+`main` to be offered:
 
 ```sh
 gh workflow run performance-comparison.yaml --ref v1.1.0 -f previous_ref=71f1041 [-f quick=true]
@@ -610,10 +640,10 @@ A last job joins the parts with `--combine` and uploads
 `performance-comparison`: the combined run under `summary/` and `run.md`
 (dispatched commit, previous release, run URL, SHA-256 of both archives
 built on CI, runner image per part). It also runs when a part failed, and then
-summarizes only the parts that produced a summary, so the headline is no
-reference run. It fails, still uploading both files, when a joined part failed
-or missed cases. Copy `summary/summary.md` unchanged to `.scratch/<version>/`;
-`run.md` carries the run data for the release log.
+summarizes only the parts that produced a summary and names the others as
+missing, so the headline is no reference run. It fails, still uploading both
+files, when work failed or is missing. Copy `summary/summary.md` unchanged to
+`.scratch/<version>/`; `run.md` carries the run data for the release log.
 
 `quick=true` makes a smoke run of the whole workflow. Rerunning only failed
 jobs reruns the combining job as well; every upload overwrites its artifact.

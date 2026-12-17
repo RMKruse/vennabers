@@ -59,18 +59,53 @@ stopifnot(identical(fixture_improved$case, "below"), identical(fixture_improved$
   !improved(c(5, 5), c(4, 4), "count", "fits"), !improved(1, 0.5, smoke = TRUE), !improved(0, 0),
   identical(nrow(pc_improvements(pc_compare(pair(1, 1)[0L, ], FALSE), FALSE)), 0L))
 
-# Run kind: only Linux x86_64, all parts, measurement size is a reference run.
-kind <- function(...) pc_run_kind(...)
-stopifnot(identical(kind("Linux", "x86_64", pc_parts, FALSE)$reference, "TRUE"),
-  identical(pc_headline(kind("Linux", "x86_64", pc_parts, FALSE)), "Reference run"),
-  identical(kind("Linux", "x86_64", "new", FALSE)$reference, "FALSE"),
-  identical(pc_headline(kind("Linux", "x86_64", "new", FALSE)), "Not acceptance evidence (Linux x86_64, parts: new)"),
+# Machine: a GitHub Actions job is the GitHub runner, a Linux WSL2 kernel the
+# maintainer's machine, anything else another machine.
+wsl <- "5.15.167.4-microsoft-standard-WSL2"
+stopifnot(identical(pc_machine("Linux", "true", "6.8.0-1017-azure"), "github"),
+  identical(pc_machine("Linux", "", wsl), "maintainer"),
+  identical(pc_machine("Linux", "", "6.8.0-49-generic"), "other"),
+  identical(pc_machine("Linux", "", "4.4.0-19041-Microsoft"), "other"),
+  identical(pc_machine("Darwin", "", character()), "other"),
+  identical(pc_machine("Darwin", "true", character()), "github"))
+
+# Run kind and eligibility: only Linux x86_64 on the maintainer's machine or a
+# GitHub runner, with all parts at measurement size, may become a reference
+# run; whether it does depends on its results (see the qualified runs below).
+kind <- function(..., machine = "maintainer") pc_run_kind(..., machine = machine)
+eligible <- function(...) pc_eligible(kind(...))
+stopifnot(identical(names(kind("Linux", "x86_64", pc_parts, FALSE)),
+                    c("platform", "linux_x86_64", "machine", "parts", "size")),
+  is.null(kind("Linux", "x86_64", pc_parts, FALSE)$reference),
+  eligible("Linux", "x86_64", pc_parts, FALSE), eligible("Linux", "amd64", pc_parts, FALSE),
+  eligible("Linux", "x86_64", pc_parts, FALSE, machine = "github"),
+  !eligible("Linux", "x86_64", pc_parts, FALSE, machine = "other"),
+  !pc_eligible(within(unclass(kind("Linux", "x86_64", pc_parts, FALSE)), machine <- NULL)),
+  !eligible("Linux", "x86_64", "new", FALSE), !eligible("Linux", "x86_64", pc_parts, TRUE),
+  !eligible("Linux", "aarch64", pc_parts, FALSE), !eligible("Darwin", "arm64", pc_parts, FALSE),
   identical(kind("Linux", "aarch64", pc_parts, FALSE)$linux_x86_64, "FALSE"),
   identical(kind("Darwin", "arm64", pc_parts, FALSE)$platform, "macOS arm64"),
-  identical(kind("Darwin", "arm64", pc_parts, FALSE)$reference, "FALSE"),
-  identical(kind("Linux", "x86_64", pc_parts, TRUE)$reference, "FALSE"),
-  identical(kind("Linux", "x86_64", pc_parts, TRUE)$size, "quick"),
-  identical(pc_headline(kind("Linux", "x86_64", pc_parts, TRUE)), "Smoke run – not a measurement"))
+  identical(kind("Linux", "x86_64", pc_parts, TRUE)$size, "quick"))
+
+# Headline: from the derived fields reference, failed and missing; it names
+# the machine of every Linux x86_64 run.
+headline <- function(..., reference = "FALSE", failed = "none", missing = "none") {
+  pc_headline(c(kind(...), list(reference = reference, failed = failed, missing = missing)))
+}
+stopifnot(identical(headline("Linux", "x86_64", pc_parts, FALSE, reference = "TRUE"),
+                    "Reference run – maintainer's machine (WSL2)"),
+  identical(headline("Linux", "x86_64", pc_parts, FALSE, machine = "github", reference = "TRUE"),
+            "Reference run – GitHub runner (fallback)"),
+  identical(headline("Linux", "x86_64", pc_parts, FALSE, failed = "v09"),
+            "Not acceptance evidence (Linux x86_64, maintainer's machine (WSL2), parts: new,performance,shared,v09, incomplete)"),
+  identical(headline("Linux", "x86_64", pc_parts, FALSE, missing = "v09 (not run)"),
+            "Not acceptance evidence (Linux x86_64, maintainer's machine (WSL2), parts: new,performance,shared,v09, incomplete)"),
+  identical(headline("Linux", "x86_64", pc_parts, FALSE, machine = "other"),
+            "Not acceptance evidence (Linux x86_64, other machine, parts: new,performance,shared,v09)"),
+  identical(headline("Linux", "x86_64", "new", FALSE, machine = "github"),
+            "Not acceptance evidence (Linux x86_64, GitHub runner, parts: new)"),
+  identical(headline("Darwin", "arm64", "new", FALSE, machine = "other"), "Not acceptance evidence (macOS arm64, parts: new)"),
+  identical(headline("Linux", "x86_64", pc_parts, TRUE, failed = "v09"), "Smoke run – not a measurement"))
 
 # Arguments: parts run in their fixed order, all by default.
 parsed <- pc_parse_args(c("--parts", "new", "--quick", "p.tar.gz", "c.tar.gz", "deps", "out"))
@@ -377,9 +412,14 @@ stopifnot(identical(run$wall_seconds_new, "750.5"), identical(run$exit_new, "0")
   identical(peak$flag, "> 1.10"), identical(peak$ratio, round(400 / 300, 4)),
   identical(comparison$metric[!is.na(comparison$flag)], c("predict_heap_bytes", "process_peak_bytes")),
   identical(comparison$note[comparison$case == "ivap-ties-1e7" & comparison$metric == "fit_seconds"], "below 10 ms"),
-  "**Not acceptance evidence (macOS arm64, parts: new)**" %in% summary,
+  "**Not acceptance evidence (macOS arm64, parts: new, incomplete)**" %in% summary,
   any(grepl("Wall time: new 0:12:30 (exit 0); total 0:12:36", summary, fixed = TRUE)),
   "- Failed: none" %in% summary,
+  # The flagged case was never remeasured: missing work, which run.csv records alike.
+  "- Missing: new remeasure (flagged but not remeasured: cvar-predict-1e5)" %in% summary,
+  identical(run$missing, "new remeasure (flagged but not remeasured: cvar-predict-1e5)"),
+  identical(run$failed, "none"), identical(run$reference, "FALSE"), identical(run$coverage_new, "checked"),
+  identical(run$coverage_remeasure_new, ""),
   identical(length(case_rows), 9L), identical(sub("^\\| `([^`]+)`.*$", "\\1", case_rows), pc_new_cases$case),
   any(grepl("^\\| `cvar-predict-1e5` \\| 100,000 \\| 10,000 \\| 4\\.100 \\| 0\\.110 \\| 0\\.03 \\| 300\\.0 \\| 400\\.0 \\| 1\\.33 \\|.*\\| – \\| > 1\\.10 \\(heap not remeasured, peak not remeasured\\) \\|$",
             case_rows)),
@@ -424,7 +464,7 @@ stopifnot(identical(run$exit_performance, "0"), identical(run$wall_seconds_perfo
   all(flagged$case == "workflow_binary_inductive"),
   identical(historical$note[historical$case == "binary_inductive" & historical$metric == "predict_seconds"], "below 10 ms"),
   identical(sum(!is.na(historical$note)), 1L),
-  "**Not acceptance evidence (macOS arm64, parts: new,performance)**" %in% summary,
+  "**Not acceptance evidence (macOS arm64, parts: new,performance, incomplete)**" %in% summary,
   any(grepl("Wall time: new 0:12:30 (exit 0), performance 0:07:24 (exit 0); total 0:20:00", summary, fixed = TRUE)),
   "- performance: 2 cases, 1 flagged, 0 confirmed, 1 improved" %in% summary,
   "| performance | `workflow_binary_inductive` | fit_seconds | 0.210 s | 0.260 s | 1.24 | > 1.10 | – | not remeasured |" %in% summary,
@@ -551,7 +591,10 @@ stopifnot(identical(ran_parts, c("shared", "shared-remeasure", "v09")),
   identical(run$missing_candidate_shared, "binary-grid"), identical(run$missing_candidate_remeasure_shared, "ivap-fixed"),
   identical(run$missing_previous_v09, ""),
   "- Failed: shared (missing on candidate: binary-grid); shared remeasure (missing on candidate: ivap-fixed)" %in% summary,
-  !pc_run_ok(run), pc_run_ok(modifyList(run, list(parts = "v09"))))
+  identical(run$failed, "shared (missing on candidate: binary-grid); shared remeasure (missing on candidate: ivap-fixed)"),
+  identical(run$missing, "none"), identical(run$coverage_shared, "checked"),
+  identical(run$coverage_remeasure_shared, "checked"), identical(run$coverage_remeasure_v09, ""),
+  !pc_run_ok(run))
 run_part_shared <- original$run_shared
 read_part_shared <- original$read_shared
 run_part_v09 <- original$run_v09
@@ -568,7 +611,8 @@ remeasure <- function(exit) function(out) {
   long$value[long$library == "candidate" & long$metric == "predict_heap_bytes"] <- 66060288
   utils::write.csv(long, file.path(dir, "measurements.csv"), row.names = FALSE, na = "")
   pc_write_keys(list(start_utc = "2026-10-28T10:12:40.000Z", end_utc = "2026-10-28T10:13:40.000Z", wall_seconds = "60",
-                     exit = exit, failed_cases = "", cases = "cvar-predict-1e5"), file.path(dir, "status.csv"))
+                     exit = exit, failed_cases = "", missing_previous = "", missing_candidate = "",
+                     cases = "cvar-predict-1e5"), file.path(dir, "status.csv"))
 }
 again <- summarize_copy(remeasure("0"))
 comparison <- utils::read.csv(file.path(again, "comparison.csv"), na.strings = "")
@@ -585,6 +629,7 @@ stopifnot(identical(row("process_peak_bytes")$status, "confirmed"), identical(ro
   identical(run$remeasured_new, "cvar-predict-1e5"), identical(run$exit_remeasure_new, "0"),
   identical(run$wall_seconds_remeasure_new, "60"), identical(run$wall_seconds_total, "820"),
   "- Remeasured: new 0:01:00 (exit 0; cases: cvar-predict-1e5)" %in% summary, "- Failed: none" %in% summary,
+  "- Missing: none" %in% summary, identical(run$coverage_remeasure_new, "checked"),
   any(grepl("| > 1.10 (heap not confirmed, peak confirmed) |", summary, fixed = TRUE)))
 failed_again <- summarize_copy(remeasure("1"))
 failed_case <- summarize_copy(function(out) {
@@ -597,31 +642,132 @@ stopifnot("- Failed: new remeasure" %in% readLines(file.path(failed_again, "summ
   "- Failed: new remeasure (cases: cvar-predict-1e5)" %in% readLines(file.path(failed_case, "summary.md")))
 unlink(failed_case, recursive = TRUE)
 
-# --combine joins one run per CI job into one run: a reference run for Linux
-# x86_64 with all parts at measurement size, with the same measurements and
-# comparison as a single run of all parts and the host of each part.
-job <- function(parts, cpu, packages = "1.6.0") function(out) {
+# A part that remeasures its flagged cases: a copy of its first pass, so every
+# flag is confirmed, with the cases and a clean status.
+remeasured <- function(part, cases, exit = "0") function(out) {
+  dir <- file.path(out, paste0(part, "-remeasure"))
+  dir.create(dir)
+  file.copy(list.files(file.path(out, part), full.names = TRUE), dir, recursive = TRUE)
+  pc_write_keys(list(start_utc = "2026-10-28T10:27:00.000Z", end_utc = "2026-10-28T10:28:00.000Z", wall_seconds = "60",
+                     exit = exit, failed_cases = "", missing_previous = "", missing_candidate = "",
+                     cases = paste(cases, collapse = ";")), file.path(dir, "status.csv"))
+}
+# The example outputs as a complete run of all parts on `machine`: v09 ends
+# with exit 0 and each part with a flagged case remeasures it.
+complete <- function(machine = "maintainer", size = "measurement", edit = function(out) NULL) function(out) {
   run <- pc_read_keys(file.path(out, "run.csv"))
-  run[c("platform", "linux_x86_64", "parts", "cpu")] <- list("Linux x86_64", "TRUE", paste(parts, collapse = ","), cpu)
+  run[c("platform", "linux_x86_64", "machine", "parts", "size")] <-
+    list("Linux x86_64", "TRUE", machine, paste(pc_parts, collapse = ","), size)
+  pc_write_keys(run, file.path(out, "run.csv"))
+  status <- pc_read_keys(file.path(out, "v09", "status.csv"))
+  status[c("exit", "failed_cases")] <- list("0", "")
+  pc_write_keys(status, file.path(out, "v09", "status.csv"))
+  if (size == "measurement") {
+    remeasure("0")(out)
+    remeasured("performance", "workflow_binary_inductive")(out)
+    remeasured("shared", "binary-grid")(out)
+  }
+  edit(out)
+}
+qualified <- function(...) {
+  out <- summarize_copy(complete(...))
+  list(out = out, run = pc_read_keys(file.path(out, "run.csv")), summary = readLines(file.path(out, "summary.md")))
+}
+# The headline and run.csv must say the same.
+agree <- function(result) {
+  identical(startsWith(result$summary[[3L]], "**Reference run"), identical(result$run$reference, "TRUE")) &&
+    paste("- Failed:", result$run$failed) %in% result$summary && paste("- Missing:", result$run$missing) %in% result$summary
+}
+
+# A local run of all parts at measurement size on the maintainer's machine,
+# every part and required remeasurement complete, is a reference run; a
+# summary rebuild keeps it one.
+local_run <- qualified()
+first <- lapply(file.path(local_run$out, rebuilt), read_bytes)
+pc_summarize(local_run$out)
+stopifnot(identical(local_run$run$reference, "TRUE"), agree(local_run), pc_run_ok(local_run$run),
+  identical(local_run$summary[[3L]], "**Reference run – maintainer's machine (WSL2)**"),
+  identical(local_run$run$failed, "none"), identical(local_run$run$missing, "none"),
+  identical(local_run$run$remeasured_shared, "binary-grid"),
+  identical(first, lapply(file.path(local_run$out, rebuilt), read_bytes)))
+# Exit 0 does not override coverage: a case recorded as missing, or a status
+# without coverage results, keeps the run from reference status.
+uncovered <- qualified(edit = function(out) {
+  status <- pc_read_keys(file.path(out, "v09", "status.csv"))
+  status$missing_candidate <- "tuned-ensemble-full"
+  pc_write_keys(status, file.path(out, "v09", "status.csv"))
+})
+unchecked <- qualified(edit = function(out) {
+  status <- pc_read_keys(file.path(out, "shared-remeasure", "status.csv"))
+  pc_write_keys(status[setdiff(names(status), c("missing_previous", "missing_candidate"))],
+                file.path(out, "shared-remeasure", "status.csv"))
+})
+not_remeasured <- qualified(edit = function(out) unlink(file.path(out, "performance-remeasure"), recursive = TRUE))
+stopifnot(identical(uncovered$run$exit_v09, "0"), identical(uncovered$run$reference, "FALSE"), agree(uncovered),
+  identical(uncovered$run$failed, "v09 (missing on candidate: tuned-ensemble-full)"), !pc_run_ok(uncovered$run),
+  identical(uncovered$summary[[3L]],
+            "**Not acceptance evidence (Linux x86_64, maintainer's machine (WSL2), parts: new,performance,shared,v09, incomplete)**"),
+  identical(unchecked$run$reference, "FALSE"), agree(unchecked), !pc_run_ok(unchecked$run),
+  identical(unchecked$run$coverage_remeasure_shared, "not checked"),
+  identical(unchecked$run$missing, "shared remeasure (coverage not checked)"),
+  identical(not_remeasured$run$reference, "FALSE"), agree(not_remeasured), !pc_run_ok(not_remeasured$run),
+  identical(not_remeasured$run$missing, "performance remeasure (flagged but not remeasured: workflow_binary_inductive)"))
+# Valid rehearsals stay usable: another machine, a smoke run and a partial run
+# exit 0 without reference status.
+elsewhere <- qualified(machine = "other")
+smoke_run <- qualified(size = "quick")
+partial <- summarize_copy(remeasure("0"))
+partial_run <- pc_read_keys(file.path(partial, "run.csv"))
+stopifnot(identical(elsewhere$run$reference, "FALSE"), pc_run_ok(elsewhere$run), agree(elsewhere),
+  identical(elsewhere$summary[[3L]], "**Not acceptance evidence (Linux x86_64, other machine, parts: new,performance,shared,v09)**"),
+  identical(smoke_run$run$reference, "FALSE"), pc_run_ok(smoke_run$run), agree(smoke_run),
+  identical(smoke_run$run$missing, "none"), identical(smoke_run$summary[[3L]], "**Smoke run – not a measurement**"),
+  identical(partial_run$reference, "FALSE"), pc_run_ok(partial_run))
+
+# --combine joins one run per CI job into one run with the same measurements
+# and comparison as a single run of all parts and the host of each part. It
+# qualifies like a single run: the jobs of a failed v09 part and of parts
+# without their remeasurement make no reference run; the combiner writes the
+# summary with every measurement, names the work, and exits nonzero.
+job <- function(parts, cpu, packages = "1.6.0", machine = "github") function(out) {
+  run <- pc_read_keys(file.path(out, "run.csv"))
+  run[c("platform", "linux_x86_64", "machine", "parts", "cpu")] <-
+    list("Linux x86_64", "TRUE", machine, paste(parts, collapse = ","), cpu)
   pc_write_keys(run, file.path(out, "run.csv"))
   utils::write.csv(data.frame(package = "parsnip", version = packages), file.path(out, "packages.csv"), row.names = FALSE)
-  unlink(file.path(out, setdiff(pc_parts, parts)), recursive = TRUE)
+  others <- setdiff(pc_parts, parts)
+  unlink(file.path(out, c(others, paste0(others, "-remeasure"))), recursive = TRUE)
+}
+combine <- function(runs) {
+  out <- file.path(tempfile(), "combined")
+  exit <- NULL
+  utils::capture.output(exit <- pc_main(c("--combine", out, runs), tools))
+  list(out = out, exit = exit, run = pc_read_keys(file.path(out, "run.csv")),
+       summary = readLines(file.path(out, "summary.md")))
 }
 job_new <- summarize_copy(job("new", "CPU A"))
 job_rest <- summarize_copy(job(c("performance", "shared", "v09"), "CPU B"))
-combined <- file.path(tempfile(), "combined")
-summary <- pc_combine(combined, c(job_rest, job_new))
-run <- pc_read_keys(file.path(combined, "run.csv"))
+failed_jobs <- combine(c(job_rest, job_new))
+combined <- failed_jobs$out
+run <- failed_jobs$run
+summary <- failed_jobs$summary
 csv <- function(dir, file) utils::read.csv(file.path(dir, file), na.strings = "")
-stopifnot(identical(run$parts, paste(pc_parts, collapse = ",")), identical(run$reference, "TRUE"),
-  identical(summary[[3L]], "**Reference run**"), identical(run$combined_runs, "2"), identical(run$packages, "identical"),
+stopifnot(identical(failed_jobs$exit, 1L), identical(run$parts, paste(pc_parts, collapse = ",")),
+  identical(run$reference, "FALSE"), agree(failed_jobs),
+  identical(summary[[3L]],
+            "**Not acceptance evidence (Linux x86_64, GitHub runner, parts: new,performance,shared,v09, incomplete)**"),
+  identical(run$machine, "github"), identical(run$combined_runs, "2"), identical(run$packages, "identical"),
   identical(run$cpu, "CPU B | CPU A"), identical(run$cpu_new, "CPU A"), identical(run$cpu_v09, "CPU B"),
   identical(run$exit_v09, "1"), identical(run$failed_cases_v09, "ovo-holdout-full"), identical(run$wall_seconds_total, "1620"),
   !pc_run_ok(run),
   identical(csv(combined, "measurements.csv"), csv(all_parts, "measurements.csv")),
   identical(csv(combined, "comparison.csv"), csv(all_parts, "comparison.csv")),
   any(startsWith(summary, "- Combined from 2 runs, each measuring both libraries: new on CPU A, 8 cores, 16 GiB; performance on CPU B")),
-  "- Failed: v09 (cases: ovo-holdout-full)" %in% summary, identical(length(grep("^\\| `", summary)), 9L),
+  "- Failed: v09 (cases: ovo-holdout-full)" %in% summary,
+  paste("- Missing: new remeasure (flagged but not remeasured: cvar-predict-1e5);",
+        "performance remeasure (flagged but not remeasured: workflow_binary_inductive);",
+        "shared remeasure (flagged but not remeasured: binary-grid)") %in% summary,
+  identical(length(grep("^\\| `", summary)), 9L),
   identical(summary[which(summary == "## Historical parts"):length(summary)],
             local({ s <- readLines(file.path(all_parts, "summary.md")); s[which(s == "## Historical parts"):length(s)] })),
   "| performance | `binary_inductive` | fit_seconds | 0.051 s | 0.041 s | 0.80 |" %in% summary,
@@ -630,7 +776,43 @@ stopifnot(identical(run$parts, paste(pc_parts, collapse = ",")), identical(run$r
 first <- lapply(file.path(combined, rebuilt), read_bytes)
 pc_summarize(combined)
 stopifnot(identical(first, lapply(file.path(combined, rebuilt), read_bytes)))
-# Different dependencies are kept per run; parts, archives, platform and size must fit.
+# The complete jobs of all four parts make a reference run on the GitHub
+# runner, the fallback, and the combiner exits 0; a summary rebuild keeps it.
+# A failed rerun or a missing part prevents it.
+complete_job <- function(parts, cpu, edit = function(out) NULL) {
+  summarize_copy(function(out) {
+    complete(machine = "github")(out)
+    edit(out)
+    job(parts, cpu)(out)
+  })
+}
+good_new <- complete_job("new", "CPU A")
+good_rest <- complete_job(c("performance", "shared", "v09"), "CPU B")
+fallback <- combine(c(good_new, good_rest))
+first <- lapply(file.path(fallback$out, rebuilt), read_bytes)
+pc_summarize(fallback$out)
+stopifnot(identical(fallback$exit, 0L), identical(fallback$run$reference, "TRUE"), agree(fallback),
+  identical(fallback$summary[[3L]], "**Reference run – GitHub runner (fallback)**"),
+  identical(fallback$run$failed, "none"), identical(fallback$run$missing, "none"),
+  identical(fallback$run$remeasured_new, "cvar-predict-1e5"), identical(fallback$run$exit_remeasure_shared, "0"),
+  identical(first, lapply(file.path(fallback$out, rebuilt), read_bytes)),
+  identical(pc_read_keys(file.path(fallback$out, "run.csv"))$reference, "TRUE"))
+rerun_failed <- combine(c(good_new, complete_job(c("performance", "shared", "v09"), "CPU B", function(out) {
+  status <- pc_read_keys(file.path(out, "shared-remeasure", "status.csv"))
+  status[c("exit", "failed_cases")] <- list("1", "binary-grid")
+  pc_write_keys(status, file.path(out, "shared-remeasure", "status.csv"))
+})))
+no_v09 <- combine(c(good_new, complete_job(c("performance", "shared"), "CPU B")))
+stopifnot(identical(rerun_failed$exit, 1L), identical(rerun_failed$run$reference, "FALSE"), agree(rerun_failed),
+  identical(rerun_failed$run$failed, "shared remeasure (cases: binary-grid)"),
+  "- Remeasured: new 0:01:00 (exit 0; cases: cvar-predict-1e5); performance 0:01:00 (exit 0; cases: workflow_binary_inductive); shared 0:01:00 (exit 1; cases: binary-grid)" %in%
+    rerun_failed$summary,
+  identical(no_v09$exit, 1L), identical(no_v09$run$reference, "FALSE"), agree(no_v09),
+  identical(no_v09$run$missing, "v09 (not combined)"), identical(no_v09$run$failed, "none"),
+  identical(no_v09$summary[[3L]], "**Not acceptance evidence (Linux x86_64, GitHub runner, parts: new,performance,shared, incomplete)**"),
+  identical(unique(csv(no_v09$out, "measurements.csv")$part), c("new", "performance", "shared")))
+# Different dependencies are kept per run; parts, archives, platform, machine
+# and size must fit.
 odd <- summarize_copy(job("shared", "CPU A", packages = "1.6.1"))
 mixed <- file.path(tempfile(), "mixed")
 summary <- pc_combine(mixed, c(job_new, odd))
@@ -640,16 +822,20 @@ other <- summarize_copy(function(out) {
   run$candidate_sha256 <- "c3c3"
   pc_write_keys(run, file.path(out, "run.csv"))
 })
+wsl_job <- summarize_copy(job("shared", "CPU A", machine = "maintainer"))
 stopifnot(identical(pc_read_keys(file.path(mixed, "run.csv"))$reference, "FALSE"),
-  "**Not acceptance evidence (Linux x86_64, parts: new,shared)**" %in% summary,
+  "**Not acceptance evidence (Linux x86_64, GitHub runner, parts: new,shared, incomplete)**" %in% summary,
   "- Dependencies differ between the runs; see packages.csv" %in% summary,
   identical(csv(mixed, "packages.csv")$parts, c("new", "shared")),
   grepl("not empty", error_of(pc_combine(combined, job_new))),
   grepl("More than one run has part(s) new.", error_of(pc_combine(tempfile(), c(job_new, job_new))), fixed = TRUE),
   grepl("differ in candidate_sha256", error_of(pc_combine(tempfile(), c(job_new, other)))),
+  grepl("differ in machine", error_of(pc_combine(tempfile(), c(job_new, wsl_job)))),
   grepl("already a combined run", error_of(pc_combine(tempfile(), combined))),
   grepl("holds no summarized run", error_of(pc_combine(tempfile(), examples))))
-unlink(c(stage, quick_stage, again, failed_again, job_new, job_rest, dirname(combined), odd, dirname(mixed), other),
+unlink(c(stage, quick_stage, again, failed_again, job_new, job_rest, dirname(combined), odd, dirname(mixed), other,
+         wsl_job, good_new, good_rest, dirname(fallback$out), dirname(rerun_failed$out), dirname(no_v09$out),
+         local_run$out, uncovered$out, unchecked$out, not_remeasured$out, elsewhere$out, smoke_run$out, partial),
        recursive = TRUE)
 unlink(c(out, smoke, both, all_parts, alone), recursive = TRUE)
 cat("Performance comparison checks passed.\n")
