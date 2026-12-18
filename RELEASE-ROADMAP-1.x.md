@@ -155,6 +155,15 @@ Es gilt die Messregel aus RELEASE-ROADMAP §3.5: Linux-x86_64-Referenzmaschine,
 ein Aufwärmlauf, drei Messläufe, Median, Prozessspitze und RDS-Größe, der
 Vorgänger frisch auf derselben Maschine gemessen.
 
+Referenzmaschine ist die WSL2-Maschine des Maintainers (Ubuntu 24.04,
+x86_64). Ist sie nicht verfügbar, gilt als Ausweichweg ein vollständiger Lauf
+des Workflows `performance-comparison.yaml` auf GitHub-Runnern (Linux x86_64):
+alle Teile, Messgröße, jeder Teil und jede nötige Nachmessung vollständig.
+Jeder Job misst Vorgänger und Kandidat selbst, die Verhältnisse mischen also
+keine Maschinen. Das Release-Protokoll vermerkt den Ausweichweg und seinen
+Grund. Schnellläufe, Teilläufe, andere Maschinen und unvollständige Läufe sind
+Generalproben. Die Kurzfassung nennt die Maschine (`tools/RELEASE.md`).
+
 - **1.1** führt die ganze Benchmark-Suite v0.3–v0.9 gegen 1.0.0 aus, weil das
   Leistungspaket alle Kerne berührt. Dazu kommen die Fälle aus Ticket 07.
 - **Ab 1.2** laufen nur die bestehenden Fälle der berührten Wege gegen den
