@@ -15,7 +15,8 @@
 # part measures each case on the previous release, then on the candidate. A
 # case with a "> 1.10" flag is measured once more, both libraries, into
 # <part>-remeasure/; it counts as a regression only if the remeasurement
-# flags it again. Each pass checks the cases it measured on each release
+# flags it again, and stays "not remeasured" without a remeasured value on
+# both releases. Each pass checks the cases it measured on each release
 # against those expected for its part and size (a remeasurement: its flagged
 # cases); missing cases go to the part's status.csv and fail the part. A
 # failed part does not stop the others, but the run then exits with status 1.
@@ -30,12 +31,12 @@
 # A run is a reference run only on Linux x86_64 on the maintainer's machine
 # (WSL2) or, as the fallback, a GitHub runner, with all parts at measurement
 # size, every part and every required remeasurement complete: exit 0, its
-# coverage checked with no case missing, each flagged case remeasured. Every
-# other run is a rehearsal. run.csv (reference, failed, missing) and the
-# headline of summary.md say the same after a run, a combination or a
-# rebuild; failed or missing work also makes the exit status 1, after the
-# summary with every available measurement is written. Not part of R CMD
-# check.
+# coverage checked with no case missing, each flagged metric remeasured on
+# both releases. Every other run is a rehearsal. run.csv (reference, failed,
+# missing) and the headline of summary.md say the same after a run, a
+# combination or a rebuild; failed or missing work also makes the exit
+# status 1, after the summary with every available measurement is written.
+# Not part of R CMD check.
 
 pc_parts <- c("new", "performance", "shared", "v09")
 
@@ -269,16 +270,27 @@ pc_remeasure_cases <- function(comparison) unique(comparison$case[comparison$fla
 # The comparison of the first measurement with the remeasurement's ratio and
 # flag added. `status` applies the rule to each "> 1.10" flag: "confirmed" if
 # the remeasurement flags it again, "not confirmed" if not, "not remeasured"
-# if the remeasurement has no value for it.
+# if the remeasurement lacks a value for it on either release. Only a pair of
+# remeasured medians of the same part, case and metric counts; without one the
+# remeasure ratio and flag stay empty and the first-pass flag stands.
 pc_compare_passes <- function(measurements, smoke) {
   first <- pc_compare(measurements[measurements$pass == "first", ], smoke)
   again <- pc_compare(measurements[measurements$pass == "remeasure", ], smoke)
   at <- match(paste(first$part, first$case, first$metric), paste(again$part, again$case, again$metric))
-  first$remeasure_ratio <- again$ratio[at]
-  first$remeasure_flag <- again$flag[at]
-  first$status <- ifelse(first$flag != "> 1.10", "", ifelse(is.na(at), "not remeasured",
+  paired <- !is.na(again$median_previous[at]) & !is.na(again$median_candidate[at])
+  first$remeasure_ratio <- ifelse(paired, again$ratio[at], NA_real_)
+  first$remeasure_flag <- ifelse(paired, again$flag[at], NA_character_)
+  first$status <- ifelse(first$flag != "> 1.10", "", ifelse(!paired, "not remeasured",
                          ifelse(first$remeasure_flag == "> 1.10", "confirmed", "not confirmed")))
   first
+}
+
+# The flagged metrics of the cases a remeasurement covered on both releases
+# that still lack a remeasured value on one release or both, as
+# "<case> <metric>".
+pc_metrics_not_remeasured <- function(comparison, covered) {
+  incomplete <- comparison$status == "not remeasured" & comparison$case %in% covered
+  paste(comparison$case[incomplete], comparison$metric[incomplete])
 }
 
 pc_utc <- function(time = Sys.time()) format(time, "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
@@ -384,11 +396,13 @@ pc_derive <- function(run, out) {
 # first pass's flags; each entry names a part or its remeasurement. Failed: a
 # pass that ended nonzero or recorded missing cases, which exit 0 never hides.
 # Missing: a part that did not run, a pass without a coverage check, a flagged
-# case of a run at measurement size that was not remeasured, and in a combined
-# run a part no joined run had.
+# case of a run at measurement size that was not remeasured, a flagged metric
+# of a case the remeasurement covered on both releases without a remeasured
+# value on each, and in a combined run a part no joined run had.
 pc_problems <- function(run, comparison) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
   field <- function(name, part, pass = "") gsub(";", ", ", run[[paste0(name, pass, part)]] %||% "")
+  listed <- function(name, part, pass = "") strsplit(run[[paste0(name, pass, part)]] %||% "", ";", fixed = TRUE)[[1L]]
   describe <- function(label, part, pass = "") {
     details <- c(cases = field("failed_cases_", part, pass), "missing on previous" = field("missing_previous_", part, pass),
                  "missing on candidate" = field("missing_candidate_", part, pass))
@@ -414,10 +428,21 @@ pc_problems <- function(run, comparison) {
         missing_again <- c(missing_again, sprintf("%s (coverage not checked)", again))
       }
     }
-    flagged <- if (identical(run$size, "quick")) character() else pc_remeasure_cases(comparison[comparison$part == part, ])
-    skipped <- setdiff(flagged, strsplit(run[[paste0("remeasured_", part)]] %||% "", ";", fixed = TRUE)[[1L]])
+    values <- comparison[comparison$part == part, ]
+    flagged <- if (identical(run$size, "quick")) character() else pc_remeasure_cases(values)
+    remeasured <- listed("remeasured_", part)
+    skipped <- setdiff(flagged, remeasured)
     if (length(skipped)) {
       missing_again <- c(missing_again, sprintf("%s (flagged but not remeasured: %s)", again, paste(skipped, collapse = ", ")))
+    }
+    # Cases the remeasurement already failed are named under Failed only.
+    covered <- setdiff(intersect(flagged, remeasured),
+                       unlist(lapply(c("failed_cases_", "missing_previous_", "missing_candidate_"),
+                                     function(name) listed(name, part, "remeasure_"))))
+    incomplete <- pc_metrics_not_remeasured(values, covered)
+    if (length(incomplete)) {
+      missing_again <- c(missing_again, sprintf("%s (flagged metrics not remeasured: %s)", again,
+                                                paste(incomplete, collapse = ", ")))
     }
   }
   if (!is.null(run$combined_runs)) missing <- c(missing, sprintf("%s (not combined)", setdiff(pc_parts, parts)))

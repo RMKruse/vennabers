@@ -135,6 +135,19 @@ stopifnot(identical(passes(list(1, 1.2), list(1, 1.3))$status, "confirmed"),
   identical(passes(list(1, 1.2), list(1, 1.05))$remeasure_flag, ""),
   identical(passes(list(1, 1.2), NULL)$status, "not remeasured"), is.na(passes(list(1, 1.2), NULL)$remeasure_ratio),
   identical(passes(list(1, 1.05), NULL)$status, ""),
+  # A one-sided remeasurement (1.0 -> 1.3 s, then a repeat on one release
+  # only) is no repeat: the first-pass flag stays, without a repeat ratio.
+  identical(passes(list(1, 1.3), list(1, numeric()))$status, "not remeasured"),
+  is.na(passes(list(1, 1.3), list(1, numeric()))$remeasure_ratio),
+  is.na(passes(list(1, 1.3), list(1, numeric()))$remeasure_flag),
+  identical(passes(list(1, 1.3), list(1, numeric()))$flag, "> 1.10"),
+  identical(passes(list(1, 1.3), list(numeric(), 1.05))$status, "not remeasured"),
+  is.na(passes(list(1, 1.3), list(numeric(), 1.05))$remeasure_ratio),
+  identical(passes(list(1, 1.3), list(1, NA))$status, "not remeasured"),
+  identical(passes(list(1, 1.3), list(NA, 1.3))$status, "not remeasured"),
+  identical(passes(list(1, 1.3), list(NA, NA))$status, "not remeasured"),
+  is.na(passes(list(1, 1.3), list(NA, NA))$remeasure_ratio),
+  identical(passes(list(1, 1.3), list(1, 1.05))$status, "not confirmed"),
   identical(passes(list(4, 5), list(4, 5), "count", "fits")$status, ""),
   identical(pc_remeasure_cases(pc_compare(rbind(pair(1, 1.2), transform(pair(1, 1.3), case = "y"),
                                                 transform(pair(1, 1), case = "z"),
@@ -642,6 +655,79 @@ stopifnot("- Failed: new remeasure" %in% readLines(file.path(failed_again, "summ
   "- Failed: new remeasure (cases: cvar-predict-1e5)" %in% readLines(file.path(failed_case, "summary.md")))
 unlink(failed_case, recursive = TRUE)
 
+# A remeasurement with values on one release only confirms nothing: each
+# flagged metric without a pair is "not remeasured", with an empty remeasure
+# ratio, in comparison.csv and summary.md alike, and a rebuild keeps them.
+# A case missing on a release fails the remeasurement as before; a single
+# metric missing in a covered case is missing work.
+drop_remeasured <- function(library, metrics = NULL) function(out) {
+  path <- file.path(out, "new-remeasure", "measurements.csv")
+  long <- utils::read.csv(path)
+  gone <- long$library == library & (if (is.null(metrics)) TRUE else long$metric %in% metrics)
+  utils::write.csv(long[!gone, ], path, row.names = FALSE, na = "")
+}
+one_sided <- function(library, missing) {
+  out <- summarize_copy(function(out) {
+    remeasure("1")(out)
+    drop_remeasured(library)(out)
+    status <- pc_read_keys(file.path(out, "new-remeasure", "status.csv"))
+    status[[missing]] <- "cvar-predict-1e5"
+    pc_write_keys(status, file.path(out, "new-remeasure", "status.csv"))
+  })
+  first <- lapply(file.path(out, rebuilt), read_bytes)
+  pc_summarize(out)
+  list(out = out, comparison = utils::read.csv(file.path(out, "comparison.csv"), na.strings = ""),
+       run = pc_read_keys(file.path(out, "run.csv")), summary = readLines(file.path(out, "summary.md")),
+       rebuilt = identical(first, lapply(file.path(out, rebuilt), read_bytes)))
+}
+only_previous <- one_sided("candidate", "missing_candidate")
+only_candidate <- one_sided("previous", "missing_previous")
+for (result in list(only_previous, only_candidate)) {
+  flagged <- result$comparison[result$comparison$case == "cvar-predict-1e5" & !is.na(result$comparison$flag), ]
+  stopifnot(identical(flagged$metric, c("predict_heap_bytes", "process_peak_bytes")),
+    identical(flagged$flag, c("> 1.10", "> 1.10")), identical(flagged$status, c("not remeasured", "not remeasured")),
+    all(is.na(flagged$remeasure_ratio)), all(is.na(flagged$remeasure_flag)),
+    all(is.na(result$comparison$remeasure_ratio)), result$rebuilt,
+    any(grepl("| > 1.10 (heap not remeasured, peak not remeasured) |", result$summary, fixed = TRUE)),
+    identical(result$run$exit_remeasure_new, "1"), identical(result$run$missing, "none"),
+    identical(result$run$reference, "FALSE"), !pc_run_ok(result$run),
+    paste("- Failed:", result$run$failed) %in% result$summary, "- Missing: none" %in% result$summary)
+}
+stopifnot(identical(only_previous$run$failed, "new remeasure (missing on candidate: cvar-predict-1e5)"),
+  identical(only_candidate$run$failed, "new remeasure (missing on previous: cvar-predict-1e5)"))
+one_metric <- summarize_copy(function(out) {
+  remeasure("0")(out)
+  drop_remeasured("candidate", "predict_heap_bytes")(out)
+})
+one_metric_first <- lapply(file.path(one_metric, rebuilt), read_bytes)
+pc_summarize(one_metric)
+one_metric_comparison <- utils::read.csv(file.path(one_metric, "comparison.csv"), na.strings = "")
+one_metric_run <- pc_read_keys(file.path(one_metric, "run.csv"))
+one_metric_summary <- readLines(file.path(one_metric, "summary.md"))
+one_metric_row <- function(metric) one_metric_comparison[one_metric_comparison$case == "cvar-predict-1e5" & one_metric_comparison$metric == metric, ]
+stopifnot(identical(one_metric_row("process_peak_bytes")$status, "confirmed"),
+  identical(one_metric_row("process_peak_bytes")$remeasure_ratio, round(400 / 300, 4)),
+  identical(one_metric_row("predict_heap_bytes")$status, "not remeasured"), is.na(one_metric_row("predict_heap_bytes")$remeasure_ratio),
+  identical(one_metric_row("predict_heap_bytes")$flag, "> 1.10"),
+  any(grepl("| > 1.10 (heap not remeasured, peak confirmed) |", one_metric_summary, fixed = TRUE)),
+  identical(one_metric_run$failed, "none"), identical(one_metric_run$exit_remeasure_new, "0"),
+  identical(one_metric_run$missing, "new remeasure (flagged metrics not remeasured: cvar-predict-1e5 predict_heap_bytes)"),
+  paste("- Missing:", one_metric_run$missing) %in% one_metric_summary, !pc_run_ok(one_metric_run),
+  identical(one_metric_first, lapply(file.path(one_metric, rebuilt), read_bytes)))
+# A case the remeasurement names as failed is reported under Failed only,
+# even when some of its metrics were remeasured.
+failed_metric <- summarize_copy(function(out) {
+  remeasure("1")(out)
+  drop_remeasured("candidate", "predict_heap_bytes")(out)
+  status <- pc_read_keys(file.path(out, "new-remeasure", "status.csv"))
+  status$failed_cases <- "cvar-predict-1e5"
+  pc_write_keys(status, file.path(out, "new-remeasure", "status.csv"))
+})
+failed_metric_run <- pc_read_keys(file.path(failed_metric, "run.csv"))
+stopifnot(identical(failed_metric_run$failed, "new remeasure (cases: cvar-predict-1e5)"),
+  identical(failed_metric_run$missing, "none"), !pc_run_ok(failed_metric_run))
+unlink(c(only_previous$out, only_candidate$out, one_metric, failed_metric), recursive = TRUE)
+
 # A part that remeasures its flagged cases: a copy of its first pass, so every
 # flag is confirmed, with the cases and a clean status.
 remeasured <- function(part, cases, exit = "0") function(out) {
@@ -802,6 +888,23 @@ rerun_failed <- combine(c(good_new, complete_job(c("performance", "shared", "v09
   status[c("exit", "failed_cases")] <- list("1", "binary-grid")
   pc_write_keys(status, file.path(out, "shared-remeasure", "status.csv"))
 })))
+# A job whose remeasurement lacks one flagged metric on one release: the
+# combined run and a single run of the same outputs report it alike.
+one_metric_job <- complete_job("new", "CPU A", drop_remeasured("candidate", "predict_heap_bytes"))
+one_metric_combined <- combine(c(one_metric_job, good_rest))
+one_metric_single <- qualified(edit = drop_remeasured("candidate", "predict_heap_bytes"))
+one_metric_heap <- function(dir) {
+  comparison <- csv(dir, "comparison.csv")
+  comparison[comparison$case == "cvar-predict-1e5" & comparison$metric == "predict_heap_bytes", ]
+}
+stopifnot(identical(one_metric_combined$exit, 1L), identical(one_metric_combined$run$reference, "FALSE"), agree(one_metric_combined),
+  identical(one_metric_single$run$reference, "FALSE"), agree(one_metric_single),
+  identical(one_metric_heap(one_metric_combined$out)$status, "not remeasured"), is.na(one_metric_heap(one_metric_combined$out)$remeasure_ratio),
+  identical(csv(one_metric_combined$out, "comparison.csv"), csv(one_metric_single$out, "comparison.csv")),
+  identical(one_metric_combined$run$missing, "new remeasure (flagged metrics not remeasured: cvar-predict-1e5 predict_heap_bytes)"),
+  identical(one_metric_single$run$missing, one_metric_combined$run$missing), identical(one_metric_combined$run$failed, "none"),
+  any(grepl("| > 1.10 (heap not remeasured, peak confirmed) |", one_metric_combined$summary, fixed = TRUE)))
+unlink(c(one_metric_job, dirname(one_metric_combined$out), one_metric_single$out), recursive = TRUE)
 no_v09 <- combine(c(good_new, complete_job(c("performance", "shared"), "CPU B")))
 stopifnot(identical(rerun_failed$exit, 1L), identical(rerun_failed$run$reference, "FALSE"), agree(rerun_failed),
   identical(rerun_failed$run$failed, "shared remeasure (cases: binary-grid)"),

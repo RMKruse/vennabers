@@ -315,11 +315,12 @@ x86_64 on the maintainer's machine or a GitHub runner, with all parts at
 measurement size, can be a *reference run* and acceptance evidence, and only
 when it is complete: every part ended with exit 0, its coverage was checked
 and no case is missing, and every case flagged `> 1.10` was remeasured by a
-remeasurement that is itself complete. Exit 0 never makes up for a missing
-case. Smoke runs, partial runs, runs on other machines and incomplete runs
-are rehearsals. A smoke run passes every path of the starter in little time,
-typically before the run on the Linux reference machine. There is no time
-budget or limit; the starter records the wall time per part and in total.
+remeasurement that is itself complete, with each flagged metric remeasured
+on both releases. Exit 0 never makes up for a missing case. Smoke runs,
+partial runs, runs on other machines and incomplete runs are rehearsals. A
+smoke run passes every path of the starter in little time, typically before
+the run on the Linux reference machine. There is no time budget or limit;
+the starter records the wall time per part and in total.
 
 The parts run serially. A failed part does not stop the others; the summary
 names failed and missing work, keeps every available measurement, and the
@@ -346,8 +347,10 @@ candidate before it goes on to the next case. **Remeasurement:** at
 measurement size, a part whose cases carry a `> 1.10` flag runs once more
 with only those cases (both libraries, same order) into
 `<out>/<part>-remeasure/`. A flag counts as a regression only if the
-remeasurement flags it again. `counters differ` is not remeasured, because
-counters do not vary between runs. A smoke run has no flags and never
+remeasurement flags it again. Only a remeasured value on both releases for
+the same part, case and metric decides; a metric remeasured on one release
+or neither stays `not remeasured`. `counters differ` is not remeasured,
+because counters do not vary between runs. A smoke run has no flags and never
 remeasures. A failed or incomplete remeasurement also makes the exit
 status 1.
 
@@ -387,7 +390,8 @@ sections below give the time of each part.
   `note`, then `remeasure_ratio` and `remeasure_flag` of the remeasurement and
   `status` for each `> 1.10` flag: `confirmed` (the remeasurement flags it
   again: a regression to investigate), `not confirmed` or `not remeasured`
-  (no remeasurement value, for example after a failure).
+  (no remeasurement value on one release or both, for example after a
+  failure; `remeasure_ratio` and `remeasure_flag` then stay empty).
 - `run.csv`: the run header as key-value pairs: run kind, start and end in
   UTC, CPU, cores, RAM, OS, R, BLAS/LAPACK, thread variables, both archives
   with file, version and SHA-256, and per part wall time, exit code, failed
@@ -421,7 +425,8 @@ missing), `Reference run – maintainer's machine (WSL2)` or
 cases, the failed work (`Failed:`, a part or remeasurement with its failed
 cases and the cases missing per release) and the missing work (`Missing:`, a
 part that did not run or was not combined, a pass without a coverage check,
-flagged cases not remeasured); for a combined run also the host of each
+flagged cases not remeasured, flagged metrics of a covered case not
+remeasured on both releases); for a combined run also the host of each
 part. It always shows the full table of the nine new cases (rows and knots
 from the plan; time, process peak, heap and RDS size of the fit cases; the
 flag names each flagged metric with its status). From the
