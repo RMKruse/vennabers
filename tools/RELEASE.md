@@ -492,7 +492,19 @@ size the times stay within 4 %, heaps and RDS sizes match.
 multiclass, regression and the workflow, encoding, frozen, full and pairwise
 paths) on both libraries. Their generators, seeds, models, options, measured
 windows, counters and contract checks are those of v0.7; only the call and
-the process handling changed. The starter runs it as
+the process handling changed, and each run (warm-up or measured) now
+releases its fit before the next one fits. In v0.7 the retained-model counter
+kept the previous run's engine reachable, so in unfrozen workflow cases the
+next fit overlapped it in the process peak (1.1, #100). A check with real
+fits covers this. Run it with the candidate library before a reference run,
+with the Suggests on `R_LIBS` (without a library it uses the vennabers R
+finds):
+
+```sh
+R_LIBS=<deps-lib> Rscript --vanilla tools/test-performance-fit-release.R [<out>/candidate-lib]
+```
+
+The starter runs `performance.R` as
 
 ```sh
 R_LIBS=<out>/candidate-lib:<deps-lib> Rscript --vanilla tools/performance.R \

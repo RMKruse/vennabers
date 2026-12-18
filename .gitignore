@@ -84,6 +84,7 @@ docs/
 !/tools/benchmark-v11.R
 !/tools/performance.R
 !/tools/test-performance-comparison.R
+!/tools/test-performance-fit-release.R
 !/tools/performance-comparison-examples/
 
 

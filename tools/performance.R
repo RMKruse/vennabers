@@ -1,11 +1,12 @@
 # Separate from package checks. Part performance of tools/performance-comparison.R
 # (see tools/RELEASE.md); the v0.3-v0.7 cases are unchanged. Library mode:
 #   Rscript --vanilla tools/performance.R CURRENT-LIBRARY PREVIOUS-LIBRARY OUTPUT [--previous-version VERSION] [--smoke]
-#     [--cases a,b]
+#     [--cases a,b] [--prepare-only]
 # Dependencies come from R_LIBS. A 1.x candidate runs all v0.7 cases on both
 # libraries, needs --previous-version and uses one process per case and library.
 # Each case runs on the previous library, then on the current one. --cases
-# measures only the named cases; all inputs are still prepared.
+# measures only the named cases; all inputs are still prepared. --prepare-only
+# writes the inputs and plan.csv and measures nothing.
 local({
   args <- commandArgs(TRUE)
   script <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)))
@@ -108,10 +109,12 @@ local({
       before <- counter$n
       fit_time <- system.time(model <- do.call(fit_function, fit_args))[["elapsed"]]
       fit_count <- counter$n - before
-      retained_models <- if (!integration) 0L else if (frozen) length(model$models) else {
+      # The extracted engine lives only for the count, so the next run cannot
+      # fit while this fit is still reachable.
+      retained_models <- if (!integration) 0L else if (frozen) length(model$models) else local({
         state <- workflows::extract_fit_engine(model)
         if (pairwise) sum(vapply(state$pair_models, function(x) length(x$models), 1L)) else length(state$models)
-      }
+      })
       predict_time <- system.time(prediction <- do.call(predict, c(list(model), predict_args)))[["elapsed"]]
       stopifnot(counter$n == before + fit_count)
       outer_fit_count <- 0L
