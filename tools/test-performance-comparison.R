@@ -746,6 +746,40 @@ failed_metric <- summarize_copy(function(out) {
 failed_metric_run <- pc_read_keys(file.path(failed_metric, "run.csv"))
 stopifnot(identical(failed_metric_run$failed, "new remeasure (cases: cvar-predict-1e5)"),
   identical(failed_metric_run$missing, "none"), !pc_run_ok(failed_metric_run))
+# A remeasured time of 0 s on the previous release gives no ratio and so no
+# usable comparison: "not remeasured" and missing work, also after a rebuild.
+# 0 s on the candidate does give one: the slowdown is "not confirmed".
+zero_again <- function(library) {
+  out <- summarize_copy(function(out) {
+    first <- file.path(out, "new", "measurements.csv")
+    long <- utils::read.csv(first)
+    time <- long$case == "cvar-predict-1e5" & long$metric == "predict_seconds"
+    long$value[time] <- ifelse(long$library[time] == "previous", 0.005, 0.02)
+    utils::write.csv(long, first, row.names = FALSE, na = "")
+    remeasure("0")(out)
+    again <- file.path(out, "new-remeasure", "measurements.csv")
+    long <- utils::read.csv(again)
+    long$value[long$library == library & long$metric == "predict_seconds"] <- 0
+    utils::write.csv(long, again, row.names = FALSE, na = "")
+  })
+  first <- lapply(file.path(out, rebuilt), read_bytes)
+  pc_summarize(out)
+  comparison <- utils::read.csv(file.path(out, "comparison.csv"), na.strings = "")
+  result <- list(time = comparison[comparison$case == "cvar-predict-1e5" & comparison$metric == "predict_seconds", ],
+                 run = pc_read_keys(file.path(out, "run.csv")), summary = readLines(file.path(out, "summary.md")),
+                 rebuilt = identical(first, lapply(file.path(out, rebuilt), read_bytes)))
+  unlink(out, recursive = TRUE)
+  result
+}
+zero_previous <- zero_again("previous")
+zero_candidate <- zero_again("candidate")
+stopifnot(identical(zero_previous$time$flag, "> 1.10"), identical(zero_previous$time$status, "not remeasured"),
+  is.na(zero_previous$time$remeasure_ratio), is.na(zero_previous$time$remeasure_flag), zero_previous$rebuilt,
+  any(grepl("(time not remeasured, heap not confirmed, peak confirmed)", zero_previous$summary, fixed = TRUE)),
+  identical(zero_previous$run$missing, "new remeasure (flagged metrics not remeasured: cvar-predict-1e5 predict_seconds)"),
+  paste("- Missing:", zero_previous$run$missing) %in% zero_previous$summary, !pc_run_ok(zero_previous$run),
+  identical(zero_candidate$time$status, "not confirmed"), identical(as.numeric(zero_candidate$time$remeasure_ratio), 0),
+  identical(zero_candidate$run$missing, "none"), zero_candidate$rebuilt)
 unlink(c(only_previous$out, only_candidate$out, one_metric, failed_metric), recursive = TRUE)
 
 # A part that remeasures its flagged cases: a copy of its first pass, so every

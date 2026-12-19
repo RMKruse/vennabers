@@ -15,11 +15,11 @@
 # part measures each case on the previous release, then on the candidate. A
 # case with a "> 1.10" flag is measured once more, both libraries, into
 # <part>-remeasure/; it counts as a regression only if the remeasurement
-# flags it again, and stays "not remeasured" without a remeasured value on
-# both releases. Each pass checks the cases it measured on each release
-# against those expected for its part and size (a remeasurement: its flagged
-# cases); missing cases go to the part's status.csv and fail the part. A
-# failed part does not stop the others, but the run then exits with status 1.
+# flags it again, and stays "not remeasured" without a remeasured ratio. Each
+# pass checks the cases it measured on each release against those expected for
+# its part and size (a remeasurement: its flagged cases); missing cases go to
+# the part's status.csv and fail the part. A failed part does not stop the
+# others, but the run then exits with status 1.
 # Flags never fail a run. Improvements (ratio below 0.90) of the historical
 # parts are listed in summary.md but never remeasured and never change the
 # exit status. --summarize rebuilds measurements.csv, comparison.csv,
@@ -272,9 +272,10 @@ pc_remeasure_cases <- function(comparison) unique(comparison$case[comparison$fla
 # The comparison of the first measurement with the remeasurement's ratio and
 # flag added. `status` applies the rule to each "> 1.10" flag: "confirmed" if
 # the remeasurement flags it again, "not confirmed" if not, "not remeasured"
-# if the remeasurement lacks a value for it on either release. Only a pair of
-# remeasured medians of the same part, case and metric counts; without one the
-# remeasure ratio and flag stay empty and the first-pass flag stands.
+# if the remeasurement gives no ratio for it: a value missing on either
+# release, or a previous median of 0. Only a pair of remeasured medians of the
+# same part, case and metric counts; without a ratio the remeasure ratio and
+# flag stay empty and the first-pass flag stands.
 pc_compare_passes <- function(measurements, smoke) {
   first <- pc_compare(measurements[measurements$pass == "first", ], smoke)
   again <- pc_compare(measurements[measurements$pass == "remeasure", ], smoke)
@@ -282,14 +283,13 @@ pc_compare_passes <- function(measurements, smoke) {
   paired <- !is.na(again$median_previous[at]) & !is.na(again$median_candidate[at])
   first$remeasure_ratio <- ifelse(paired, again$ratio[at], NA_real_)
   first$remeasure_flag <- ifelse(paired, again$flag[at], NA_character_)
-  first$status <- ifelse(first$flag != "> 1.10", "", ifelse(!paired, "not remeasured",
+  first$status <- ifelse(first$flag != "> 1.10", "", ifelse(is.na(first$remeasure_ratio), "not remeasured",
                          ifelse(first$remeasure_flag == "> 1.10", "confirmed", "not confirmed")))
   first
 }
 
 # The flagged metrics of the cases a remeasurement covered on both releases
-# that still lack a remeasured value on one release or both, as
-# "<case> <metric>".
+# that still lack a remeasured ratio, as "<case> <metric>".
 pc_metrics_not_remeasured <- function(comparison, covered) {
   incomplete <- comparison$status == "not remeasured" & comparison$case %in% covered
   paste(comparison$case[incomplete], comparison$metric[incomplete])

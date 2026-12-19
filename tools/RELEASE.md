@@ -349,7 +349,8 @@ with only those cases (both libraries, same order) into
 `<out>/<part>-remeasure/`. A flag counts as a regression only if the
 remeasurement flags it again. Only a remeasured value on both releases for
 the same part, case and metric decides; a metric remeasured on one release
-or neither stays `not remeasured`. `counters differ` is not remeasured,
+or neither, or with a remeasured previous median of 0 and so no ratio, stays
+`not remeasured`. `counters differ` is not remeasured,
 because counters do not vary between runs. A smoke run has no flags and never
 remeasures. A failed or incomplete remeasurement also makes the exit
 status 1.
@@ -391,7 +392,8 @@ sections below give the time of each part.
   `status` for each `> 1.10` flag: `confirmed` (the remeasurement flags it
   again: a regression to investigate), `not confirmed` or `not remeasured`
   (no remeasurement value on one release or both, for example after a
-  failure; `remeasure_ratio` and `remeasure_flag` then stay empty).
+  failure, or a remeasured previous median of 0; `remeasure_ratio` and
+  `remeasure_flag` then stay empty).
 - `run.csv`: the run header as key-value pairs: run kind, start and end in
   UTC, CPU, cores, RAM, OS, R, BLAS/LAPACK, thread variables, both archives
   with file, version and SHA-256, and per part wall time, exit code, failed
