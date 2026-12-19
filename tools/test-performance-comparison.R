@@ -58,6 +58,26 @@ stopifnot(identical(fixture_improved$case, "below"), identical(fixture_improved$
   improved(10 * mib, 8 * mib, "bytes", "process_peak_bytes"), !improved(5 * mib, 4.5 * mib, "bytes", "fit_heap_bytes"),
   !improved(c(5, 5), c(4, 4), "count", "fits"), !improved(1, 0.5, smoke = TRUE), !improved(0, 0),
   identical(nrow(pc_improvements(pc_compare(pair(1, 1)[0L, ], FALSE), FALSE)), 0L))
+# Both limits apply to the medians, never to the ratio rounded for display:
+# 0.8999502 and 1.1000498 show as 0.9 and 1.1 and still count, exactly 0.90
+# and 1.10 do not. A difference just below 0.01 s or 1 MiB is not enough.
+shown <- function(...) compare(...)$ratio
+stopifnot(improved(2.009, 1.808), identical(shown(2.009, 1.808), 0.9),
+  improved(100, 89.999), !improved(100, 90), !improved(100, 90.001), !improved(0.3, 0.27),
+  improved(c(2.009, 1, 3), c(1.808, 1, 3)),
+  improved(1000 * mib, 899.99 * mib, "bytes", "process_peak_bytes"),
+  !improved(1000 * mib, 900 * mib, "bytes", "process_peak_bytes"),
+  !improved(1000 * mib, 900.01 * mib, "bytes", "process_peak_bytes"),
+  improved(0.03, 0.02), !improved(0.03, 0.02001),
+  improved(5 * mib, 4 * mib, "bytes", "rds_bytes"), !improved(5 * mib, 4 * mib + 1, "bytes", "rds_bytes"),
+  !improved(0, 1), !improved(2.009, 1.808, smoke = TRUE),
+  identical(flag(2.009, 2.21), "> 1.10"), identical(shown(2.009, 2.21), 1.1),
+  identical(flag(100, 110.001), "> 1.10"), identical(flag(100, 110), ""), identical(flag(100, 109.999), ""),
+  identical(flag(1000 * mib, 1100.01 * mib, "bytes", "process_peak_bytes"), "> 1.10"),
+  identical(flag(1000 * mib, 1100 * mib, "bytes", "process_peak_bytes"), ""),
+  identical(flag(1000 * mib, 1099.99 * mib, "bytes", "process_peak_bytes"), ""),
+  identical(flag(0.03, 0.04), "> 1.10"), identical(flag(0.03, 0.03999), ""),
+  identical(flag(5 * mib, 6 * mib - 1, "bytes", "rds_bytes"), ""))
 
 # Machine: a GitHub Actions job is the GitHub runner, a Linux WSL2 kernel the
 # maintainer's machine, anything else another machine.
@@ -905,6 +925,39 @@ stopifnot(identical(one_metric_combined$exit, 1L), identical(one_metric_combined
   identical(one_metric_single$run$missing, one_metric_combined$run$missing), identical(one_metric_combined$run$failed, "none"),
   any(grepl("| > 1.10 (heap not remeasured, peak confirmed) |", one_metric_combined$summary, fixed = TRUE)))
 unlink(c(one_metric_job, dirname(one_metric_combined$out), one_metric_single$out), recursive = TRUE)
+# A case that improves from 2.009 s to 1.808 s (shown as 0.90) and in its
+# process peak counts once and lists both metrics, alike in a single run, its
+# rebuild and a combined run. It is not remeasured and the exit status stays 0.
+near_cutoff <- function(out) {
+  for (release in c("previous", "current")) {
+    path <- file.path(out, "performance", "output", paste0(release, "-binary_inductive-runs.csv"))
+    runs <- utils::read.csv(path)
+    runs$fit_seconds <- if (release == "previous") 2.009 else 1.808
+    runs$process_peak_bytes <- if (release == "previous") 160 * mib else 140 * mib
+    utils::write.csv(runs, path, row.names = FALSE)
+  }
+}
+near_single <- qualified(edit = near_cutoff)
+near_job <- complete_job(c("performance", "shared", "v09"), "CPU B", near_cutoff)
+near_combined <- combine(c(good_new, near_job))
+for (result in list(near_single, near_combined)) {
+  first <- lapply(file.path(result$out, rebuilt), read_bytes)
+  pc_summarize(result$out)
+  case <- csv(result$out, "comparison.csv")
+  case <- case[case$case == "binary_inductive", ]
+  stopifnot("- performance: 2 cases, 1 flagged, 1 confirmed, 1 improved" %in% result$summary,
+    identical(grep("^\\| performance \\| `binary_inductive`", result$summary, value = TRUE),
+      c("| performance | `binary_inductive` | fit_seconds | 2.009 s | 1.808 s | 0.90 |",
+        "| performance | `binary_inductive` | process_peak_bytes | 160.0 MiB | 140.0 MiB | 0.88 |")),
+    identical(case$ratio[case$metric == "fit_seconds"], 0.9), all(is.na(case$flag)), all(is.na(case$status)),
+    identical(result$run$remeasured_performance, "workflow_binary_inductive"),
+    identical(result$run$reference, "TRUE"), agree(result), pc_run_ok(result$run),
+    identical(first, lapply(file.path(result$out, rebuilt), read_bytes)))
+}
+stopifnot(identical(near_combined$exit, 0L),
+  identical(pc_remeasure_cases(compare(2.009, 1.808)), character()),
+  identical(csv(near_single$out, "comparison.csv"), csv(near_combined$out, "comparison.csv")))
+unlink(c(near_single$out, near_job, dirname(near_combined$out)), recursive = TRUE)
 no_v09 <- combine(c(good_new, complete_job(c("performance", "shared"), "CPU B")))
 stopifnot(identical(rerun_failed$exit, 1L), identical(rerun_failed$run$reference, "FALSE"), agree(rerun_failed),
   identical(rerun_failed$run$failed, "shared remeasure (cases: binary-grid)"),
