@@ -255,10 +255,12 @@ pc_compare <- function(measurements, smoke) {
 
 # The rows of a comparison that improved: a ratio below 0.90 with at least the
 # flags' absolute difference, 0.01 s or 1 MiB. Counters have no ratio and never
-# improve. Improvements are not remeasured. A smoke run has none.
+# improve. Improvements are not remeasured. A smoke run has none. The medians
+# decide, as for the flags: the ratio column is already rounded for display.
 pc_improvements <- function(comparison, smoke) {
   floor <- ifelse(comparison$unit == "seconds", 0.01, 1048576)
-  better <- !smoke & !is.na(comparison$ratio) & round(comparison$ratio, 6) < 0.9 &
+  ratio <- comparison$median_candidate / comparison$median_previous
+  better <- !smoke & !is.na(comparison$ratio) & round(ratio, 6) < 0.9 &
     round(comparison$median_previous - comparison$median_candidate, 6) >= floor
   comparison[better, , drop = FALSE]
 }
