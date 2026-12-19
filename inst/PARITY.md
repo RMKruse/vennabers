@@ -37,6 +37,19 @@ instead. Other software is a counter-comparison (see below), never a reference.
 | Sigmoid direct outputs | Procedure reference scikit-learn `_SigmoidCalibration` | scikit-learn 1.7.2 (tag `1.7.2`); `sigmoid-environment.json`, `generate-sigmoid-reference.py` |
 | Isotonic regression postprocessing, CORP graphics and the other R extensions | None | Contract and hand-worked tests only; no numerical parity statement |
 
+The Sigmoid statement covers the calibrator `_SigmoidCalibration`, not the
+class `CalibratedClassifierCV` around it. The calibrator gives bitwise equal
+values in scikit-learn 1.7.2 to 1.10.0 on the stored inputs. Up to 1.9.1,
+`CalibratedClassifierCV(method = "sigmoid")` passed the probabilities of a
+classifier with only `predict_proba` to it unchanged, as
+`sigmoid_input = "probability"` does. From 1.10.0 on, the class converts them
+to logits first and prefers `predict_proba` over `decision_function`. Its
+results therefore differ from `"probability"` (by up to 0.177 on the stored
+inputs) and, where links are too large for the probability to carry them, from
+`"glm_link"` (by up to 0.135). vennabers keeps both inputs as they are; this is
+no reference deviation. Last checked on 2026-12-19 with scikit-learn 1.10.0 by
+`tools/sigmoid-reference-review.py` in the source repository.
+
 - Classification cores: maximum absolute difference `1e-10`, no relative part.
   The `1e-8` input row-sum check is a separate validation rule.
 - Regression cores: `abs(actual - expected) <= 1e-10 * s + 1e-10 * abs(expected)`,

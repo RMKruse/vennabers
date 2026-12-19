@@ -137,7 +137,9 @@ Before each 1.x minor candidate, record in the release log
 1. New releases of the main reference and of every procedure reference: adopt
    each new capability as a new ticket (never in the current minor) or record
    that it is not adopted. Changed values keep the pin and become a D entry
-   and a 2.0 candidate. Only this record blocks the release.
+   and a 2.0 candidate. Only this record blocks the release. The procedure
+   reference for direct Sigmoid outputs is scikit-learn; review it as described
+   in "Sigmoid procedure reference (1.x)" below.
 2. Rerun the counter-comparison scripts under `tools/` against current
    releases (see "Counter-comparisons (1.x)" below); otherwise note "last
    checked with version X".
@@ -148,6 +150,32 @@ Before each 1.x minor candidate, record in the release log
 
 Also run the archive comparison against the previous CRAN release
 (`RELEASE-ROADMAP-1.x.md` §3.2) on every CI platform; see below.
+
+## Sigmoid procedure reference (1.x)
+
+The procedure reference is scikit-learn's `_SigmoidCalibration`, pinned to 1.7.2
+(`inst/PARITY.md`). Compare `sklearn/calibration.py` and the loss it uses
+between the pin and every newer release, then run the stored inputs through each
+release, the pin first, with NumPy and SciPy at the fixture's versions:
+
+```sh
+for version in 1.7.2 <newer releases>; do
+  uv run --no-project --python 3.12 --with scikit-learn==$version \
+    --with numpy==2.5.3 --with scipy==1.18.1 \
+    python -I tools/sigmoid-reference-review.py /absolute/path/to/out
+done
+```
+
+- `direct` is the procedure reference. The script fails if it differs from the
+  stored fixture or the pinned run by more than `1e-7` or is not finite. For a
+  newer release that is a D entry and a 2.0 candidate; for the pin itself it is
+  a wrong environment.
+- The `public_*` paths show how `CalibratedClassifierCV` feeds the calibrator.
+  Differences there are changes of scikit-learn's composition, not of the
+  procedure reference; record them for the maintainer. `direct_logit` is the
+  calibrator on clipped logits, the input `CalibratedClassifierCV` uses from
+  1.10.0 on.
+- The script never writes the fixtures, and the pin does not move.
 
 ## Counter-comparisons (1.x)
 

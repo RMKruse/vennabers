@@ -62,6 +62,8 @@ docs/
 !/tools/counter-comparison-fast-ivap.py
 !/tools/counter-comparison-requirements.txt
 !/tools/test-counter-comparison.R
+# Keep the review of scikit-learn releases as the Sigmoid procedure reference.
+!/tools/sigmoid-reference-review.py
 # Keep the CORP band coverage and effort study and its checks.
 !/tools/corp-coverage-study.R
 !/tools/test-corp-coverage-study.R
