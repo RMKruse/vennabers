@@ -255,10 +255,11 @@
     tuning_plan = .model_tuning_plan(settings, counter, pairs, pair_grid_id))
 }
 
-.choose_model <- function(workflow, data, domain, settings, tuning_plan, path_id = NULL) {
+# `role` ("source" or "full") decides which settings a model trains with; the
+# path ID only labels its record, since a caller may name a fold like the full model.
+.choose_model <- function(workflow, data, domain, settings, tuning_plan, role, path_id) {
   if (!is.null(tuning_plan$pairs)) {
-    scope <- if (identical(path_id, "Full1")) "full" else "source"
-    values <- tuning_plan$pairs[[domain$pair_id]][[scope]]
+    values <- tuning_plan$pairs[[domain$pair_id]][[role]]
     return(list(workflow = tune::finalize_workflow(workflow, values),
       diagnostics = list(chosen = tuning_plan$pair_grid_id, selected = values,
                          pair_id = domain$pair_id, fold_id = path_id)))

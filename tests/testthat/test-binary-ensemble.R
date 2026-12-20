@@ -12,12 +12,12 @@ testthat::test_that("holdout and ensemble fits consume named inner pairs without
   fit_pair <- .fit_postprocessing_pair
   seen <- list()
   testthat::local_mocked_bindings(.fit_postprocessing_pair = function(workflow, data, plan, fold,
-      domain, settings, id, inner_id, ...) {
+      domain, settings, role, id, inner_id, ...) {
     members <- if (settings$postprocessing$strategy == "holdout") list(Holdout1 = fold$postprocessing) else
       fold$postprocessing
     testthat::expect_identical(plan, members[[inner_id]])
     seen[[length(seen) + 1L]] <<- paste(id, inner_id, sep = "/")
-    fit_pair(workflow, data, plan, fold, domain, settings, id, inner_id, ...)
+    fit_pair(workflow, data, plan, fold, domain, settings, role, id, inner_id, ...)
   })
   for (strategy in c("holdout", "ensemble")) for (prediction_model in c("matched", "full")) {
     seen <- list()

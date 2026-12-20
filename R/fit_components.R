@@ -156,7 +156,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   fitted <- lapply(fitted, .calibrate_component, task = task, settings = settings)
   if (identical(settings$prediction_model, "full")) {
     fitted <- lapply(seq_along(domains), function(i) .use_full_model(fitted[[i]],
-      .fit_component_full(domains[[i]], task, settings, tuning_plan, names(fitted[[i]]$postprocessing))))
+      .fit_component_full(domains[[i]], task, settings, tuning_plan, names(fitted[[i]]$folds))))
   }
   list(plans = plans, fitted = fitted)
 }
@@ -232,13 +232,13 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
     analysis <- folds[[id]]$analysis
     assessment <- folds[[id]]$assessment
     if (is.null(settings$postprocessing)) {
-      selected <- .choose_model(workflow, local[analysis, , drop = FALSE], domain, settings, tuning_plan, id)
+      selected <- .choose_model(workflow, local[analysis, , drop = FALSE], domain, settings, tuning_plan, role = "source", id)
       model_selection[id] <- list(selected$diagnostics)
       models[[id]] <- tryCatch(.fit_base_model(selected$workflow, local[analysis, , drop = FALSE], tuning_plan$counter),
         error = function(e) stop(.domain_label(domain, id), " base workflow training: ", conditionMessage(e), call. = FALSE))
     } else {
       # Each inner B selects its own settings; P and C never enter the search.
-      fitted <- .fit_postprocessing(workflow, local, folds[[id]], domain, settings, id, tuning_plan = tuning_plan)
+      fitted <- .fit_postprocessing(workflow, local, folds[[id]], domain, settings, role = "source", id, tuning_plan = tuning_plan)
       models[[id]] <- fitted$model
       postprocessing[[id]] <- fitted$diagnostics
       model_selection[id] <- list(fitted$selection)
@@ -251,7 +251,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
     task$record(folds[[k]]$assessment, truths[[k]], calibration_predictions[[k]])
   }), names(folds))
   # `sources` maps every fold slot to the model that predicts it: itself when
-  # matched, the shared Full1 refit when full. `calibration` holds the held-out
+  # matched, the shared full refit when full. `calibration` holds the held-out
   # predictions that .calibrate_component() fits on.
   c(domain$fields, list(folds = folds, models = models, model_selection = model_selection,
     sources = stats::setNames(names(folds), names(folds)), calibration = calibration),
@@ -263,22 +263,22 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   component
 }
 
-# The full refit on all local rows. `taken` are the source diagnostics IDs the
-# full ID must not overwrite; it reads no calibration settings.
-.fit_component_full <- function(domain, task, settings, tuning_plan, taken = NULL) {
+# The full refit on all local rows; it reads no calibration settings. Its ID is
+# Full1, or the next free Full1.1, Full1.2, ... beside the caller's `fold_ids`,
+# so its model and records never replace those of a fold.
+.fit_component_full <- function(domain, task, settings, tuning_plan, fold_ids) {
   local <- domain$data
-  # Explicit VA fold names must not be overwritten by the final diagnostics.
-  id <- utils::tail(make.unique(c(taken, "Full1")), 1L)
+  id <- utils::tail(make.unique(c(fold_ids, "Full1")), 1L)
   diagnostics <- NULL
   if (is.null(settings$postprocessing)) {
-    selected <- .choose_model(domain$workflow, local, domain, settings, tuning_plan, id)
+    selected <- .choose_model(domain$workflow, local, domain, settings, tuning_plan, role = "full", id)
     model <- tryCatch(.fit_base_model(selected$workflow, local, tuning_plan$counter),
       error = function(e) stop(.domain_label(domain, id), " base workflow training: ", conditionMessage(e), call. = FALSE))
     selection <- selected$diagnostics
   } else {
     # Resolve F only after all held-out sources: its RNG draws cannot alter C.
     plan <- .plan_postprocessing(stats::setNames(list(list(analysis = seq_len(nrow(local)), assessment = integer())), id), domain, settings)
-    fitted <- .fit_postprocessing(domain$workflow, local, plan[[id]], domain, settings, id, tuning_plan = tuning_plan)
+    fitted <- .fit_postprocessing(domain$workflow, local, plan[[id]], domain, settings, role = "full", id, tuning_plan = tuning_plan)
     model <- fitted$model
     selection <- fitted$selection
     diagnostics <- fitted$diagnostics

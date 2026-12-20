@@ -31,7 +31,12 @@ Selected values and native results keep the original parameter IDs. The ID
 identities.
 Calibration selection also records the
 disjoint selection (S) and final fit (F) row positions. In full-model mode,
-\code{models$Full1} is its separate local search. With postprocessing, each
+\code{models} (per class pair in pairwise fits) holds one record per VA fold plus
+one for the full model. Each is a separate local search; under a pairwise
+\code{joint} Grid, each records the settings chosen for the source models or for
+the full model. The full model is named \code{Full1}. If a caller's VA fold already uses
+that name, it gets the next free numeric suffix (\code{Full1.1}, \code{Full1.2},
+etc.); \code{sources} names the actual ID. With postprocessing, each
 \code{models} entry is a list of local B searches named by inner fold, with
 \code{fold_id}, \code{inner_fold}, B positions and \code{search_seed} (one draw per B from the fit stream, so each search has its own RNG stream); budgets report \code{inner_pairs}.
 For regression calibration searches, saved native predictions also carry the
@@ -94,8 +99,8 @@ classification options are rejected. Every inner calibration fold must satisfy
 when epsilon is supplied. Invalid local candidates are excluded without clipping.
 Joint model selection scores complete IVAR/CVAR predictions; two-stage selection
 scores the uncalibrated numeric predictions first. Fixed model/recipe or
-moderation options stay fixed. Each Cross source and Full1 searches only its
-own training domain; Full1 never averages fold choices. The return value above describes selections and diagnostics.
+moderation options stay fixed. Each Cross source and the full model search only their
+own training domain; the full model never averages fold choices. The return value above describes selections and diagnostics.
 }
 \section{Tuned postprocessing}{
 With \code{postprocessing}, every engine/recipe search runs inside its own B:

@@ -54,7 +54,7 @@ learned on all of them. It is not an independent assessment of the procedure.
   \strong{Local fit} \tab \strong{Rows for learning and internal validation} \cr
   Inductive/Cross source \tab its analysis rows, or their B with postprocessing; never C \cr
   Class pair \tab the analysis rows of that pair with its two original levels \cr
-  Full1 \tab all local fit rows (F), or its own B with postprocessing \cr
+  Full model (\code{Full1}) \tab all local fit rows (F), or its own B with postprocessing \cr
   Search candidate \tab its local training rows; held-out rows stay out \cr
   Frozen workflow \tab none: no base training, only calibration \cr
 }
@@ -104,7 +104,8 @@ then outcome), \code{class_levels}, \code{event_class}, \code{loss},
 \code{effective} holds the resolved \code{training_size}, \code{calibration_size}
 and \code{unassigned_size} row counts; fits without the field have no
 unassigned rows), \code{models} (complete fitted
-prediction sources named by the same IDs, or only \code{Full1} in full mode;
+prediction sources named by the same IDs, or only the full model in full mode;
+see \dQuote{Full-model transfer} for its name \code{Full1};
 learned postprocessing uses package-owned compositions),
 \code{calibrator}, \code{calibration} (for binary: a list named by fold ID, each
 with original local integer \code{row}, logical event \code{truth} and unrounded
@@ -262,7 +263,7 @@ local row positions, binary truths and unrounded probabilities. Details add
 \code{prediction_model}, and \code{model_source} equal to the pair ID in matched mode.
 The pair ID together with \code{fold} identifies the source workflow
 and calibrator in matched mode. Full mode instead names each new model source
-\code{pair_N/Full1}, separately from the unchanged pair/fold calibrator. Decoding changes class identities while preserving pair/fold/source
+\code{pair_N/Full1} (with a suffix if a fold already uses \code{Full1}), separately from the unchanged pair/fold calibrator. Decoding changes class identities while preserving pair/fold/source
 IDs. Zero-row outputs retain all columns without calling any base model.
 
 All pair plans and data bindings are validated before the first base fit.
@@ -292,7 +293,7 @@ Each nonempty prediction call uses each retained model exactly once. Recipes, ca
 With \code{prediction_model="full"}, all source workflows and calibrators are
 built first, then one extra full workflow learns its recipe/model on each complete
 local two-class domain. This order preserves source RNG draws and held-out values.
-After every full workflow succeeds, \code{models} retains only \code{Full1} per
+After every full workflow succeeds, \code{models} retains only the full model per
 pair; all calibrators, held-out records and identities remain. No in-sample
 recalibration or OOF pooling occurs. Full Inductive costs 2P fits; full Cross costs
 the sum of local fold counts plus P (18 for three classes and five folds).
@@ -308,11 +309,18 @@ Both examples compare matched/full predictions, costs and held-out scores;
 matching-model guarantees do not automatically transfer and better quality is not promised.
 }
 \section{Full-model transfer}{
+The full model is named \code{Full1} in \code{models}, \code{sources},
+\code{model_source}, stored records and printed output. If a caller's VA fold
+already uses \code{Full1}, the full model gets the next free numeric suffix
+(\code{Full1.1}, \code{Full1.2}, etc.); \code{sources} records the actual ID.
+In a pairwise fit each pair resolves its own name. A fold name is only a label:
+it never decides which settings a model trains with.
+
 For \code{prediction_model="full"}, the split isolates
 calibration observations from source learning only. The extra full model includes
 them. Existing matching-model calibration or coverage guarantees do not
 automatically transfer to this differently trained model; improved quality is
-not guaranteed. Binary, shared multiclass and regression grids give Full1 its own local model/recipe search;
+not guaranteed. Binary, shared multiclass and regression grids give the full model its own local model/recipe search;
 the training method and prediction-model mode remain fixed per run.
 \code{fit_resamples()} rebuilds the complete procedure inside each outer analysis
 domain. \code{last_fit()} trains solely on its analysis domain, never analysis

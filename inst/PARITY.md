@@ -109,7 +109,7 @@ Tests are in `tests/testthat` of the source package (installed with
 | Calibration of existing predictions and frozen workflows | N, E | Manual cores above (N); `test-frozen-workflow.R`, `test-frozen-evaluation.R`, `test-frozen-schema.R`, `test-frozen-multiclass-regression.R`, `test-frozen-processes.R`; `examples/frozen-binary.R`, `examples/frozen-multiclass-regression.R`, `examples/frozen-schema.R`. Direct adoption of a fitted workflow is an R extension (E). |
 | Python-style pairwise OvO training | T | `test-pairwise-workflow.R`, `test-pairwise-cross-workflow.R`, `test-pairwise-processes.R`; `examples/pairwise-inductive.R`, `examples/pairwise-cross.R`. Each class pair has its own models and local plans. |
 | Inductive and Cross full-model transfer | T, N | `test-full-model-workflow.R`, `test-full-pairwise-workflow.R`, `test-full-multiclass-workflow.R`, `test-full-regression-workflow.R`, `test-full-multiclass-processes.R`, `test-full-regression-processes.R`; `extdata/full-model-reference.csv`; `examples/full-model-workflow.R`, `examples/full-multiclass-workflow.R`, `examples/full-regression-workflow.R`. Full models do not inherit split-calibration guarantees. |
-| Joint and two-stage Grid selection without postprocessing | E | `test-binary-grid.R`, `test-multiclass-grid.R`, `test-pairwise-grid.R`, `test-pairwise-grid-cache.R`, `test-pairwise-grid-outer.R`, `test-regression-grid.R`, `test-tuning-plan.R`, `test-tuning-score.R`, `test-tuning-replay-grid-binary.R`; `examples/binary-grid.R`, `examples/shared-multiclass-grid.R`, `examples/pairwise-grid.R`, `examples/regression-grid.R`. All 40 cells of the training matrix. |
+| Joint and two-stage Grid selection without postprocessing | E | `test-binary-grid.R`, `test-multiclass-grid.R`, `test-pairwise-grid.R`, `test-pairwise-grid-cache.R`, `test-pairwise-grid-outer.R`, `test-regression-grid.R`, `test-tuning-plan.R`, `test-tuning-score.R`, `test-tuning-replay-grid-binary.R`; `examples/binary-grid.R`, `examples/shared-multiclass-grid.R`, `examples/pairwise-grid.R`, `examples/regression-grid.R`. All 40 cells of the training matrix. Fold names do not influence the selection: `test-fold-names.R`. |
 | Joint and two-stage Bayes selection without postprocessing | E | `test-binary-bayes.R`, `test-multiclass-bayes.R`, `test-pairwise-bayes.R`, `test-regression-bayes.R`, `test-tuning-replay-bayes-binary.R`; `examples/shared-multiclass-bayes.R`, `examples/pairwise-bayes.R`, `examples/regression-bayes.R`. All 40 cells of the training matrix. |
 | Sigmoid holdouts and inner ensembles | N, E, D | `test-sigmoid-holdout.R`, `test-sigmoid-processes.R`, `test-binary-ensemble.R`; `extdata/sigmoid-reference.csv`, `extdata/sigmoid-line-search.csv`; `examples/sigmoid-holdout.R`, `examples/binary-ensemble.R`. Direct outputs match sklearn's smoothed-target fit within `1e-7` on identical inputs; constant P keeps the exact zero-slope solution (D). The composition itself is an R extension (E). |
 | Tailor logistic holdouts and ensembles | E | `test-tailor-holdout.R`, `test-tailor-logistic-contract.R`, `test-tailor-processes.R`, `test-tailor-boundary.R`, `test-multiclass-ensemble.R`; `examples/tailor-holdout.R`, `examples/multiclass-ensemble.R`. Python has no tidymodels postprocessing. |
@@ -292,6 +292,24 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
 - **Switching:** `corp_plot(seed = s)` corresponds to `set.seed(s)` followed
   by `reliabilitydiag()` as above. With monotone installed, the reference fits
   PAV through it instead of `stats::isoreg()`.
+
+## Corrected defects of vennabers
+
+Defects of vennabers itself whose correction changes results within 1.x. They
+are not deviations of a reference (no D entry), and NEWS lists each one under
+"Changed results".
+
+- **Fold named `Full1` (vennabers 1.0.0, corrected in 1.1.0).** Model
+  selection recognized the full model by its name. A Cross fold that the
+  caller named `Full1` therefore got the settings chosen for the full model,
+  in the candidate fits and in the final fit. The calibrated probabilities
+  could be wrong for pairwise one-vs-one workflows with joint grid tuning,
+  `prediction_model = "full"` and no postprocessing: with two iris classes and
+  polynomial degrees 1 and 2, renaming one fold changed 55 of 100 rows by up to
+  0.1101. In tuned full fits without postprocessing, the record of the full
+  model also replaced the record of that fold. Now the role decides the
+  settings, and the full model takes the next free name (`Full1.1`, ...). Fits
+  without such a fold are bitwise unchanged. Evidence: `test-fold-names.R`.
 
 ## Outside the agreed scope
 

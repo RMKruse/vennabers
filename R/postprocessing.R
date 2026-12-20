@@ -97,11 +97,11 @@
   folds
 }
 
-.fit_postprocessing <- function(workflow, data, fold, domain, settings, id, tuning_plan = NULL) {
+.fit_postprocessing <- function(workflow, data, fold, domain, settings, role, id, tuning_plan = NULL) {
   plans <- if (settings$postprocessing$strategy == "holdout") list(Holdout1 = fold$postprocessing) else
     fold$postprocessing
   pairs <- lapply(names(plans), function(j) {
-    .fit_postprocessing_pair(workflow, data, plans[[j]], fold, domain, settings, id, j,
+    .fit_postprocessing_pair(workflow, data, plans[[j]], fold, domain, settings, role, id, j,
       tuning_plan = tuning_plan)
   })
   names(pairs) <- names(plans)
@@ -117,7 +117,7 @@
     observed_base_fits = length(pairs), observed_postprocessor_fits = length(pairs))))
 }
 
-.fit_postprocessing_pair <- function(workflow, data, plan, fold, domain, settings, id, inner_id,
+.fit_postprocessing_pair <- function(workflow, data, plan, fold, domain, settings, role, id, inner_id,
                                      tuning_plan = NULL) {
   identity <- if (!is.null(domain$pair_id)) list(pair_id = domain$pair_id, pair_rows = domain$pair_rows) else list()
   method <- sub("^tailor_", "", settings$postprocessing$method)
@@ -129,7 +129,7 @@
     # One draw per B gives each search its own stream: data-dependent draws of
     # another B's search (which may contain this P) cannot shift this one.
     search_seed <- if (!is.null(tuning_plan$model)) sample.int(.Machine$integer.max, 1L)
-    choose <- function() .choose_model(workflow, data[plan$B, , drop = FALSE], domain, settings, tuning_plan, id)
+    choose <- function() .choose_model(workflow, data[plan$B, , drop = FALSE], domain, settings, tuning_plan, role, id)
     selected <- if (is.null(search_seed)) choose() else withr::with_seed(search_seed, choose())
     workflow <- selected$workflow
     if (!is.null(selected$diagnostics)) {

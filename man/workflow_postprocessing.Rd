@@ -256,7 +256,7 @@ Pairwise details expose it as \code{pair_N/Full1}. Prediction-row inner-fold nam
 and sizes describe the retained F composition; source diagnostic records remain
 available without claiming new predictions from discarded workflows.
 If a caller's VA fold already uses \code{Full1}, the final ID gets the next free
-numeric suffix (\code{Full1.1}, etc.); \code{sources} records the actual ID.
+numeric suffix (\code{Full1.1}, \code{Full1.2}, etc.), as in every full fit; \code{sources} records the actual ID.
 
 For constant inner count J (J=1 for holdout), full Inductive performs 2J engine
 and postprocessor fits; full Cross with K VA folds performs (K+1)J. Only J pairs

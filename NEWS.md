@@ -1,7 +1,28 @@
 # vennabers 1.1.0
 
 No function, argument or default changes: code written for 1.0.0 runs
-unchanged and gives the same results.
+unchanged and gives the same results, except for full-model fits with a Cross
+fold named `Full1` (see "Changed results").
+
+## Changed results
+
+- A Cross fold that your own `splits` name `Full1` is no longer mistaken for
+  the full model of `prediction_model = "full"`. In 1.0.0 the source model of
+  such a fold was trained with the settings meant for the full model, so
+  candidate scores, the chosen candidate and the calibrated probabilities
+  could be wrong. This affected pairwise one-vs-one fits that choose model or
+  recipe settings by `joint` grid search without postprocessing. Fold names no
+  longer influence any score, choice or probability. Refit such workflows: a
+  fit saved with 1.0.0 keeps its wrongly trained source model.
+- In every full fit without postprocessing, the full model now gets the next
+  free name, `Full1.1` or `Full1.2` and so on, when a fold is already called
+  `Full1`. Fits with postprocessing already did this. The new name appears in
+  `sources`, in `model_source` of `venn_abers_details()`, in the names of the
+  stored models and tuning records, and in printed fits. Before,
+  `venn_abers_tuning()` lost the record of the fold called `Full1` in tuned
+  fits. Apart from the fits named above, predictions are unchanged.
+- Fits without a fold called `Full1`, including all fits with automatic folds,
+  keep their results and names.
 
 ## Performance
 

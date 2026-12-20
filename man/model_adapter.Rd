@@ -32,7 +32,7 @@ whose \code{state} element is the object your \code{fit} returned.}
 \section{Lifecycle}{
 Every local fit calls \code{fit} once, on the rows of that fit, after the
 workflow learned its preprocessing on the same rows: each Inductive or Cross
-source model, the \code{Full1} refit of \code{prediction_model = "full"}, and
+source model, the full-model refit of \code{prediction_model = "full"}, and
 each analysis set of an outer resample. Calibration rows never reach
 \code{fit}. A fitted adapter workflow is an ordinary fitted workflow and can be
 adopted frozen with \code{\link{calibrate_workflow}}.
