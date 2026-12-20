@@ -132,7 +132,17 @@ if (all(vapply(integration_packages, requireNamespace, logical(1), quietly = TRU
   }
   new <- data[1:2, ]
   new$z <- factor(c("novel", "a"))
-  stopifnot(identical(predict(fitted, new, type = "prob"), venn_abers_details(fitted, new)$prediction))
+  # parsnip >= 1.7.0 turns novel levels into NA with a warning; older versions
+  # pass them on silently. Every other warning still reaches the suite.
+  allow_novel_level_warning <- function(expr) {
+    withCallingHandlers(expr, warning = function(w) {
+      if (grepl("Novel level found in column \"z\"", conditionMessage(w), fixed = TRUE)) {
+        invokeRestart("muffleWarning")
+      }
+    })
+  }
+  stopifnot(identical(allow_novel_level_warning(predict(fitted, new, type = "prob")),
+                      allow_novel_level_warning(venn_abers_details(fitted, new))$prediction))
   for (new in list(data[c("id", "z")], transform(data, p = as.character(p)))) {
     expect_error(predict(fitted, new, type = "prob"), "p")
     expect_error(venn_abers_details(fitted, new), "p")

@@ -27,14 +27,14 @@ fold named `Full1` (see "Changed results").
 ## Performance
 
 - `venn_abers()`, `cross_venn_abers()`, `venn_abers_regression()` and
-  `cross_venn_abers_regression()` fit about two and a half to five times
-  faster when most calibration predictions are distinct, from about 10,000
-  calibration rows on: about two and a half to three times for the regression
-  calibrators and three to five times for binary and multiclass fits. The
-  gain depends on the platform; it is largest where R function calls cost
-  more, as on Linux x86_64. The isotonic scans compute their cross products
-  inline, and binary fits count events per distinct probability from
-  cumulative sums. Results are bitwise unchanged.
+  `cross_venn_abers_regression()` fit about two to five times faster when
+  most calibration predictions are distinct, from about 10,000 calibration
+  rows on: about two to three times for the regression calibrators and three
+  to five times for binary and multiclass fits. The gain depends on the
+  platform; it is largest where R function calls cost more, as on Linux
+  x86_64. The isotonic scans compute their cross products inline, and binary
+  fits count events per distinct probability from cumulative sums. Results
+  are bitwise unchanged.
 - `predict()` for `cross_venn_abers_regression()` fits, and regression
   postprocessing that averages an inner ensemble, now average the fold
   results for all rows at once instead of row by row. Results are bitwise
