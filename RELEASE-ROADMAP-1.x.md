@@ -182,8 +182,9 @@ aus 3.2).
 ### Ziel und Umfang
 
 Das erste Release nach CRAN ändert keine öffentliche Funktion, kein Argument
-und keine Ausgabe. Es macht die Kerne in reinem R schneller, legt die
-Prüfwerkzeuge für die Releasetreue an und baut die Paritätsdokumentation um.
+und, bis auf eine Defektberichtigung (siehe Release-Grenze), keine Ausgabe. Es
+macht die Kerne in reinem R schneller, legt die Prüfwerkzeuge für die
+Releasetreue an und baut die Paritätsdokumentation um.
 
 1. **Leistungspaket** (ADR 0002):
    - `.cross()` inline in `.upper_scan()` (Scans 3,8–3,9× schneller);
@@ -215,9 +216,11 @@ Prüfwerkzeuge für die Releasetreue an und baut die Paritätsdokumentation um.
 
 ### Release-Grenze
 
-Keine neue API und keine geänderten Ausgaben. Die Prozessspitze der
-CVAR-Vorhersage steigt bei 1e6 Zeilen um etwa 31 %; NEWS nennt das. Kein
-kompilierter Code.
+Keine neue API. Ausgaben ändern sich nur durch die Berichtigung eines
+belegten Defekts nach §3.2 (#104): Vollmodell-Fits mit einem Cross-Fold
+namens `Full1`; NEWS nennt sie unter „Geänderte Ergebnisse“ („Changed
+results“). Die Prozessspitze der CVAR-Vorhersage steigt bei 1e6 Zeilen um
+etwa 31 %; NEWS nennt das. Kein kompilierter Code.
 
 ### Geordnete Umsetzung
 
