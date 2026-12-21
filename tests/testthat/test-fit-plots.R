@@ -319,3 +319,141 @@ error(plot(old_cross), stored)
 
 testthat::expect_true(TRUE)
 })
+
+testthat::test_that("fit diagnoses draw the values of predict() at knots and between them", {
+library(vennabers)
+source(system.file("examples", "assertions.R", package = "vennabers"))
+path <- tempfile(fileext = ".pdf")
+grDevices::pdf(path)
+on.exit({ grDevices::dev.off(); unlink(path) })
+
+# The curves one diagram draws, by fold: a fold draws in the color its legend
+# entry names, a single fit in black without fold entries. The map draws its
+# lower and upper bounds solid, in that order, and its point values dashed;
+# the width diagram draws one curve.
+draw_lines <- graphics::lines
+draw_legend <- graphics::legend
+drawn_curves <- function(fit, which, point, ...) {
+  drawn <- list()
+  entries <- list()
+  testthat::local_mocked_bindings(
+    lines = function(x, ...) {
+      drawn[[length(drawn) + 1L]] <<- c(list(path = x), list(...))
+      draw_lines(x, ...)
+    },
+    legend = function(...) {
+      entries <<- list(...)
+      draw_legend(...)
+    },
+    .package = "graphics")
+  plot(fit, which, ...)
+  labels <- if (length(entries)) entries[[2L]] else character()
+  folds <- grepl("^Fold ", labels)
+  colors <- stats::setNames(sub("^Fold ", "", labels[folds]), entries$col[folds])
+  fold <- vapply(drawn, function(line) if (length(colors)) colors[[line$col]] else "", "")
+  lapply(split(drawn, factor(fold, unique(fold))), function(lines) {
+    curves <- if (which == "width") "width" else {
+      dashed <- vapply(lines, function(line) line$lty == 2, TRUE)
+      curves <- character(length(lines))
+      curves[!dashed] <- c("lower", "upper")
+      curves[dashed] <- point
+      curves
+    }
+    stats::setNames(lapply(lines, `[[`, "path"), curves)
+  })
+}
+
+# The midpoints of the open gaps between sorted positions.
+midpoints <- function(positions) positions[-length(positions)] / 2 + positions[-1L] / 2
+
+# A drawn path read as a step function over its positions: at a position the
+# one vertex there that no gap segment touches, inside each open gap the
+# value of the one segment that crosses its midpoint, which must be flat. A
+# value it does not draw so reads as NA.
+read_path <- function(path, positions) {
+  x <- path$x
+  y <- path$y
+  n <- length(x)
+  gap <- x[-1L] != x[-n]
+  touched <- c(FALSE, gap) | c(gap, FALSE)
+  at <- vapply(positions, function(position) {
+    vertex <- which(x == position & !touched)
+    if (length(vertex) == 1L) y[vertex] else NA_real_
+  }, 0)
+  middles <- midpoints(positions)
+  inside <- vapply(middles, function(middle) {
+    segment <- which(gap & pmin(x[-n], x[-1L]) < middle & pmax(x[-n], x[-1L]) > middle)
+    if (length(segment) == 1L && y[segment] == y[segment + 1L]) y[segment] else NA_real_
+  }, 0)
+  list(covered = all(x %in% positions), at = at, middles = middles, inside = inside)
+}
+
+# Both diagrams of `fit` draw for each of its calibrators, named by fold (""
+# for a single fit), exactly the lower, upper, point and width values
+# predict() returns on it with `loss`: at its knots within the range ends of
+# the diagram, at those ends, and at the midpoint of every open gap between
+# them. `ends` are the range ends the diagram must span; `...` goes to plot().
+expect_predicted <- function(fit, calibrators, point, ends, loss = NULL, ...) {
+  predicted <- function(calibrator, score) {
+    predicted <- if (is.null(loss)) predict(calibrator, score) else predict(calibrator, score, loss = loss)
+    predicted$width <- predicted$upper - predicted$lower
+    predicted
+  }
+  options <- c(list(...), if (!is.null(loss)) list(loss = loss))
+  maps <- do.call(drawn_curves, c(list(fit, "map", point), options))
+  widths <- do.call(drawn_curves, c(list(fit, "width", point), options))
+  assert_conditions(identical(names(maps), names(calibrators)), identical(names(widths), names(calibrators)))
+  for (k in seq_along(calibrators)) {
+    calibrator <- calibrators[[k]]
+    curves <- c(maps[[k]], widths[[k]])
+    assert_conditions(setequal(names(curves), c("lower", "upper", point, "width")), length(curves) == 4L)
+    knots <- calibrator$knots[calibrator$knots >= ends[1L] & calibrator$knots <= ends[2L]]
+    positions <- sort(unique(c(ends, knots)))
+    for (curve in names(curves)) {
+      drawn <- read_path(curves[[curve]], positions)
+      assert_conditions(drawn$covered,
+                        identical(drawn$at, predicted(calibrator, positions)[[curve]]),
+                        identical(drawn$inside, predicted(calibrator, drawn$middles)[[curve]]))
+    }
+  }
+}
+
+# At a knot the lower bound is that of the gap on its right and the upper
+# bound that of the gap on its left: each calibrator has a knot whose lower
+# bound differs from the gap on its left and one whose upper bound differs
+# from the gap on its right, so the drawn knots tell the conventions apart.
+distinct_conventions <- function(calibrator) {
+  knots <- calibrator$knots
+  at <- predict(calibrator, knots)
+  gaps <- predict(calibrator, midpoints(knots))
+  any(at$lower[-1L] != gaps$lower) && any(at$upper[-length(knots)] != gaps$upper)
+}
+
+# Binary maps span [0, 1], their point values follow the loss.
+truth <- c(0, 1, 0, 1, 1, 0, 1, 1)
+probability <- c(.1, .2, .3, .4, .4, .6, .7, .9)
+fit <- venn_abers(truth, probability)
+cross <- cross_venn_abers(truth, probability, fold = c(2, 1, 2, 1, 2, 1, 2, 1))
+assert_conditions(distinct_conventions(fit), all(vapply(cross$calibrators, distinct_conventions, TRUE)))
+for (loss in c("log", "brier")) {
+  expect_predicted(fit, stats::setNames(list(fit), ""), "probability", c(0, 1), loss)
+  expect_predicted(cross, cross$calibrators, "probability", c(0, 1), loss)
+}
+
+# Regression maps span the knot range of all folds widened by 5 % on each
+# side, or a given `xlim`; each Cross fold keeps its own `a` and `b`, and the
+# stored fold order is not alphabetical.
+truth <- c(-4, 1, 0, 3, 2, 6, 5, 9, 7, 12)
+prediction <- c(-2, 0, 0, 1, 2, 3, 3, 5, 6, 8)
+fit <- venn_abers_regression(truth, prediction)
+cross <- cross_venn_abers_regression(truth, prediction, fold = c(2, 1, 2, 1, 2, 1, 2, 1, 2, 1))
+assert_conditions(distinct_conventions(fit), all(vapply(cross$calibrators, distinct_conventions, TRUE)),
+                  identical(cross$folds, c("2", "1")), is.unsorted(cross$folds),
+                  !identical(cross$calibrators[[1L]][c("a", "b")], cross$calibrators[[2L]][c("a", "b")]))
+for (fitted in list(list(fit, stats::setNames(list(fit), "")), list(cross, cross$calibrators))) {
+  expect_predicted(fitted[[1L]], fitted[[2L]], "prediction", c(-2.5, 8.5))
+  expect_predicted(fitted[[1L]], fitted[[2L]], "prediction", c(.5, 4), xlim = c(.5, 4))
+}
+
+testthat::expect_true(TRUE)
+})
