@@ -92,3 +92,6 @@ docs/
 
 # research folger
 research
+
+/.quarto/
+**/*.quarto_ipynb
