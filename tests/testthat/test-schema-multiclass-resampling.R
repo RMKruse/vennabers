@@ -9,8 +9,8 @@ if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes", "nnet",
     e <- tryCatch(suppressWarnings(force(expr)), error = identity)
     stopifnot(inherits(e, "error"))
   }
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); output <- tempfile(fileext = ".log")
-  on.exit(unlink(c(saved, script, output)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   for (case in example$examples) {
     schema <- case$schema; data <- case$data; outcome <- schema$encoded_outcome
     base <- case$base; outer <- case$outer
@@ -104,9 +104,8 @@ if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes", "nnet",
       list(native = native, decoded = lapply(native, venn_abers_decode, schema = schema))
     })
     saveRDS(list(case = case, snapshot = snapshot, expected = snapshot(case$fit, data, schema), checked = checked), saved)
-    writeLines(c(
-      paste0('.libPaths(', paste(deparse(.libPaths()), collapse = ''), ')'),
-      'library(vennabers); loadNamespace("workflows"); loadNamespace("stats"); loadNamespace("nnet")',
+    run_vennabers_process(c(
+      'loadNamespace("workflows"); loadNamespace("stats"); loadNamespace("nnet")',
       paste0('s <- readRDS(', deparse(saved), '); c <- s$case'),
       'source(system.file("examples", "check-encoded-evaluation.R", package = "vennabers"))',
       'stopifnot(identical(s$snapshot(c$fit, c$data, c$schema), s$expected),',
@@ -127,9 +126,7 @@ if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes", "nnet",
       '  stopifnot(identical(workflows::extract_fit_engine(a[[i]])$schema, c$schema),',
       '    identical(s$snapshot(a[[i]], c$data, c$schema), s$snapshot(b[[i]], c$data, c$schema)))',
       '}'
-    ), script)
-    status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = output, stderr = output)
-    if (status != 0L) stop(paste(readLines(output), collapse = "\n"))
+    ))
   }
   # Preserve metric conventions even at exact zero/one probability extremes.
   for (k in 2:4) {

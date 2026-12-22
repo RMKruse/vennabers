@@ -251,11 +251,8 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "nnet", "withr", 
   # Restore real workflows AND prepared resolvers in a fresh R process for all
   # eight paths; current-process success alone cannot prove namespace restoration.
   payload <- tempfile(fileext = ".rds")
-  script <- tempfile(fileext = ".R")
-  output <- tempfile(fileext = ".log")
   saveRDS(example$reference_results, payload)
-  writeLines(c(paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    'library(vennabers)', 'library(workflows)',
+  run_vennabers_process(c('library(workflows)',
     paste0('saved <- readRDS(', deparse(payload), ')'),
     'for (entry in saved) {',
     '  type <- if (is.factor(entry$development$truth)) "prob" else "numeric"',
@@ -263,10 +260,8 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "nnet", "withr", 
     '  refit <- generics::fit(entry$model, entry$development)',
     '  stopifnot(identical(workflows::extract_fit_engine(refit)$folds, entry$folds),',
     '            identical(predict(refit, entry$assessment, type = type), entry$prediction))',
-    '}'), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = output, stderr = output)
-  if (status != 0L) stop(paste(readLines(output), collapse = "\n"))
-  unlink(c(payload, script, output))
+    '}'))
+  unlink(payload)
 }
 
   testthat::expect_true(TRUE)

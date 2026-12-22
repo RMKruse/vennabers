@@ -14,12 +14,11 @@ testthat::test_that("Bayes postprocessing examples evaluate natively and predict
     r$expected <- snapshot(r$fit, r$new)
     r
   })
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(records, saved)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers); loadNamespace('workflows')",
+  run_vennabers_process(c(
+    "loadNamespace('workflows')",
     "guard <- function(...) stop('Unexpected learning, planning or search')",
     "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
     "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
@@ -30,17 +29,12 @@ testthat::test_that("Bayes postprocessing examples evaluate natively and predict
     paste0("snapshot <- ", paste(deparse(snapshot), collapse = "\n")),
     paste0("records <- readRDS(", deparse(saved), ")"),
     "for (r in records) stopifnot(identical(r$expected, snapshot(r$fit, r$new)))"
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
 })
 
 testthat::test_that("outer parallel workers reproduce sequential Bayes postprocessing with failed candidates", {
   for (pkg in c("tailor", "probably", "recipes", "tune", "dials", "yardstick", "future")) testthat::skip_if_not_installed(pkg)
-  script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(script, log)), add = TRUE)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
+  run_vennabers_process(c(
     "Sys.setenv(OMP_NUM_THREADS = '1', OPENBLAS_NUM_THREADS = '1', MKL_NUM_THREADS = '1')",
     "d <- withr::with_seed(8, { x <- stats::rnorm(900, sd = 1.5); z <- sample(1:4, 900, TRUE); data.frame(x = x, z = z,",
     "  truth = factor(ifelse(stats::runif(900) < stats::plogis(x - .3 * z + .5), 'yes', 'no'))) })",
@@ -69,9 +63,7 @@ testthat::test_that("outer parallel workers reproduce sequential Bayes postproce
     "stopifnot(identical(history(serial), history(parallel)))",
     "statuses <- unlist(lapply(history(serial), function(t) lapply(t, function(p) lapply(p, function(s) s[[2L]]$status))))",
     "stopifnot(any(statuses == 'excluded'))"
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
 })
 
 testthat::test_that("postprocessed Bayes ensembles replay search, failure and cost histories on outer workers", {

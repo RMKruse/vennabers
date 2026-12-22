@@ -24,12 +24,11 @@ testthat::test_that("numeric ensembles survive native evaluation and fresh R wit
     r$expected <- snapshot(r$fit, r$new, r$schema)
     r
   })
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(records, saved)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers); loadNamespace('workflows')",
+  run_vennabers_process(c(
+    "loadNamespace('workflows')",
     "guard <- function(...) stop('Unexpected learning')",
     "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
     "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
@@ -38,7 +37,5 @@ testthat::test_that("numeric ensembles survive native evaluation and fresh R wit
     paste0("snapshot <- ", paste(deparse(snapshot), collapse = "\n")),
     paste0("records <- readRDS(", deparse(saved), ")"),
     "for (r in records) stopifnot(identical(r$expected, snapshot(r$fit, r$new, r$schema)))"
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
 })

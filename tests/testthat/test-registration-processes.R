@@ -1,12 +1,7 @@
 testthat::test_that("a reloaded vennabers keeps its own parsnip registration", {
   skip_if_no_integration()
-  script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(script, log)), add = TRUE)
-  run <- function(load, ...) {
-    writeLines(c(installed_vennabers_lines(load = load), ...), script)
-    status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-    testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
-  }
+  # `load` loads vennabers itself, for example after parsnip.
+  run <- function(load, ...) run_vennabers_process(c(load, ...), attach = FALSE)
   count_hooks <- 'hooks <- function() length(getHook(packageEvent("parsnip", "onLoad")))'
   reload_twice <- 'for (i in 1:2) { unloadNamespace("vennabers"); library(vennabers) }'
   fit_and_predict <- c(

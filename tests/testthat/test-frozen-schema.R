@@ -201,11 +201,10 @@ if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE
       }
     }
   }
-  path <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile(fileext = ".log")
-  on.exit(unlink(c(path, script, log)), add = TRUE)
+  path <- tempfile(fileext = ".rds")
+  on.exit(unlink(path), add = TRUE)
   saveRDS(saved, path)
-  writeLines(c(paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"), "library(vennabers)",
-    paste0("outputs <- ", paste(deparse(outputs), collapse = "\n")),
+  run_vennabers_process(c(paste0("outputs <- ", paste(deparse(outputs), collapse = "\n")),
     # The main process and each worker restore the saved fits under the same learning guards.
     paste0("guard <- function() {", paste(vapply(guards, function(g) paste0("trace(", deparse(g[2L]),
       ", where = asNamespace(", deparse(g[1L]), "), tracer = quote(stop('Unexpected learning')), print = FALSE)"), ""),
@@ -222,9 +221,7 @@ if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE
     '  pids <- vapply(found, function(x) x$pid, 0L)',
     '  stopifnot(!any(pids == Sys.getpid()), length(unique(pids)) == 2L)',
     '  for (i in seq_along(saved)) stopifnot(identical(found[[i]][c("expected", "empty", "single")], saved[[i]][c("expected", "empty", "single")]))',
-    '}'), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  if (status != 0L) stop(paste(readLines(log), collapse = "\n"))
+    '}'))
 })
 
 if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({

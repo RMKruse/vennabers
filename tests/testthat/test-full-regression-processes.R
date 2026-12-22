@@ -12,8 +12,8 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
     native <- list(prediction = predict(fit, x), details = venn_abers_details(fit, x))
     list(native = native, decoded = lapply(native, venn_abers_decode, schema = schema))
   })
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile(fileext = ".log")
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   workers <- worker_replay_available()
   for (method in c("inductive", "cross")) for (outcome in c(".pred", ".row", "id")) {
     case <- example$examples[[method]]
@@ -53,8 +53,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
       expected = snapshot(fit, new, schema), replay = if (replay) list(model = case$model, outer = case$outer,
         evaluation = case$evaluation, schema = case$schema,
         new = case$assessment[setdiff(names(case$assessment), case$schema$encoded_outcome)])), saved)
-    writeLines(c(
-      paste0('.libPaths(', paste(deparse(.libPaths()), collapse = ''), ')'), 'library(vennabers)',
+    run_vennabers_process(c(
       paste0('s <- readRDS(', deparse(saved), ')'),
       'trace("fit.workflow", where = asNamespace("workflows"), tracer = quote(stop("Unexpected model fit")), print = FALSE)',
       'trace("prep.recipe", where = asNamespace("recipes"), tracer = quote(stop("Unexpected preprocessing")), print = FALSE)',
@@ -63,9 +62,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
       '  identical(names(workflows::extract_fit_engine(s$fit)$models), "Full1"))',
       if (replay) worker_replay("yardstick::metric_set(yardstick::rmse, yardstick::mae)", c("vennabers", "stats"),
         c(workflows = "fit.workflow", recipes = "prep.recipe", vennabers = "venn_abers_regression"))
-    ), script)
-    status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-    if (status != 0L) stop(paste(readLines(log), collapse = "\n"))
+    ))
   }
 })
 

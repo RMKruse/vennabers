@@ -2,6 +2,7 @@ test-binary-ensemble-processes.R
 test-binary-ensemble.R
 test-binary-grid.R
 test-cross-multiclass-workflow.R
+test-fresh-processes.R
 test-frozen-multiclass-processes.R
 test-frozen-multiclass-regression.R
 test-frozen-processes.R

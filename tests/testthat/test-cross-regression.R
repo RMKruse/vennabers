@@ -232,14 +232,11 @@ assert_conditions(identical(fold_mean(c(4.94065645841247e-324, 4.94065645841247e
 local({
   input <- tempfile(fileext = ".rds")
   output <- tempfile(fileext = ".rds")
-  script <- tempfile(fileext = ".R")
-  on.exit(unlink(c(input, output, script)))
+  on.exit(unlink(c(input, output)))
   saveRDS(list(fit = fit, newdata = newdata), input)
-  writeLines(c(paste0(".libPaths(", deparse(.libPaths()[1L]), ")"),
-               "library(vennabers)", "args <- commandArgs(TRUE)",
-               "x <- readRDS(args[1L])", "saveRDS(predict(x$fit, x$newdata, type = 'details'), args[2L])"), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script), shQuote(input), shQuote(output)))
-  stopifnot(status == 0, identical(readRDS(output), details))
+  run_vennabers_process(c("args <- commandArgs(TRUE)", "x <- readRDS(args[1L])",
+    "saveRDS(predict(x$fit, x$newdata, type = 'details'), args[2L])"), args = c(input, output), libraries = .Library)
+  stopifnot(identical(readRDS(output), details))
 })
 
   testthat::expect_true(TRUE)

@@ -327,13 +327,12 @@ testthat::test_that("pairwise and shared multiclass F compositions keep B/P role
       }
     }
   }
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(list(fits = fits, new = new, expected = lapply(fits, function(fit)
     list(prob = predict(fit, new, type = "prob"), details = venn_abers_details(fit, new)))), saved)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers); loadNamespace('workflows'); Sys.setenv(VENNABERS_PLAN_GUARD = '1')",
+  run_vennabers_process(c(
+    "loadNamespace('workflows'); Sys.setenv(VENNABERS_PLAN_GUARD = '1')",
     "guard <- function(...) stop('Unexpected learning')",
     "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
     "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
@@ -342,7 +341,5 @@ testthat::test_that("pairwise and shared multiclass F compositions keep B/P role
     "  fit <- saved$fits[[name]]",
     "  stopifnot(identical(predict(fit, saved$new, type = 'prob'), saved$expected[[name]]$prob))",
     "  stopifnot(identical(venn_abers_details(fit, saved$new), saved$expected[[name]]$details))",
-    "}"), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+    "}"))
 })

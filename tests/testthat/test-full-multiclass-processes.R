@@ -16,9 +16,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
     })
   })
   saved <- tempfile(fileext = ".rds")
-  script <- tempfile(fileext = ".R")
-  log <- tempfile(fileext = ".log")
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  on.exit(unlink(saved), add = TRUE)
   workers <- worker_replay_available()
   for (case in example$examples) {
     schema <- case$schema
@@ -51,9 +49,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
     saveRDS(list(fit = fit, schema = schema, new = new, snapshot = snapshot,
       expected = snapshot(fit, new, schema), replay = if (workers) list(model = case$model,
         outer = case$outer, evaluation = case$evaluation, schema = schema, new = new)), saved)
-    writeLines(c(
-      paste0('.libPaths(', paste(deparse(.libPaths()), collapse = ''), ')'),
-      'library(vennabers)',
+    run_vennabers_process(c(
       paste0('s <- readRDS(', deparse(saved), ')'),
       'trace("fit.workflow", where = asNamespace("workflows"), tracer = quote(stop("Unexpected model fit")), print = FALSE)',
       'trace("prep.recipe", where = asNamespace("recipes"), tracer = quote(stop("Unexpected preprocessing")), print = FALSE)',
@@ -62,9 +58,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
       '  identical(names(workflows::extract_fit_engine(s$fit)$models), "Full1"))',
       if (workers) worker_replay("yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)",
         c("vennabers", "stats", "nnet"), c(workflows = "fit.workflow", recipes = "prep.recipe", vennabers = "venn_abers"))
-    ), script)
-    status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-    if (status != 0L) stop(paste(readLines(log), collapse = "\n"))
+    ))
   }
 })
 

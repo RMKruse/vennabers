@@ -191,15 +191,13 @@ testthat::test_that("16 shared multinomial compositions restore from RDS without
     list(snapshot = snapshot, replay = list(model = model, outer = outer, evaluation = evaluation, new = new),
       expected = lapply(tune::collect_extracts(evaluation)$.extracts, snapshot, new = new, schema = NULL))
   })
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(records, saved)
   # Guard every restored extract once, then untrace once: the worker replay
   # inside the loop fits by design, so its helper gets no untrace targets.
   guarded <- c(workflows = "fit.workflow", recipes = "prep.recipe", tailor = "fit.tailor")
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers)",
+  output <- run_vennabers_process(c(
     paste0("records <- readRDS(", deparse(saved), ")"),
     sprintf("trace('%s', where = asNamespace('%s'), tracer = quote(stop('Unexpected learning')), print = FALSE)", guarded, names(guarded)),
     "for (s in records) stopifnot(identical(s$expected, lapply(tune::collect_extracts(s$replay$evaluation)$.extracts, s$snapshot, new = s$replay$new, schema = NULL)))",
@@ -208,10 +206,7 @@ testthat::test_that("16 shared multinomial compositions restore from RDS without
     worker_replay(metrics, packages, character()),
     "}",
     "cat('replayed', length(records), 'compositions\\n')"
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  output <- readLines(log)
-  testthat::expect_equal(status, 0L, info = paste(output, collapse = "\n"))
+  ))
   testthat::expect_true("replayed 16 compositions" %in% output)
 })
 
