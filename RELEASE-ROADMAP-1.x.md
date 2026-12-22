@@ -182,9 +182,10 @@ aus 3.2).
 ### Ziel und Umfang
 
 Das erste Release nach CRAN ändert keine öffentliche Funktion, kein Argument
-und, bis auf zwei Defektberichtigungen (siehe Release-Grenze), keine Ausgabe. Es
+und keine Ausgabe außer durch Defektberichtigungen (siehe Release-Grenze). Es
 macht die Kerne in reinem R schneller, legt die Prüfwerkzeuge für die
-Releasetreue an und baut die Paritätsdokumentation um.
+Releasetreue an, baut die Paritätsdokumentation um und behebt alle bekannten
+Fehler.
 
 1. **Leistungspaket** (ADR 0002):
    - `.cross()` inline in `.upper_scan()` (Scans 3,8–3,9× schneller);
@@ -213,16 +214,46 @@ Releasetreue an und baut die Paritätsdokumentation um.
    - Abgleichskripte aus `research/va-software-abgleich/` versioniert unter
      `tools/`, außerhalb des Paket-Builds, Python nur in einer temporären
      venv.
+4. **Fehlerbehebungen** (Maintainer-Entscheidung vom 22.12.2026): Jeder
+   bekannte Fehler wird in 1.1 behoben und nicht auf ein späteres Minor
+   verschoben, auch wenn er thematisch dorthin passt. Dazu zählen falsche
+   oder fehlende Eingabeprüfungen, irreführende Fehlermeldungen, falsche
+   Aussagen in Hilfeseiten, README, Vignetten und `inst/PARITY.md` sowie
+   Lücken in Prüfwerkzeugen, CI und Tests. Maßgeblich ist der GitHub-Milestone
+   `v1.1.0`.
 
 ### Release-Grenze
 
-Keine neue API. Ausgaben ändern sich nur durch die Berichtigung zweier
-belegter Defekte nach §3.2: Vollmodell-Fits mit einem Cross-Fold namens
-`Full1` (#104) und Basis-Workflows mit eigenen Fallgewichten, die
+Keine neue Funktion und kein neues Argument. Methoden bestehender Generics
+für bestehende Klassen, die eine dokumentierte Zusage erst einlösen (etwa die
+hardhat-Extraktoren für Sigmoid- und isotone Kompositionen, #144), gelten als
+Fehlerbehebung, nicht als neue API.
+
+Ausgaben und Verhalten ändern sich nur durch Berichtigungen belegter Defekte
+nach §3.2. Jede steht in NEWS unter „Geänderte Ergebnisse“ („Changed
+results“), der Defekt in `inst/PARITY.md`, soweit er dort eine Aussage
+berührt, und ein betroffener Archivfall wird mit Begründung angepasst.
+Bereits umgesetzt sind Vollmodell-Fits mit einem Cross-Fold namens `Full1`
+(#104) und Basis-Workflows mit eigenen Fallgewichten, die
 `calibrated_workflow()` jetzt mit einem Fehler ablehnt, statt sie still an die
-Quellmodelle zu geben (#113, ADR 0005); NEWS nennt beide unter „Geänderte
-Ergebnisse“ („Changed results“). Die Prozessspitze der CVAR-Vorhersage steigt
-bei 1e6 Zeilen um etwa 31 %; NEWS nennt das. Kein kompilierter Code.
+Quellmodelle zu geben (#113, ADR 0005). Hinzu kommen die Fehlerbehebungen des
+Milestones `v1.1.0`, darunter:
+
+- Werte: Paarscores und Normierung ohne `rowSums()` (#124), festgelegte
+  RNG-Art im lokalen Seed-Bereich, sodass Fits in `fit_resamples()` gleich
+  `fit()` sind (#142);
+- Verhalten bei Eingaben: NA-Basisvorhersagen als NA-Zeilen, NA-Ergebnisse
+  vorab abgelehnt (#134); kollidierende numerische Fold-IDs abgelehnt (#125);
+  `prediction_model = "full"` mit statischem Postprocessing-Split vorab
+  abgelehnt (#143); Ausgabe-Adjustments des tailor in `calibrate_workflow()`
+  abgelehnt (#135);
+- gelockerte Fehler: Bayes-Suche ohne `control` (#127), Nichtkonvergenz von
+  B als Warnung statt Fehler (#136).
+
+Ein neuer Kandidat nach der letzten Fehlerbehebung ersetzt den bisherigen;
+alle Abnahmeläufe beziehen sich auf ihn. Die Prozessspitze der
+CVAR-Vorhersage steigt bei 1e6 Zeilen um etwa 31 %; NEWS nennt das. Kein
+kompilierter Code.
 
 ### Geordnete Umsetzung
 
@@ -232,7 +263,10 @@ bei 1e6 Zeilen um etwa 31 %; NEWS nennt das. Kein kompilierter Code.
    CVAR-Mittelung, jeweils mit Orakel.
 4. Hilfeabschnitt zu großen Kalibrierungsbeständen.
 5. PARITY-Umbau, Skripte nach `tools/`, `ptocca`-Abgleich.
-6. Erster Minor-Prüfpunkt (Abschnitt 9.1), Benchmarks, Abnahme.
+6. Fehlerbehebungen des Milestones `v1.1.0`, jede mit Test; ausgabeändernde
+   als Defektberichtigung nach §3.2.
+7. Erster Minor-Prüfpunkt (Abschnitt 9.1), neuer Kandidat, Benchmarks,
+   Abnahme.
 
 ### Berührte Wege
 
@@ -242,7 +276,10 @@ Mittelung der inneren Regressionsensembles (P); indirekt alle Wege.
 ### Überprüfbare Abnahme
 
 - Testorakel bitgleich in der ganzen CI-Matrix, inkl. Linux x86_64.
-- Archivvergleich gegen 1.0.0 ohne Abweichung auf allen Plattformen.
+- Archivvergleich gegen 1.0.0 ohne Abweichung auf allen Plattformen, außer
+  den nach §3.2 begründeten Defektberichtigungen.
+- Alle Tickets des Milestones `v1.1.0` erledigt; jede Defektberichtigung in
+  NEWS unter „Geänderte Ergebnisse“.
 - Paritäts-Fixtures unverändert.
 - Leistungsfälle gegen 1.0.0:
   - IVAP und IVAR mit 1e6 und 1e7 stetigen Knoten;
