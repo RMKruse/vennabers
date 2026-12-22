@@ -28,7 +28,10 @@ calibrated_workflow(workflow, outcome, ..., predictors = NULL,
 \item{workflow}{An unfitted workflows object with a classification or regression model and
 recipe, formula, or variable selection. Prepped or partly trained recipes,
 unresolved tune placeholders without \code{tuning}, and postprocessors without an
-explicit matching \code{postprocessing} request are rejected.}
+explicit matching \code{postprocessing} request are rejected. Case weights from
+\code{workflows::add_case_weights()} are an error: the base workflow must not
+carry case weights. To calibrate a model trained with case weights, fit it
+yourself and adopt it with \code{\link{calibrate_workflow}}.}
 \item{outcome}{One original outcome column name, or \code{schema$encoded_outcome}
 when a schema is supplied. Fit requires a nonmissing factor
 with exactly two levels for binary or at least two for OvO/OvR. All stored levels

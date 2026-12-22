@@ -203,10 +203,24 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
   outcome
 }
 
+# workflows exports no case-weights getter; its public remove_case_weights()
+# warns exactly when the workflow has no case-weights action.
+.has_case_weights <- function(workflow) {
+  tryCatch({
+    workflows::remove_case_weights(workflow)
+    TRUE
+  }, warning = function(w) FALSE)
+}
+
 .validate_base_workflow <- function(workflow, outcome, classification, allow_tune = FALSE, postprocessing = NULL) {
   if (!inherits(workflow, "workflow")) stop("`workflow` must be an unfitted workflow.", call. = FALSE)
   fitted <- tryCatch(workflows::extract_fit_parsnip(workflow), error = function(e) NULL)
   if (!is.null(fitted)) stop("`workflow` is already fitted.", call. = FALSE)
+  # ADR 0005: weights would reach the source models and become an outer predictor.
+  if (.has_case_weights(workflow)) {
+    stop("The base workflow must not carry case weights; remove them with ",
+         "`workflows::remove_case_weights()`.", call. = FALSE)
+  }
   post <- tryCatch(workflows::extract_postprocessor(workflow), error = function(e) NULL)
   if (!is.null(post)) {
     if (is.null(postprocessing)) stop("Additional workflow postprocessors require an explicit matching `postprocessing` request.", call. = FALSE)

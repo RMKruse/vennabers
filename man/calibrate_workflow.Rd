@@ -23,7 +23,10 @@ calibrate_workflow(fitted_workflow, data_calibration, outcome, ...,
 }
 \arguments{
 \item{fitted_workflow}{A fully fitted classification or regression workflow. Single
-parsnip fits, extracted engines and unfitted workflows are rejected.}
+parsnip fits, extracted engines and unfitted workflows are rejected. A workflow
+fitted with case weights from \code{workflows::add_case_weights()} is accepted:
+the weights belong to its own earlier fit, the Venn-Abers calibrator learns
+unweighted, and calibration and prediction data need no weight column.}
 \item{data_calibration}{A nonempty data frame in the original learned input
 format, including the outcome. Do not pre-bake the data. Missing predictor
 values are allowed only if the stored prediction path handles them.}
