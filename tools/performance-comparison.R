@@ -588,7 +588,8 @@ read_part_performance <- function(dir) {
 
 # Parts shared (v0.8) and v09: tools/run-benchmarks-v09.sh with only the
 # part's cases, run from the repository root with this R's Rscript first on
-# PATH. The runner sets R_LIBS=<lib>:<deps-lib> per case; BENCH_QUICK=1 makes
+# PATH. The runner starts each case as Rscript --vanilla with
+# R_LIBS=<lib>:<deps-lib>, as pc_probe checks it; BENCH_QUICK=1 makes
 # one measured run and skips the tuned cases; BENCH_CASES limits the cases. A
 # first pass sets BENCH_CASES empty: system2() adds to the inherited
 # environment, so a filter left in the caller's shell would otherwise apply.
@@ -620,6 +621,20 @@ pc_run_runner <- function(context, part) {
 run_part_shared <- function(context) pc_run_runner(context, "shared")
 run_part_v09 <- function(context) pc_run_runner(context, "v09")
 
+# A runner case must have loaded vennabers from its release's library in the
+# archive's version: its RDS records the version (`package`) and the package
+# directory (`library`), which must be <out>/<release>-lib/vennabers. Only the
+# last two parts of that path are compared, because a run is also summarized
+# after it was moved, such as a CI output. Returns why not, NULL if it did.
+pc_check_loaded <- function(recorded, release, version) {
+  library <- recorded$library
+  found <- is.character(library) && length(library) == 1L && !is.na(library) &&
+    identical(basename(library), "vennabers") && identical(basename(dirname(library)), paste0(release, "-lib"))
+  if (found && identical(recorded$package, version)) return(NULL)
+  show <- function(x) if (is.character(x) && length(x) == 1L && !is.na(x)) x else "unknown"
+  sprintf("loaded vennabers %s from %s, not %s from %s-lib", show(recorded$package), show(library), show(version), release)
+}
+
 # A reader error that names each unreadable file and carries the long form of
 # the files it could read, so one torn output costs only its case and release.
 pc_unreadable <- function(files, long) {
@@ -638,7 +653,8 @@ pc_read_part <- function(part, dir) {
 # in log order, previous before candidate, with `values` mapping one measured
 # run to named metrics; NA and NULL values are phases or counters the case does
 # not have. The process peak comes from the case's .time file with an empty run.
-# An unreadable .rds is skipped and named in a pc_unreadable error.
+# An unreadable .rds, or one that loaded vennabers from another library or
+# version (pc_check_loaded), is skipped and named in a pc_unreadable error.
 pc_read_runner <- function(dir, part, values) {
   output <- file.path(dir, "output")
   files <- list.files(output)
@@ -648,6 +664,7 @@ pc_read_runner <- function(dir, part, values) {
   case <- vapply(parsed[lengths(parsed) == 3L], `[[`, "", 3L)
   log <- file.path(dir, "part.log")
   cases <- unique(c(if (file.exists(log)) pc_runner_cases(readLines(log), part), sort(case)))
+  run <- pc_read_keys(file.path(dirname(dir), "run.csv"))
   unreadable <- character()
   long <- lapply(order(match(case, cases), match(library, c("previous", "candidate"))), function(i) {
     result <- tryCatch(readRDS(file.path(output, files[[i]])), error = function(e) {
@@ -655,6 +672,11 @@ pc_read_runner <- function(dir, part, values) {
       NULL
     })
     if (is.null(result)) return(NULL)
+    wrong <- pc_check_loaded(result, library[[i]], run[[paste0(library[[i]], "_version")]])
+    if (!is.null(wrong)) {
+      unreadable <<- c(unreadable, sprintf("%s: %s", files[[i]], wrong))
+      return(NULL)
+    }
     runs <- lapply(result$repetitions, function(run) {
       value <- values(run)
       value[!is.na(value)]
