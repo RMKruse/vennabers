@@ -204,12 +204,16 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
 }
 
 # workflows exports no case-weights getter; its public remove_case_weights()
-# warns exactly when the workflow has no case-weights action.
+# warns "no case weights" exactly when the workflow has none. Only that
+# warning counts as absence, so a changed or additional warning rejects the
+# workflow instead of letting weights through.
 .has_case_weights <- function(workflow) {
-  tryCatch({
-    workflows::remove_case_weights(workflow)
-    TRUE
-  }, warning = function(w) FALSE)
+  absent <- FALSE
+  withCallingHandlers(workflows::remove_case_weights(workflow), warning = function(w) {
+    absent <<- absent || grepl("no case weights", conditionMessage(w), fixed = TRUE)
+    invokeRestart("muffleWarning")
+  })
+  !absent
 }
 
 .validate_base_workflow <- function(workflow, outcome, classification, allow_tune = FALSE, postprocessing = NULL) {
@@ -218,8 +222,8 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
   if (!is.null(fitted)) stop("`workflow` is already fitted.", call. = FALSE)
   # ADR 0005: weights would reach the source models and become an outer predictor.
   if (.has_case_weights(workflow)) {
-    stop("The base workflow must not carry case weights; remove them with ",
-         "`workflows::remove_case_weights()`.", call. = FALSE)
+    stop("The base workflow must not carry case weights. To calibrate a model ",
+         "fitted with case weights, adopt it with `calibrate_workflow()`.", call. = FALSE)
   }
   post <- tryCatch(workflows::extract_postprocessor(workflow), error = function(e) NULL)
   if (!is.null(post)) {

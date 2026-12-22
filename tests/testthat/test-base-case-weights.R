@@ -57,15 +57,16 @@ testthat::test_that("tuned and saved specifications reject a base workflow with 
 
   # A specification saved before this check reaches the same error at fit().
   unweighted <- workflows::remove_case_weights(weighted_base())
-  saved <- calibrated_workflow(unweighted, "truth", seed = 1)
-  model <- workflows::extract_spec_parsnip(saved)
+  # Rebuild the engine of a current specification around the weighted base.
+  current <- calibrated_workflow(unweighted, "truth", seed = 1)
+  model <- workflows::extract_spec_parsnip(current)
   # set_engine() captures its arguments lazily, so pass bound values.
   parameters <- rlang::eval_tidy(model$eng_args$parameters)
   weighted <- weighted_base()
   model <- parsnip::set_engine(model, "inductive", base_workflow = weighted, outcome = "truth",
                                parameters = parameters)
-  saved <- workflows::update_model(saved, model)
-  testthat::expect_error(generics::fit(saved, data), case_weights_error, fixed = TRUE)
+  saved_1_0_0 <- workflows::update_model(current, model)
+  testthat::expect_error(generics::fit(saved_1_0_0, data), case_weights_error, fixed = TRUE)
   # Without case weights the same specification fits; w is then an ordinary column.
   testthat::expect_s3_class(generics::fit(calibrated_workflow(unweighted, "truth", seed = 1), data), "workflow")
 })
