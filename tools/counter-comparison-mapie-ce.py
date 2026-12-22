@@ -20,15 +20,8 @@ With --mapie-patched, MAPIE's core gets the main reference's upper tail value
 p1[-1, 1] = 1 (venn-abers 1.5.4) and the files carry a -mapie-patched suffix.
 This is a diagnosis of the cause, not a comparison of MAPIE as released.
 """
-import argparse
-import csv
-import hashlib
-import json
-import platform
 import sys
-import warnings
 from collections import defaultdict
-from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -42,36 +35,20 @@ from calibrated_explanations.calibration import venn_abers as ce_module
 from calibrated_explanations.calibration.venn_abers import VennAbers as CEVennAbers
 from calibrated_explanations.calibration.normalization_strategy import NormalizationStrategy
 
-# Module hash of the main reference as pinned in inst/PARITY.md; the control
-# only proves the setup if it runs exactly that code.
-REFERENCE_MODULE_SHA256 = "ea7816e8832eef3f0fa129d2bb80dffae4efcb785f37f083fc087136edb720a5"
+sys.dont_write_bytecode = True  # keep tools/ free of __pycache__
+sys.path.append(str(Path(__file__).resolve().parent))
+from counter_comparison_common import (REF, TOL, load_sets, module_hashes, num, read, start, two,  # noqa: E402
+                                       write_csv, write_environment, write_examples)
 
-parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-parser.add_argument("data", type=Path, help="directory written by counter-comparison-inputs.R")
-parser.add_argument("out", type=Path, help="directory for the summaries")
-parser.add_argument("--mapie-patched", action="store_true", help="add the reference's upper tail value to MAPIE")
-options = parser.parse_args()
-DATA = options.data
-OUT = options.out
-OUT.mkdir(parents=True, exist_ok=True)
+options = start(__doc__, lambda parser: parser.add_argument(
+    "--mapie-patched", action="store_true", help="add the reference's upper tail value to MAPIE"))
 SUFFIX = "-mapie-patched" if options.mapie_patched else ""
-warnings.filterwarnings("ignore")
-
-
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-MODULES = {
+HASHES = module_hashes({
     "venn_abers/venn_abers.py": rva.__file__,
     "mapie/_venn_abers.py": mva.__file__,
     "mapie/calibration.py": sys.modules[VennAbersCalibrator.__module__].__file__,
     "calibrated_explanations/calibration/venn_abers.py": ce_module.__file__,
-}
-HASHES = {name: sha256(path) for name, path in MODULES.items()}
-if HASHES["venn_abers/venn_abers.py"] != REFERENCE_MODULE_SHA256:
-    sys.exit("venn_abers/venn_abers.py is not the pinned main reference module; install venn-abers==1.5.4.")
-REF = f"venn-abers {version('venn-abers')}"
+})
 MAPIE = f"MAPIE {mapie.__version__}"
 CE = f"calibrated-explanations {calibrated_explanations.__version__}"
 
@@ -84,26 +61,11 @@ if options.mapie_patched:
         return p0, p1, c
 
     mva.calc_p0p1 = _patched
-TOL = 1e-10
 PRECISIONS = ["none", "0", "2", "-1", "4"]
 
 
 def prec(setting):
     return None if setting == "none" else int(setting)
-
-
-def num(value):
-    return float("nan") if value == "" else float.fromhex(value) if value.startswith(("0x", "-0x")) else float(value)
-
-
-def read(name):
-    with open(DATA / name) as handle:
-        return list(csv.DictReader(handle))
-
-
-def two(p):
-    p = np.asarray(p, dtype=float)
-    return np.column_stack((1 - p, p))
 
 
 class Table:
@@ -188,17 +150,7 @@ def record_cause(package, check, precision, differing, explained):
 
 
 # ---------------------------------------------------------------- binary data
-cal_rows = defaultdict(list)
-for r in read("binary-input-calibration.csv"):
-    cal_rows[r["key"]].append((int(r["row"]), num(r["truth"]), num(r["score"])))
-new_rows = defaultdict(list)
-for r in read("binary-input-new.csv"):
-    new_rows[r["key"]].append((int(r["row"]), num(r["score"])))
-sets = {}
-for key in cal_rows:
-    c = sorted(cal_rows[key])
-    n = sorted(new_rows[key])
-    sets[key] = (np.array([t for _, t, _ in c]), np.array([s for _, _, s in c]), np.array([s for _, s in n]))
+sets = load_sets("binary-input-calibration.csv", "binary-input-new.csv")
 
 vb_bin = defaultdict(dict)
 for r in read("vb-binary-inductive.csv"):
@@ -555,22 +507,11 @@ for setting in PRECISIONS:
                          cat[f"ce_{norm}_c"], cat["ce_vb_c"], cat["ce_keys_row"])
 
 
-def write_csv(name, rows):
-    with open(OUT / name, "w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
 write_csv(f"summary{SUFFIX}.csv", results)
 write_csv(f"causes{SUFFIX}.csv", causes)
-with open(OUT / f"examples{SUFFIX}.json", "w") as handle:
-    json.dump({" / ".join(k): v for k, v in examples.items()}, handle, indent=1)
-with open(OUT / "python-environment.json", "w") as handle:
-    json.dump({"python": sys.version, "platform": platform.platform(),
-               "versions": {name: version(name) for name in
-                            ["mapie", "calibrated-explanations", "venn-abers", "numpy", "scikit-learn"]},
-               "module_sha256": HASHES}, handle, indent=1)
+write_examples(f"examples{SUFFIX}.json", examples)
+write_environment("python-environment.json", ["mapie", "calibrated-explanations", "venn-abers", "numpy", "scikit-learn"],
+                  module_sha256=HASHES)
 
 control = [r for r in results if r["package"] == REF]
 print(f"{len(results)} comparisons; {sum(r['n_over_tol'] > 0 for r in results)} with differences over {TOL:g}")

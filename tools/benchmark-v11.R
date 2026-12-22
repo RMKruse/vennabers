@@ -168,6 +168,7 @@ if (sys.nframe() == 0L) {
     runs <- file.path(dir, "runs")
     dir.create(runs)
     rscript <- file.path(R.home("bin"), "Rscript")
+    threads <- pc_thread_env(dirname(script))
     long <- data.frame(case = character(), library = character(), run = integer(), metric = character(),
                        value = numeric(), unit = character())
     failed <- character()
@@ -178,7 +179,7 @@ if (sys.nframe() == 0L) {
         label <- file.path(runs, paste0(case$case, "-", library))
         rows_file <- paste0(label, ".csv")
         env <- c(paste0("R_LIBS=", shQuote(paste(libs[[library]], deps, sep = .Platform$path.sep))),
-                 paste0(names(pc_thread_env), "=", pc_thread_env))
+                 paste0(names(threads), "=", threads))
         message(format(Sys.time(), "%H:%M:%S"), " ", case$case, " ", library)
         status <- pc_timed(rscript, c("--vanilla", shQuote(script), "measure", case$method,
                                       shQuote(file.path(dir, "inputs", paste0(case$case, ".rds"))), planned$sha256,

@@ -12,7 +12,10 @@ set -eu
 candidate=$1; previous=$2; deps=$3; out=$4; selected=${5:-}
 case $selected in ""|shared|v09) ;; *) echo "Unknown part: $selected" >&2; exit 2 ;; esac
 mkdir -p "$out"
-export OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+# One thread per measuring process, from the list tools/performance-comparison.R reads too.
+set -a
+. "$(dirname "$0")/single-thread.env"
+set +a
 quick=${BENCH_QUICK:-0}
 cases=${BENCH_CASES:-}
 [ "$quick" = 1 ] && export BENCH_REPS=1

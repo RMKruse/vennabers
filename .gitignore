@@ -60,6 +60,7 @@ docs/
 !/tools/counter-comparison-inputs.R
 !/tools/counter-comparison-mapie-ce.py
 !/tools/counter-comparison-fast-ivap.py
+!/tools/counter_comparison_common.py
 !/tools/counter-comparison-requirements.txt
 !/tools/test-counter-comparison.R
 # Keep the review of scikit-learn releases as the Sigmoid procedure reference.
@@ -81,13 +82,14 @@ docs/
 !/tools/archive-comparison.R
 !/tools/archive-comparison-cases.R
 !/tools/test-archive-comparison.R
-# Keep the performance comparison against the previous release, its parts and its examples.
+# Keep the performance comparison against the previous release, its parts and its test fixtures.
 !/tools/performance-comparison.R
 !/tools/benchmark-v11.R
 !/tools/performance.R
+!/tools/single-thread.env
 !/tools/test-performance-comparison.R
 !/tools/test-performance-fit-release.R
-!/tools/performance-comparison-examples/
+!/tools/performance-comparison-fixtures/
 
 
 # research folger
