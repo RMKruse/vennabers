@@ -182,7 +182,7 @@ aus 3.2).
 ### Ziel und Umfang
 
 Das erste Release nach CRAN ändert keine öffentliche Funktion, kein Argument
-und, bis auf eine Defektberichtigung (siehe Release-Grenze), keine Ausgabe. Es
+und, bis auf zwei Defektberichtigungen (siehe Release-Grenze), keine Ausgabe. Es
 macht die Kerne in reinem R schneller, legt die Prüfwerkzeuge für die
 Releasetreue an und baut die Paritätsdokumentation um.
 
@@ -216,11 +216,13 @@ Releasetreue an und baut die Paritätsdokumentation um.
 
 ### Release-Grenze
 
-Keine neue API. Ausgaben ändern sich nur durch die Berichtigung eines
-belegten Defekts nach §3.2 (#104): Vollmodell-Fits mit einem Cross-Fold
-namens `Full1`; NEWS nennt sie unter „Geänderte Ergebnisse“ („Changed
-results“). Die Prozessspitze der CVAR-Vorhersage steigt bei 1e6 Zeilen um
-etwa 31 %; NEWS nennt das. Kein kompilierter Code.
+Keine neue API. Ausgaben ändern sich nur durch die Berichtigung zweier
+belegter Defekte nach §3.2: Vollmodell-Fits mit einem Cross-Fold namens
+`Full1` (#104) und Basis-Workflows mit eigenen Fallgewichten, die
+`calibrated_workflow()` jetzt mit einem Fehler ablehnt, statt sie still an die
+Quellmodelle zu geben (#113, ADR 0005); NEWS nennt beide unter „Geänderte
+Ergebnisse“ („Changed results“). Die Prozessspitze der CVAR-Vorhersage steigt
+bei 1e6 Zeilen um etwa 31 %; NEWS nennt das. Kein kompilierter Code.
 
 ### Geordnete Umsetzung
 
@@ -261,7 +263,8 @@ Quellen: [Über kompilierten Code für die VA-Kerne entscheiden][compiled],
 ### Ziel und Umfang
 
 1. **Fallgewichte im Quellmodell-Fit** (ADR 0005, Begriff **Fallgewicht**):
-   - Angabe nur über `add_case_weights()` am äußeren Workflow;
+   - Angabe nur über `add_case_weights()` am äußeren Workflow; ein
+     Basis-Workflow mit eigenen Fallgewichten ist seit 1.1 ein Fehler (#113);
      `importance_weights()` und `frequency_weights()` gehen unverändert an die
      Engines.
    - `vennabers` schneidet sie für jeden Fit von Vorverarbeitung und

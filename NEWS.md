@@ -2,8 +2,9 @@
 
 No function, argument or default changes: code written for 1.0.0 runs
 unchanged and gives the same results, except for full-model fits with a Cross
-fold named `Full1` (see "Changed results") and `joint` model tuning with a
-static `splits` plan, which now stops (see "New errors").
+fold named `Full1` and for base workflows with case weights, which are now an
+error (see "Changed results"), and for `joint` model tuning with a static
+`splits` plan, which now stops (see "New errors").
 
 ## Changed results
 
@@ -24,6 +25,16 @@ static `splits` plan, which now stops (see "New errors").
   fits. Apart from the fits named above, predictions are unchanged.
 - Fits without a fold called `Full1`, including all fits with automatic folds,
   keep their results and names.
+- `calibrated_workflow()` now stops with "The base workflow must not carry
+  case weights" when its base workflow has case weights from
+  `workflows::add_case_weights()`. In 1.0.0 such a workflow fitted without a
+  message: the weights silently reached the source models, and the weight
+  column became a predictor of the calibrated workflow, so `predict()` failed
+  without it (`The required column "w" is missing.` for a weight column `w`).
+  Specifications saved with 1.0.0 stop with the same error at `fit()`. To
+  calibrate a model trained with case weights, fit the workflow yourself and
+  adopt it with `calibrate_workflow()`, which keeps accepting it; its
+  Venn-Abers calibrator learns unweighted.
 
 ## New errors
 
