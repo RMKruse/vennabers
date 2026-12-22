@@ -869,6 +869,68 @@ stopifnot(identical(uncovered$run$exit_v09, "0"), identical(uncovered$run$refere
   identical(unchecked$run$missing, "shared remeasure (coverage not checked)"),
   identical(not_remeasured$run$reference, "FALSE"), agree(not_remeasured), !pc_run_ok(not_remeasured$run),
   identical(not_remeasured$run$missing, "performance remeasure (flagged but not remeasured: workflow_binary_inductive)"))
+# Coverage per case does not cover each metric: in the first pass a metric
+# without a value on a release, or with an NA run value, is missing work, so
+# the run is no reference run, also after a rebuild. It has no median, so no
+# ratio and no flag would show it otherwise.
+edit_long <- function(path, change) {
+  long <- utils::read.csv(path, na.strings = "")
+  utils::write.csv(change(long), path, row.names = FALSE, na = "")
+}
+no_candidate_time <- qualified(edit = function(out) {
+  edit_long(file.path(out, "new", "measurements.csv"), function(long) {
+    long[!(long$case == "ivap-1e6" & long$library == "candidate" & long$metric == "fit_seconds"), ]
+  })
+})
+no_candidate_peak <- qualified(edit = function(out) {
+  writeLines("garbled", file.path(out, "shared", "output", "shared-candidate-ivap-fixed.time"))
+})
+na_candidate_run <- qualified(edit = function(out) {
+  edit_long(file.path(out, "performance", "output", "current-binary_inductive-runs.csv"), function(runs) {
+    runs$fit_seconds[runs$iteration == 1L] <- NA
+    runs
+  })
+})
+both_sides <- qualified(edit = function(out) {
+  edit_long(file.path(out, "new", "measurements.csv"), function(long) {
+    long[!(long$case == "ivap-1e6" & long$library == "previous" & long$metric == "fit_seconds") &
+           !(long$case == "ivap-ties-1e7" & long$library == "candidate" & long$metric %in% c("fit_seconds", "rds_bytes")), ]
+  })
+})
+for (result in list(no_candidate_time, no_candidate_peak, na_candidate_run, both_sides)) {
+  first <- lapply(file.path(result$out, rebuilt), read_bytes)
+  pc_summarize(result$out)
+  stopifnot(identical(result$run$reference, "FALSE"), agree(result), !pc_run_ok(result$run),
+    identical(result$run$failed, "none"), startsWith(result$summary[[3L]], "**Not acceptance evidence"),
+    identical(first, lapply(file.path(result$out, rebuilt), read_bytes)))
+}
+stopifnot(identical(no_candidate_time$run$missing, "new (metrics missing on candidate: ivap-1e6 fit_seconds)"),
+  identical(no_candidate_peak$run$missing, "shared (metrics missing on candidate: ivap-fixed process_peak_bytes)"),
+  identical(na_candidate_run$run$missing, "performance (metrics missing on candidate: binary_inductive fit_seconds)"),
+  identical(both_sides$run$missing, paste("new (metrics missing on previous: ivap-1e6 fit_seconds;",
+                                          "metrics missing on candidate: ivap-ties-1e7 fit_seconds, ivap-ties-1e7 rds_bytes)")))
+# A case the first pass already names as failed or missing on a release is
+# reported under Failed only, not once more for each of its metrics.
+no_candidate_case <- qualified(edit = function(out) {
+  edit_long(file.path(out, "new", "measurements.csv"), function(long) {
+    long[!(long$case == "ivap-1e6" & long$library == "candidate"), ]
+  })
+  status <- pc_read_keys(file.path(out, "new", "status.csv"))
+  status$missing_candidate <- "ivap-1e6"
+  pc_write_keys(status, file.path(out, "new", "status.csv"))
+})
+failed_case_metrics <- qualified(edit = function(out) {
+  writeLines("garbled", file.path(out, "shared", "output", "shared-candidate-ivap-fixed.time"))
+  status <- pc_read_keys(file.path(out, "shared", "status.csv"))
+  status[c("exit", "failed_cases")] <- list("1", "ivap-fixed")
+  pc_write_keys(status, file.path(out, "shared", "status.csv"))
+})
+stopifnot(identical(no_candidate_case$run$failed, "new (missing on candidate: ivap-1e6)"),
+  identical(no_candidate_case$run$missing, "none"), identical(no_candidate_case$run$reference, "FALSE"),
+  identical(failed_case_metrics$run$failed, "shared (cases: ivap-fixed)"),
+  identical(failed_case_metrics$run$missing, "none"), identical(failed_case_metrics$run$reference, "FALSE"))
+unlink(c(no_candidate_time$out, no_candidate_peak$out, na_candidate_run$out, both_sides$out, no_candidate_case$out,
+         failed_case_metrics$out), recursive = TRUE)
 # Valid rehearsals stay usable: another machine, a smoke run and a partial run
 # exit 0 without reference status.
 elsewhere <- qualified(machine = "other")
