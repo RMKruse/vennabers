@@ -55,6 +55,16 @@ fold named `Full1` (see "Changed results").
   `R_VSIZE`). The memory a fit keeps is unchanged, and fits with a million or
   more rows peak no higher than in 1.0.0.
 
+## Bug fixes
+
+- Loading vennabers again in a session where 'parsnip' is loaded no longer
+  fails with "A foreign parsnip registration already owns model
+  'vennabers'". This happened after `unloadNamespace("vennabers")`, after a
+  second `pkgload::load_all()`, and when 1.0.0 was replaced by this release
+  in a running session. vennabers now recognizes its own earlier
+  registration and still refuses one by another package. Repeated loads no
+  longer add another 'parsnip' load hook each time.
+
 ## Documentation
 
 - `?venn_abers` has a new section "Large calibration sets": fit time grows

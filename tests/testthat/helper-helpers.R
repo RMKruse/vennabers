@@ -103,8 +103,10 @@ skip_if_no_integration <- function(...) {
 
 # Fresh-process script lines that load the installed vennabers under test (the
 # copy at `root`) with the caller's library paths, failing instead of using
-# any other copy.
-installed_vennabers_lines <- function(root = getNamespaceInfo(asNamespace("vennabers"), "path")) c(
+# any other copy. `load` replaces the plain attach, for example to load other
+# packages first.
+installed_vennabers_lines <- function(root = getNamespaceInfo(asNamespace("vennabers"), "path"),
+                                      load = "library(vennabers)") c(
   paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-  "library(vennabers)",
+  load,
   paste0("stopifnot(normalizePath(find.package('vennabers')) == normalizePath(", deparse(root), "))"))
