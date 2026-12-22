@@ -86,6 +86,7 @@ for Inductive; a simple \code{rset} from \code{rsample::vfold_cv()} or
 selected local raw predictors followed by outcome and returning such a plan. Explicit plans cannot be combined with
 explicit \code{calibration_prop}, \code{v} or \code{strata}, even their defaults.
 Use \code{\link{local_calibration_splits}} for prepared assignments.
+Joint model selection and calibration selection require NULL or a function.
 Pairwise accepts a function of the current local pair data, or for direct fits a
 list named by exactly \code{pair_1}, \code{pair_2}, etc. A single global
 multiclass plan is not a pair plan. Automatic holdouts/partitions are generated after filtering.

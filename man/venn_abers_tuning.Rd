@@ -75,6 +75,12 @@ exactly one of \code{selection_prop} (the proportion reserved for selection S)
 or \code{selection_split} (rsplit or function, with analysis=final fit F and
 assessment=selection S). S is never included in F. Automatic calibration
 selection requires \code{splits=NULL} or a local plan provider function.
+So does \code{joint} model selection: each candidate is a calibrated workflow
+refitted on resample data, where a static \code{rset} or \code{rsplit} cannot
+bind. \code{calibrated_workflow()} rejects such a plan; wrap it in a function of
+the data, e.g. \code{function(data) rsample::vfold_cv(data, v = 3)}, which every
+candidate then applies to its own rows. Model-only \code{two_stage} selection
+accepts static plans, because its candidates have no Venn-Abers step.
 In pairwise OvO \code{two_stage}, model searches and resamples run on each local class pair. Calibration
 selection scores the coupled complete Multiclass output on S; its final fit
 uses only F. Pair plans must be local provider functions when calibration is tuned.
@@ -121,7 +127,8 @@ a failed final composition fit aborts without a fallback candidate.
 
 A static \code{postprocessing$splits} plan cannot bind to candidate data, so
 joint model selection and calibration selection require a plan function or
-prop/v. \code{venn_abers_tuning(object)$models[[fold]]} (and, for pairwise,
+prop/v, just as they require \code{splits=NULL} or a local plan provider
+function. \code{venn_abers_tuning(object)$models[[fold]]} (and, for pairwise,
 \code{$models[[pair]][[fold]]}) is a list of local searches named by inner fold
 (\code{Holdout1} or the ensemble fold IDs); each records \code{fold_id},
 \code{inner_fold}, its B positions and the usual search diagnostics. Each
