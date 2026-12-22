@@ -438,8 +438,8 @@ stopifnot(identical(names(v09_long), c("part", pc_long_columns)), identical(uniq
 # release's library, <out>/<release>-lib/vennabers, in the version run.csv
 # records for that archive. The path is compared by its last two parts, so a
 # run that was moved (such as a CI output; the fixtures were "measured" in /o)
-# still reads. A mismatch, or an RDS without these fields, stops the reader
-# with the file named.
+# still reads. A mismatch, or an RDS without these fields, is skipped like an
+# unreadable output and named with its file.
 loaded <- function(part, file) readRDS(file.path(fixtures, part, "output", file))[c("package", "library")]
 loaded_error <- function(part, file, edit) {
   out <- tempfile()
@@ -460,15 +460,15 @@ stopifnot(identical(loaded("shared", "shared-candidate-ivap-fixed.rds"),
   identical(loaded("v09", "v09-previous-tuned-ensemble-full.rds"),
             list(package = "1.0.0", library = "/o/previous-lib/vennabers")),
   identical(loaded_error("shared", "shared-candidate-ivap-fixed.rds", set_loaded(library = "/home/me/R/library/vennabers")),
-            "shared-candidate-ivap-fixed.rds loaded vennabers 1.1.0 from /home/me/R/library/vennabers, not 1.1.0 from candidate-lib."),
+            "shared-candidate-ivap-fixed.rds: loaded vennabers 1.1.0 from /home/me/R/library/vennabers, not 1.1.0 from candidate-lib"),
   identical(loaded_error("v09", "v09-candidate-binary-holdout-matched.rds", set_loaded(library = "/o/previous-lib/vennabers")),
-            "v09-candidate-binary-holdout-matched.rds loaded vennabers 1.1.0 from /o/previous-lib/vennabers, not 1.1.0 from candidate-lib."),
+            "v09-candidate-binary-holdout-matched.rds: loaded vennabers 1.1.0 from /o/previous-lib/vennabers, not 1.1.0 from candidate-lib"),
   identical(loaded_error("v09", "v09-previous-tuned-ensemble-full.rds", set_loaded(package = "1.1.0")),
-            "v09-previous-tuned-ensemble-full.rds loaded vennabers 1.1.0 from /o/previous-lib/vennabers, not 1.0.0 from previous-lib."),
+            "v09-previous-tuned-ensemble-full.rds: loaded vennabers 1.1.0 from /o/previous-lib/vennabers, not 1.0.0 from previous-lib"),
   identical(loaded_error("shared", "shared-previous-binary-grid.rds", function(x) x[setdiff(names(x), c("package", "library"))]),
-            "shared-previous-binary-grid.rds loaded vennabers unknown from unknown, not 1.0.0 from previous-lib."),
+            "shared-previous-binary-grid.rds: loaded vennabers unknown from unknown, not 1.0.0 from previous-lib"),
   identical(loaded_error("shared", "shared-previous-binary-grid.rds", set_loaded(library = "/o/previous-lib/other")),
-            "shared-previous-binary-grid.rds loaded vennabers 1.0.0 from /o/previous-lib/other, not 1.0.0 from previous-lib."))
+            "shared-previous-binary-grid.rds: loaded vennabers 1.0.0 from /o/previous-lib/other, not 1.0.0 from previous-lib"))
 
 # Sizes: --quick divides the rows by 100; the CVAR prediction keeps 1e4 calibration rows.
 quick <- v11_sizes(pc_new_cases, quick = TRUE)
@@ -929,6 +929,68 @@ stopifnot(identical(uncovered$run$exit_v09, "0"), identical(uncovered$run$refere
   identical(unchecked$run$missing, "shared remeasure (coverage not checked)"),
   identical(not_remeasured$run$reference, "FALSE"), agree(not_remeasured), !pc_run_ok(not_remeasured$run),
   identical(not_remeasured$run$missing, "performance remeasure (flagged but not remeasured: workflow_binary_inductive)"))
+# Coverage per case does not cover each metric: in the first pass a metric
+# without a value on a release, or with an NA run value, is missing work, so
+# the run is no reference run, also after a rebuild. It has no median, so no
+# ratio and no flag would show it otherwise.
+edit_long <- function(path, change) {
+  long <- utils::read.csv(path, na.strings = "")
+  utils::write.csv(change(long), path, row.names = FALSE, na = "")
+}
+no_candidate_time <- qualified(edit = function(out) {
+  edit_long(file.path(out, "new", "measurements.csv"), function(long) {
+    long[!(long$case == "ivap-1e6" & long$library == "candidate" & long$metric == "fit_seconds"), ]
+  })
+})
+no_candidate_peak <- qualified(edit = function(out) {
+  writeLines("garbled", file.path(out, "shared", "output", "shared-candidate-ivap-fixed.time"))
+})
+na_candidate_run <- qualified(edit = function(out) {
+  edit_long(file.path(out, "performance", "output", "current-binary_inductive-runs.csv"), function(runs) {
+    runs$fit_seconds[runs$iteration == 1L] <- NA
+    runs
+  })
+})
+both_sides <- qualified(edit = function(out) {
+  edit_long(file.path(out, "new", "measurements.csv"), function(long) {
+    long[!(long$case == "ivap-1e6" & long$library == "previous" & long$metric == "fit_seconds") &
+           !(long$case == "ivap-ties-1e7" & long$library == "candidate" & long$metric %in% c("fit_seconds", "rds_bytes")), ]
+  })
+})
+for (result in list(no_candidate_time, no_candidate_peak, na_candidate_run, both_sides)) {
+  first <- lapply(file.path(result$out, rebuilt), read_bytes)
+  pc_summarize(result$out)
+  stopifnot(identical(result$run$reference, "FALSE"), agree(result), !pc_run_ok(result$run),
+    identical(result$run$failed, "none"), startsWith(result$summary[[3L]], "**Not acceptance evidence"),
+    identical(first, lapply(file.path(result$out, rebuilt), read_bytes)))
+}
+stopifnot(identical(no_candidate_time$run$missing, "new (metrics missing on candidate: ivap-1e6 fit_seconds)"),
+  identical(no_candidate_peak$run$missing, "shared (metrics missing on candidate: ivap-fixed process_peak_bytes)"),
+  identical(na_candidate_run$run$missing, "performance (metrics missing on candidate: binary_inductive fit_seconds)"),
+  identical(both_sides$run$missing, paste("new (metrics missing on previous: ivap-1e6 fit_seconds;",
+                                          "metrics missing on candidate: ivap-ties-1e7 fit_seconds, ivap-ties-1e7 rds_bytes)")))
+# A case the first pass already names as failed or missing on a release is
+# reported under Failed only, not once more for each of its metrics.
+no_candidate_case <- qualified(edit = function(out) {
+  edit_long(file.path(out, "new", "measurements.csv"), function(long) {
+    long[!(long$case == "ivap-1e6" & long$library == "candidate"), ]
+  })
+  status <- pc_read_keys(file.path(out, "new", "status.csv"))
+  status$missing_candidate <- "ivap-1e6"
+  pc_write_keys(status, file.path(out, "new", "status.csv"))
+})
+failed_case_metrics <- qualified(edit = function(out) {
+  writeLines("garbled", file.path(out, "shared", "output", "shared-candidate-ivap-fixed.time"))
+  status <- pc_read_keys(file.path(out, "shared", "status.csv"))
+  status[c("exit", "failed_cases")] <- list("1", "ivap-fixed")
+  pc_write_keys(status, file.path(out, "shared", "status.csv"))
+})
+stopifnot(identical(no_candidate_case$run$failed, "new (missing on candidate: ivap-1e6)"),
+  identical(no_candidate_case$run$missing, "none"), identical(no_candidate_case$run$reference, "FALSE"),
+  identical(failed_case_metrics$run$failed, "shared (cases: ivap-fixed)"),
+  identical(failed_case_metrics$run$missing, "none"), identical(failed_case_metrics$run$reference, "FALSE"))
+unlink(c(no_candidate_time$out, no_candidate_peak$out, na_candidate_run$out, both_sides$out, no_candidate_case$out,
+         failed_case_metrics$out), recursive = TRUE)
 # Valid rehearsals stay usable: another machine, a smoke run and a partial run
 # exit 0 without reference status.
 elsewhere <- qualified(machine = "other")
@@ -940,6 +1002,70 @@ stopifnot(identical(elsewhere$run$reference, "FALSE"), pc_run_ok(elsewhere$run),
   identical(smoke_run$run$reference, "FALSE"), pc_run_ok(smoke_run$run), agree(smoke_run),
   identical(smoke_run$run$missing, "none"), identical(smoke_run$summary[[3L]], "**Smoke run – not a measurement**"),
   identical(partial_run$reference, "FALSE"), pc_run_ok(partial_run))
+# One unreadable raw output does not cost the summary. A truncated .rds costs
+# shared only that case on that release; a pass whose reader fails keeps none
+# of its values. Either is named under Failed, so the run is no reference run,
+# and every other measurement stays as in the complete run. The metrics the
+# torn case lost on its release are also listed as missing.
+truncate <- function(path) writeBin(readBin(path, "raw", 20L), path)
+torn <- qualified(edit = function(out) truncate(file.path(out, "shared", "output", "shared-candidate-ivap-fixed.rds")))
+corrupt <- qualified(edit = function(out) {
+  writeLines(c("case,library,run,metric,value,unit", "x,previous,notanint,m,1,seconds"),
+             file.path(out, "new-remeasure", "measurements.csv"))
+})
+csv_of <- function(result) utils::read.csv(file.path(result$out, "measurements.csv"), na.strings = "")
+without <- function(long, drop) {
+  long <- long[!drop(long), ]
+  rownames(long) <- NULL
+  long
+}
+torn_lost <- function(long) long$part == "shared" & long$pass == "first" & long$case == "ivap-fixed" &
+  long$library == "candidate"
+corrupt_lost <- function(long) long$part == "new" & long$pass == "remeasure"
+stopifnot(identical(torn$run$reference, "FALSE"), agree(torn), !pc_run_ok(torn$run),
+  identical(torn$run$failed, "shared (unreadable output: shared-candidate-ivap-fixed.rds: error reading from connection)"),
+  identical(torn$run$missing, paste("shared (metrics missing on candidate: ivap-fixed fit_seconds,",
+                                     "ivap-fixed predict_seconds, ivap-fixed rds_bytes, ivap-fixed process_peak_bytes)")),
+  any(torn_lost(csv_of(local_run))), !any(torn_lost(csv_of(torn))),
+  identical(csv_of(torn), without(csv_of(local_run), torn_lost)),
+  identical(corrupt$run$reference, "FALSE"), agree(corrupt), !pc_run_ok(corrupt$run),
+  identical(corrupt$run$failed, "new remeasure (unreadable output: scan() expected 'an integer', got 'notanint')"),
+  any(corrupt_lost(csv_of(local_run))), identical(csv_of(corrupt), without(csv_of(local_run), corrupt_lost)))
+# The same torn output in a run: the part keeps the cases it could read, and
+# only the torn case counts as missing on its release.
+original <- pc_part_steps
+pc_part_steps$shared$run <- function(context) {
+  file.copy(file.path(fixtures, "shared", "output"), context$dir, recursive = TRUE)
+  truncate(file.path(context$dir, "output", "shared-candidate-ivap-fixed.rds"))
+  list(exit = 0L, failed_cases = character())
+}
+# A run's parts sit beside its run.csv, which the reader checks the libraries against.
+torn_out <- tempfile()
+dir.create(torn_out)
+invisible(file.copy(file.path(fixtures, "run.csv"), torn_out))
+torn_part <- modifyList(part_context(FALSE, part = "shared"),
+                        list(dir = file.path(torn_out, "shared"), cases = c("binary-grid", "ivap-fixed")))
+torn_result <- suppressMessages(pc_run_part("shared", torn_part))
+torn_status <- pc_read_keys(file.path(torn_part$dir, "status.csv"))
+pc_part_steps <- original
+stopifnot(identical(torn_status$exit, "1"), identical(torn_status$missing_previous, ""),
+  identical(torn_status$missing_candidate, "ivap-fixed"),
+  identical(unique(paste(torn_result$long$case, torn_result$long$library)),
+            c("binary-grid previous", "binary-grid candidate", "ivap-fixed previous")))
+unlink(c(torn$out, corrupt$out, torn_out), recursive = TRUE)
+# A case that loaded vennabers from another library fails its part in the same
+# way: that case and release are dropped and named, the rest stays.
+foreign <- qualified(edit = function(out) {
+  path <- file.path(out, "shared", "output", "shared-candidate-ivap-fixed.rds")
+  recorded <- readRDS(path)
+  recorded$library <- "/home/me/R/library/vennabers"
+  saveRDS(recorded, path, version = 3L)
+})
+stopifnot(identical(foreign$run$reference, "FALSE"), agree(foreign), !pc_run_ok(foreign$run),
+  identical(foreign$run$failed, paste("shared (unreadable output: shared-candidate-ivap-fixed.rds: loaded vennabers 1.1.0",
+                                      "from /home/me/R/library/vennabers, not 1.1.0 from candidate-lib)")),
+  identical(csv_of(foreign), without(csv_of(local_run), torn_lost)))
+unlink(foreign$out, recursive = TRUE)
 
 # --combine joins one run per CI job into one run with the same measurements
 # and comparison as a single run of all parts and the host of each part. It

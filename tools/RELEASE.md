@@ -354,7 +354,8 @@ for WSL2 (the maintainer's machine), `other` otherwise. Only a run on Linux
 x86_64 on the maintainer's machine or a GitHub runner, with all parts at
 measurement size, can be a *reference run* and acceptance evidence, and only
 when it is complete: every part ended with exit 0, its coverage was checked
-and no case is missing, and every case flagged `> 1.10` was remeasured by a
+and no case is missing, every metric of its first pass has values on both
+releases, and every case flagged `> 1.10` was remeasured by a
 remeasurement that is itself complete, with each flagged metric remeasured
 on both releases. Exit 0 never makes up for a missing case. Smoke runs,
 partial runs, runs on other machines and incomplete runs are rehearsals. A
@@ -380,7 +381,12 @@ records them per release in its `status.csv` (`missing_previous`,
 `missing_candidate`), exits with a nonzero status and is named in the summary
 with each missing case and release; the other parts still run. A first pass
 always measures every case of its part: the starter clears an inherited
-`BENCH_CASES` filter.
+`BENCH_CASES` filter. Coverage is checked per case, but a metric of a covered
+case can still lack its values on one release (malformed or partial output,
+such as an unreadable `.time` file) or hold an NA value. It then has no
+median, ratio or flag, so the summary names it as missing work per release
+(`metrics missing on candidate: <case> <metric>`), unless its case is already
+named as failed.
 
 Every part measures each case on the previous release and then on the
 candidate before it goes on to the next case. **Remeasurement:** at
@@ -467,7 +473,7 @@ missing), `Reference run – maintainer's machine (WSL2)` or
 cases, the failed work (`Failed:`, a part or remeasurement with its failed
 cases and the cases missing per release) and the missing work (`Missing:`, a
 part that did not run or was not combined, a pass without a coverage check,
-flagged cases not remeasured, flagged metrics of a covered case not
+first-pass metrics without values on a release, flagged cases not remeasured, flagged metrics of a covered case not
 remeasured on both releases); for a combined run also the host of each
 part. It always shows the full table of the nine new cases (rows and knots
 from the plan; time, process peak, heap and RDS size of the fit cases; the
@@ -624,9 +630,10 @@ sets it empty, whatever the calling shell exported.
 The readers take the single values per run from each RDS and the process
 peak from the `.time` file (bytes on macOS, kilobytes in GNU time) once per
 case and library, with an empty `run`. Each RDS records the vennabers version
-and the directory it was loaded from; the reader stops unless they are the
-archive's version from `run.csv` and `<release>-lib/vennabers` (the last two
-parts of the path, so a moved output still reads), and the part fails.
+and the directory it was loaded from. Unless they are the archive's version
+from `run.csv` and `<release>-lib/vennabers` (the last two parts of the path,
+so a moved output still reads), the reader skips that case and release like
+an unreadable output, and the part fails.
 `summarize-benchmarks-v09.R` is not used. The measurement scripts are those
 of v0.9; they changed only in what they record. Each process
 generates its data itself, from fixed seeds and only with `stats` and

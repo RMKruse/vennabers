@@ -18,8 +18,9 @@
 # flags it again, and stays "not remeasured" without a remeasured ratio. Each
 # pass checks the cases it measured on each release against those expected for
 # its part and size (a remeasurement: its flagged cases); missing cases go to
-# the part's status.csv and fail the part. A failed part does not stop the
-# others, but the run then exits with status 1.
+# the part's status.csv and fail the part. A metric of a first pass without a
+# value on a release, or with an NA value, is missing work. A failed part does
+# not stop the others, but the run then exits with status 1.
 # Flags never fail a run. Improvements (ratio below 0.90) of the historical
 # parts are listed in summary.md but never remeasured and never change the
 # exit status. --summarize rebuilds measurements.csv, comparison.csv,
@@ -31,11 +32,12 @@
 # A run is a reference run only on Linux x86_64 on the maintainer's machine
 # (WSL2) or, as the fallback, a GitHub runner, with all parts at measurement
 # size, every part and every required remeasurement complete: exit 0, its
-# coverage checked with no case missing, each flagged metric remeasured on
-# both releases. Every other run is a rehearsal. run.csv (reference, failed,
-# missing) and the headline of summary.md say the same after a run, a
-# combination or a rebuild; failed or missing work also makes the exit
-# status 1, after the summary with every available measurement is written.
+# coverage checked with no case missing, every first-pass metric measured on
+# both releases, each flagged metric remeasured on both releases. Every other
+# run is a rehearsal. run.csv (reference, failed, missing) and the headline of
+# summary.md say the same after a run, a combination or a rebuild; failed or
+# missing work also makes the exit status 1, after the summary with every
+# available measurement is written.
 # Not part of R CMD check.
 
 pc_parts <- c("new", "performance", "shared", "v09")
@@ -296,6 +298,19 @@ pc_metrics_not_remeasured <- function(comparison, covered) {
   paste(comparison$case[incomplete], comparison$metric[incomplete])
 }
 
+# The metrics of a first-pass comparison that lack a median on a release, as
+# "<case> <metric>" per release: no value on that release, or an NA among its
+# values. Coverage is checked per case, so without this a one-sided metric
+# would only lack its ratio and flag. Cases in `excluded` (already named as
+# failed or missing) are left out.
+pc_metrics_one_sided <- function(comparison, excluded = character()) {
+  values <- comparison[!comparison$case %in% excluded, ]
+  lapply(c(previous = "median_previous", candidate = "median_candidate"), function(column) {
+    gone <- is.na(values[[column]])
+    paste(values$case[gone], values$metric[gone])
+  })
+}
+
 pc_utc <- function(time = Sys.time()) format(time, "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
 pc_parse_utc <- function(x) as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%OSZ", tz = "UTC")
 
@@ -397,24 +412,29 @@ pc_derive <- function(run, out) {
 
 # The failed and the missing work of a run, from its derived fields and the
 # first pass's flags; each entry names a part or its remeasurement. Failed: a
-# pass that ended nonzero or recorded missing cases, which exit 0 never hides.
-# Missing: a part that did not run, a pass without a coverage check, a flagged
-# case of a run at measurement size that was not remeasured, a flagged metric
-# of a case the remeasurement covered on both releases without a remeasured
-# value on each, and in a combined run a part no joined run had.
-pc_problems <- function(run, comparison) {
+# pass that ended nonzero, recorded missing cases, which exit 0 never hides, or
+# left output the summary could not read (`unreadable`, from pc_gather).
+# Missing: a part that did not run, a pass without a coverage check, a
+# first-pass metric without a value on a release or with an NA value (in a
+# case not already failed), a flagged case of a run at measurement size that
+# was not remeasured, a flagged metric of a case the remeasurement covered on
+# both releases without a remeasured value on each, and in a combined run a
+# part no joined run had.
+pc_problems <- function(run, comparison, unreadable = list()) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
   field <- function(name, part, pass = "") gsub(";", ", ", run[[paste0(name, pass, part)]] %||% "")
   listed <- function(name, part, pass = "") strsplit(run[[paste0(name, pass, part)]] %||% "", ";", fixed = TRUE)[[1L]]
+  unread <- function(part, pass) unreadable[[paste0(part, if (nzchar(pass)) "-remeasure")]] %||% ""
   describe <- function(label, part, pass = "") {
     details <- c(cases = field("failed_cases_", part, pass), "missing on previous" = field("missing_previous_", part, pass),
-                 "missing on candidate" = field("missing_candidate_", part, pass))
+                 "missing on candidate" = field("missing_candidate_", part, pass),
+                 "unreadable output" = unread(part, pass))
     details <- details[nzchar(details)]
     if (length(details)) sprintf("%s (%s)", label, paste(names(details), details, sep = ": ", collapse = "; ")) else label
   }
   broken <- function(part, pass) {
     !identical(field("exit_", part, pass), "0") || nzchar(field("missing_previous_", part, pass)) ||
-      nzchar(field("missing_candidate_", part, pass))
+      nzchar(field("missing_candidate_", part, pass)) || nzchar(unread(part, pass))
   }
   failed <- failed_again <- missing <- missing_again <- character()
   for (part in parts) {
@@ -424,6 +444,16 @@ pc_problems <- function(run, comparison) {
     } else {
       if (broken(part, "")) failed <- c(failed, describe(part, part))
       if (!identical(field("coverage_", part), "checked")) missing <- c(missing, sprintf("%s (coverage not checked)", part))
+    }
+    # Cases the first pass already failed are named under Failed only.
+    one_sided <- pc_metrics_one_sided(comparison[comparison$part == part, ],
+                                      unlist(lapply(c("failed_cases_", "missing_previous_", "missing_candidate_"),
+                                                    function(name) listed(name, part))))
+    one_sided <- one_sided[lengths(one_sided) > 0L]
+    if (length(one_sided)) {
+      missing <- c(missing, sprintf("%s (%s)", part, paste0("metrics missing on ", names(one_sided), ": ",
+                                                            vapply(one_sided, paste, "", collapse = ", "),
+                                                            collapse = "; ")))
     }
     if (nzchar(field("exit_remeasure_", part))) {
       if (broken(part, "remeasure_")) failed_again <- c(failed_again, describe(again, part, "remeasure_"))
@@ -595,22 +625,36 @@ run_part_v09 <- function(context) pc_run_runner(context, "v09")
 # archive's version: its RDS records the version (`package`) and the package
 # directory (`library`), which must be <out>/<release>-lib/vennabers. Only the
 # last two parts of that path are compared, because a run is also summarized
-# after it was moved, such as a CI output. Stops with the file named otherwise.
-pc_check_loaded <- function(recorded, release, version, file) {
+# after it was moved, such as a CI output. Returns why not, NULL if it did.
+pc_check_loaded <- function(recorded, release, version) {
   library <- recorded$library
   found <- is.character(library) && length(library) == 1L && !is.na(library) &&
     identical(basename(library), "vennabers") && identical(basename(dirname(library)), paste0(release, "-lib"))
-  if (!found || !identical(recorded$package, version)) {
-    show <- function(x) if (is.character(x) && length(x) == 1L && !is.na(x)) x else "unknown"
-    stop(file, " loaded vennabers ", show(recorded$package), " from ", show(library), ", not ", show(version), " from ",
-         release, "-lib.", call. = FALSE)
-  }
+  if (found && identical(recorded$package, version)) return(NULL)
+  show <- function(x) if (is.character(x) && length(x) == 1L && !is.na(x)) x else "unknown"
+  sprintf("loaded vennabers %s from %s, not %s from %s-lib", show(recorded$package), show(library), show(version), release)
+}
+
+# A reader error that names each unreadable file and carries the long form of
+# the files it could read, so one torn output costs only its case and release.
+pc_unreadable <- function(files, long) {
+  structure(class = c("pc_unreadable", "error", "condition"),
+            list(message = paste(files, collapse = ", "), call = NULL, long = long))
+}
+
+# The long form of one pass of a part and, if reading failed, why: a reader
+# error keeps what pc_unreadable carries, any other error keeps nothing.
+pc_read_part <- function(part, dir) {
+  tryCatch(list(long = pc_part_steps[[part]]$read(dir), error = NULL),
+           error = function(e) list(long = e$long, error = gsub("\\s+", " ", conditionMessage(e))))
 }
 
 # The single values of each case and library from <part>-<library>-<case>.rds
 # in log order, previous before candidate, with `values` mapping one measured
 # run to named metrics; NA and NULL values are phases or counters the case does
 # not have. The process peak comes from the case's .time file with an empty run.
+# An unreadable .rds, or one that loaded vennabers from another library or
+# version (pc_check_loaded), is skipped and named in a pc_unreadable error.
 pc_read_runner <- function(dir, part, values) {
   output <- file.path(dir, "output")
   files <- list.files(output)
@@ -621,10 +665,19 @@ pc_read_runner <- function(dir, part, values) {
   log <- file.path(dir, "part.log")
   cases <- unique(c(if (file.exists(log)) pc_runner_cases(readLines(log), part), sort(case)))
   run <- pc_read_keys(file.path(dirname(dir), "run.csv"))
+  unreadable <- character()
   long <- lapply(order(match(case, cases), match(library, c("previous", "candidate"))), function(i) {
-    recorded <- readRDS(file.path(output, files[[i]]))
-    pc_check_loaded(recorded, library[[i]], run[[paste0(library[[i]], "_version")]], files[[i]])
-    runs <- lapply(recorded$repetitions, function(run) {
+    result <- tryCatch(readRDS(file.path(output, files[[i]])), error = function(e) {
+      unreadable <<- c(unreadable, sprintf("%s: %s", files[[i]], conditionMessage(e)))
+      NULL
+    })
+    if (is.null(result)) return(NULL)
+    wrong <- pc_check_loaded(result, library[[i]], run[[paste0(library[[i]], "_version")]])
+    if (!is.null(wrong)) {
+      unreadable <<- c(unreadable, sprintf("%s: %s", files[[i]], wrong))
+      return(NULL)
+    }
+    runs <- lapply(result$repetitions, function(run) {
       value <- values(run)
       value[!is.na(value)]
     })
@@ -640,7 +693,9 @@ pc_read_runner <- function(dir, part, values) {
                                              metric = "process_peak_bytes", value = peak, unit = "bytes"))
   })
   long <- do.call(rbind, c(list(pc_empty_long()[-1L]), long))
-  data.frame(part = rep(part, nrow(long)), long)
+  long <- data.frame(part = rep(part, nrow(long)), long)
+  if (length(unreadable)) stop(pc_unreadable(unreadable, long))
+  long
 }
 
 # benchmark-shared-v09.R: no heap; IVAP has no outer resampling and no counters.
@@ -784,7 +839,9 @@ pc_summary <- function(run, comparison, plan) {
 }
 
 # The single values of all parts with their pass: "first" from <part>/,
-# "remeasure" from <part>-remeasure/. A combined run takes them from the
+# "remeasure" from <part>-remeasure/, as `long`, and in `unreadable` why the
+# output of a pass could not be read, by its directory name; such a pass keeps
+# what its reader could read. A combined run takes the values from the
 # measurements.csv of each joined run under runs/.
 pc_gather <- function(out, run) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
@@ -798,18 +855,22 @@ pc_gather <- function(out, run) {
     long <- long[long$part %in% parts, ]
     long <- long[order(match(long$part, pc_parts), match(long$pass, c("first", "remeasure"))), ]
     rownames(long) <- NULL
-    return(long)
+    return(list(long = long, unreadable = list()))
   }
   passes <- c(first = "", remeasure = "-remeasure")
-  do.call(rbind, c(list(pc_empty_measurements()), unlist(lapply(parts, function(part) {
+  unreadable <- list()
+  long <- do.call(rbind, c(list(pc_empty_measurements()), unlist(lapply(parts, function(part) {
     lapply(names(passes), function(pass) {
-      dir <- file.path(out, paste0(part, passes[[pass]]))
+      name <- paste0(part, passes[[pass]])
+      dir <- file.path(out, name)
       if (dir.exists(dir)) {
-        long <- pc_part_steps[[part]]$read(dir)
-        data.frame(long, pass = rep(pass, nrow(long)))
+        read <- pc_read_part(part, dir)
+        if (!is.null(read$error)) unreadable[[name]] <<- read$error
+        if (!is.null(read$long)) data.frame(read$long, pass = rep(pass, nrow(read$long)))
       }
     })
   }), recursive = FALSE)))
+  list(long = long, unreadable = unreadable)
 }
 
 pc_empty_measurements <- function() data.frame(pc_empty_long(), pass = character())
@@ -824,11 +885,12 @@ pc_summarize <- function(out) {
   run <- pc_read_keys(file.path(out, "run.csv"))
   if (!length(run)) stop("No run.csv in ", out, call. = FALSE)
   run <- c(run[setdiff(names(run), pc_derived_keys(run))], pc_derive(run, out))
-  measurements <- pc_gather(out, run)
+  gathered <- pc_gather(out, run)
+  measurements <- gathered$long
   utils::write.csv(measurements, file.path(out, "measurements.csv"), row.names = FALSE, na = "")
   comparison <- pc_compare_passes(measurements, smoke = identical(run$size, "quick"))
   utils::write.csv(comparison, file.path(out, "comparison.csv"), row.names = FALSE, na = "")
-  problems <- pc_problems(run, comparison)
+  problems <- pc_problems(run, comparison, gathered$unreadable)
   run$failed <- if (length(problems$failed)) paste(problems$failed, collapse = "; ") else "none"
   run$missing <- if (length(problems$missing)) paste(problems$missing, collapse = "; ") else "none"
   run$reference <- as.character(pc_eligible(run) && pc_run_ok(run))
@@ -925,10 +987,9 @@ pc_run_part <- function(part, context) {
     list(exit = 1L, failed_cases = character())
   })
   end <- Sys.time()
-  result$long <- tryCatch(pc_part_steps[[part]]$read(context$dir), error = function(e) {
-    message("Reading ", label, " failed: ", conditionMessage(e))
-    NULL
-  })
+  read <- pc_read_part(part, context$dir)
+  if (!is.null(read$error)) message("Reading ", label, " failed: ", read$error)
+  result$long <- read$long
   expected <- if (length(context$cases)) context$cases else pc_expected_cases(part, context$quick)
   missing <- pc_missing_cases(if (is.null(result$long)) pc_empty_long() else result$long, expected)
   for (release in names(missing)) {
