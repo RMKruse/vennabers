@@ -271,10 +271,10 @@ stopifnot(identical(shared_quick$lines, expected), identical(shared_quick$status
   identical(v09_quick$lines, paste("done", labels("v09", v09))), identical(v09_quick$status, 0L),
   identical(v09_full$lines, paste("done", labels("v09", c(v09, "tuned-ensemble-full")))), identical(v09_full$status, 0L),
   identical(readLines(file.path(shared_quick$out, "shared-previous-binary-fixed.log")),
-            paste("prev:deps 1 tools/benchmark-shared-v09.R binary fixed",
+            paste("prev:deps 1 --vanilla tools/benchmark-shared-v09.R binary fixed",
                   file.path(shared_quick$out, "shared-previous-binary-fixed.rds"))),
   identical(sub("^(\\S+) \\S+ ", "\\1 ", readLines(file.path(v09_full$out, "v09-candidate-tuned-ensemble-full.log"))),
-            paste("cand:deps tools/benchmark-v09.R tuned ensemble full",
+            paste("cand:deps --vanilla tools/benchmark-v09.R tuned ensemble full",
                   file.path(v09_full$out, "v09-candidate-tuned-ensemble-full.rds"))),
   !is.na(pc_parse_time(readLines(file.path(v09_quick$out, "v09-candidate-ovo-holdout-full.time")))),
   grepl("Unknown part", paste(runner("new", 0)$lines, collapse = " ")))
@@ -322,6 +322,31 @@ stopifnot(identical(env_status, 0L),
   identical(readLines(file.path(env_out, "shared-candidate-ivap-fixed.log")),
             sort(paste0(names(threads), "=", threads))))
 unlink(c(env_stub, env_out), recursive = TRUE)
+# Workers start under the library setup the probe checked (--vanilla): a user
+# profile that prepends a library changes nothing. A real Rscript runs a stand-in
+# for benchmark-shared-v09.R that records the first library on its path.
+profile_dir <- tempfile()
+dir.create(file.path(profile_dir, "tools"), recursive = TRUE)
+dir.create(file.path(profile_dir, "fake"))
+dir.create(file.path(profile_dir, "previous-lib"))
+dir.create(file.path(profile_dir, "candidate-lib"))
+writeLines('args <- commandArgs(trailingOnly = TRUE); saveRDS(.libPaths()[[1L]], args[[length(args)]])',
+           file.path(profile_dir, "tools", "benchmark-shared-v09.R"))
+writeLines(sprintf('.libPaths(c("%s", .libPaths()))', file.path(profile_dir, "fake")), file.path(profile_dir, "profile.R"))
+profile_out <- file.path(profile_dir, "out")
+owd <- setwd(profile_dir)
+profile_status <- system2("sh", c(shQuote(file.path(tools, "run-benchmarks-v09.sh")), shQuote(file.path(profile_dir, "candidate-lib")),
+                                  shQuote(file.path(profile_dir, "previous-lib")), shQuote(profile_dir), shQuote(profile_out),
+                                  "shared"), stdout = FALSE, stderr = FALSE,
+  env = c(paste0("PATH=", shQuote(paste(R.home("bin"), Sys.getenv("PATH"), sep = ":"))), "BENCH_QUICK=1",
+          "BENCH_CASES=ivap-fixed", paste0("R_PROFILE_USER=", shQuote(file.path(profile_dir, "profile.R")))))
+setwd(owd)
+stopifnot(identical(profile_status, 0L),
+  identical(normalizePath(readRDS(file.path(profile_out, "shared-previous-ivap-fixed.rds"))),
+            normalizePath(file.path(profile_dir, "previous-lib"))),
+  identical(normalizePath(readRDS(file.path(profile_out, "shared-candidate-ivap-fixed.rds"))),
+            normalizePath(file.path(profile_dir, "candidate-lib"))))
+unlink(profile_dir, recursive = TRUE)
 unlink(c(stub, shared_quick$out, shared_full$out, v09_quick$out, v09_full$out, shared_some$out, v09_some$out),
        recursive = TRUE)
 
@@ -409,6 +434,41 @@ stopifnot(identical(names(v09_long), c("part", pc_long_columns)), identical(uniq
   identical(tuned$value[tuned$metric == "tuning_observed_base_fits"], c(16, 16, 16, 20, 20, 20)),
   identical(holdout$value[holdout$metric == "process_peak_bytes"], c(2e8, 2048 * 1024 * 100)),
   identical(nrow(read_part_v09(tempfile())), 0L))
+# Every case of parts shared and v09 must have loaded vennabers from its own
+# release's library, <out>/<release>-lib/vennabers, in the version run.csv
+# records for that archive. The path is compared by its last two parts, so a
+# run that was moved (such as a CI output; the fixtures were "measured" in /o)
+# still reads. A mismatch, or an RDS without these fields, stops the reader
+# with the file named.
+loaded <- function(part, file) readRDS(file.path(fixtures, part, "output", file))[c("package", "library")]
+loaded_error <- function(part, file, edit) {
+  out <- tempfile()
+  dir.create(out)
+  on.exit(unlink(out, recursive = TRUE))
+  file.copy(file.path(fixtures, c("run.csv", part)), out, recursive = TRUE)
+  path <- file.path(out, part, "output", file)
+  saveRDS(edit(readRDS(path)), path, version = 3L)
+  error_of(pc_part_steps[[part]]$read(file.path(out, part)))
+}
+set_loaded <- function(package = NULL, library = NULL) function(x) {
+  if (!is.null(package)) x$package <- package
+  if (!is.null(library)) x$library <- library
+  x
+}
+stopifnot(identical(loaded("shared", "shared-candidate-ivap-fixed.rds"),
+                    list(package = "1.1.0", library = "/o/candidate-lib/vennabers")),
+  identical(loaded("v09", "v09-previous-tuned-ensemble-full.rds"),
+            list(package = "1.0.0", library = "/o/previous-lib/vennabers")),
+  identical(loaded_error("shared", "shared-candidate-ivap-fixed.rds", set_loaded(library = "/home/me/R/library/vennabers")),
+            "shared-candidate-ivap-fixed.rds loaded vennabers 1.1.0 from /home/me/R/library/vennabers, not 1.1.0 from candidate-lib."),
+  identical(loaded_error("v09", "v09-candidate-binary-holdout-matched.rds", set_loaded(library = "/o/previous-lib/vennabers")),
+            "v09-candidate-binary-holdout-matched.rds loaded vennabers 1.1.0 from /o/previous-lib/vennabers, not 1.1.0 from candidate-lib."),
+  identical(loaded_error("v09", "v09-previous-tuned-ensemble-full.rds", set_loaded(package = "1.1.0")),
+            "v09-previous-tuned-ensemble-full.rds loaded vennabers 1.1.0 from /o/previous-lib/vennabers, not 1.0.0 from previous-lib."),
+  identical(loaded_error("shared", "shared-previous-binary-grid.rds", function(x) x[setdiff(names(x), c("package", "library"))]),
+            "shared-previous-binary-grid.rds loaded vennabers unknown from unknown, not 1.0.0 from previous-lib."),
+  identical(loaded_error("shared", "shared-previous-binary-grid.rds", set_loaded(library = "/o/previous-lib/other")),
+            "shared-previous-binary-grid.rds loaded vennabers 1.0.0 from /o/previous-lib/other, not 1.0.0 from previous-lib."))
 
 # Sizes: --quick divides the rows by 100; the CVAR prediction keeps 1e4 calibration rows.
 quick <- v11_sizes(pc_new_cases, quick = TRUE)

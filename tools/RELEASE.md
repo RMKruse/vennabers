@@ -608,7 +608,9 @@ BENCH_QUICK=0|1 sh tools/run-benchmarks-v09.sh <out>/candidate-lib <out>/previou
   <out>/<part>/output shared|v09
 ```
 
-The runner starts every process with `R_LIBS=<lib>:<deps-lib>` and writes
+The runner starts every process as `Rscript --vanilla` with
+`R_LIBS=<lib>:<deps-lib>`, the same setup as the starter's probe, so no user
+or site profile can put another library first. It writes
 `<part>-<library>-<case>.rds`, `.time` and `.log` per case into the output
 directory and one `done` or `FAILED` line per process into the part's
 `part.log`. A failed case does not stop the others; the runner then exits
@@ -621,8 +623,12 @@ sets it empty, whatever the calling shell exported.
 
 The readers take the single values per run from each RDS and the process
 peak from the `.time` file (bytes on macOS, kilobytes in GNU time) once per
-case and library, with an empty `run`. `summarize-benchmarks-v09.R` is not
-used. The measurement scripts are those of v0.9, unchanged: each process
+case and library, with an empty `run`. Each RDS records the vennabers version
+and the directory it was loaded from; the reader stops unless they are the
+archive's version from `run.csv` and `<release>-lib/vennabers` (the last two
+parts of the path, so a moved output still reads), and the part fails.
+`summarize-benchmarks-v09.R` is not used. The measurement scripts are those
+of v0.9; they changed only in what they record. Each process
 generates its data itself, from fixed seeds and only with `stats` and
 `rsample` from the same `<deps-lib>`, without vennabers code, so the data are
 the same for both libraries; there is no input RDS with a checksum.

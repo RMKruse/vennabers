@@ -558,7 +558,8 @@ read_part_performance <- function(dir) {
 
 # Parts shared (v0.8) and v09: tools/run-benchmarks-v09.sh with only the
 # part's cases, run from the repository root with this R's Rscript first on
-# PATH. The runner sets R_LIBS=<lib>:<deps-lib> per case; BENCH_QUICK=1 makes
+# PATH. The runner starts each case as Rscript --vanilla with
+# R_LIBS=<lib>:<deps-lib>, as pc_probe checks it; BENCH_QUICK=1 makes
 # one measured run and skips the tuned cases; BENCH_CASES limits the cases. A
 # first pass sets BENCH_CASES empty: system2() adds to the inherited
 # environment, so a filter left in the caller's shell would otherwise apply.
@@ -590,6 +591,22 @@ pc_run_runner <- function(context, part) {
 run_part_shared <- function(context) pc_run_runner(context, "shared")
 run_part_v09 <- function(context) pc_run_runner(context, "v09")
 
+# A runner case must have loaded vennabers from its release's library in the
+# archive's version: its RDS records the version (`package`) and the package
+# directory (`library`), which must be <out>/<release>-lib/vennabers. Only the
+# last two parts of that path are compared, because a run is also summarized
+# after it was moved, such as a CI output. Stops with the file named otherwise.
+pc_check_loaded <- function(recorded, release, version, file) {
+  library <- recorded$library
+  found <- is.character(library) && length(library) == 1L && !is.na(library) &&
+    identical(basename(library), "vennabers") && identical(basename(dirname(library)), paste0(release, "-lib"))
+  if (!found || !identical(recorded$package, version)) {
+    show <- function(x) if (is.character(x) && length(x) == 1L && !is.na(x)) x else "unknown"
+    stop(file, " loaded vennabers ", show(recorded$package), " from ", show(library), ", not ", show(version), " from ",
+         release, "-lib.", call. = FALSE)
+  }
+}
+
 # The single values of each case and library from <part>-<library>-<case>.rds
 # in log order, previous before candidate, with `values` mapping one measured
 # run to named metrics; NA and NULL values are phases or counters the case does
@@ -603,8 +620,11 @@ pc_read_runner <- function(dir, part, values) {
   case <- vapply(parsed[lengths(parsed) == 3L], `[[`, "", 3L)
   log <- file.path(dir, "part.log")
   cases <- unique(c(if (file.exists(log)) pc_runner_cases(readLines(log), part), sort(case)))
+  run <- pc_read_keys(file.path(dirname(dir), "run.csv"))
   long <- lapply(order(match(case, cases), match(library, c("previous", "candidate"))), function(i) {
-    runs <- lapply(readRDS(file.path(output, files[[i]]))$repetitions, function(run) {
+    recorded <- readRDS(file.path(output, files[[i]]))
+    pc_check_loaded(recorded, library[[i]], run[[paste0(library[[i]], "_version")]], files[[i]])
+    runs <- lapply(recorded$repetitions, function(run) {
       value <- values(run)
       value[!is.na(value)]
     })

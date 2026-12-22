@@ -2,7 +2,7 @@
 # per case, with R_LIBS pointing at one installed artifact and one BLAS/OpenMP
 # thread (the variables of tools/single-thread.env), for example:
 #   (set -a; . tools/single-thread.env; set +a
-#    R_LIBS=<lib> /usr/bin/time -l Rscript tools/benchmark-v09.R binary holdout matched out.rds)
+#    R_LIBS=<lib> /usr/bin/time -l Rscript --vanilla tools/benchmark-v09.R binary holdout matched out.rds)
 # Families: binary (Sigmoid on probabilities), pairwise (three-class pair OvO,
 # Sigmoid), ovo (shared three-class OvO, Tailor multinomial), regression
 # (reference isotonic). Strategy: holdout (P = 20%) or ensemble (J = 3).
