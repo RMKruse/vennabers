@@ -18,8 +18,9 @@
 # flags it again, and stays "not remeasured" without a remeasured ratio. Each
 # pass checks the cases it measured on each release against those expected for
 # its part and size (a remeasurement: its flagged cases); missing cases go to
-# the part's status.csv and fail the part. A failed part does not stop the
-# others, but the run then exits with status 1.
+# the part's status.csv and fail the part. A metric of a first pass without a
+# value on a release, or with an NA value, is missing work. A failed part does
+# not stop the others, but the run then exits with status 1.
 # Flags never fail a run. Improvements (ratio below 0.90) of the historical
 # parts are listed in summary.md but never remeasured and never change the
 # exit status. --summarize rebuilds measurements.csv, comparison.csv,
@@ -31,11 +32,12 @@
 # A run is a reference run only on Linux x86_64 on the maintainer's machine
 # (WSL2) or, as the fallback, a GitHub runner, with all parts at measurement
 # size, every part and every required remeasurement complete: exit 0, its
-# coverage checked with no case missing, each flagged metric remeasured on
-# both releases. Every other run is a rehearsal. run.csv (reference, failed,
-# missing) and the headline of summary.md say the same after a run, a
-# combination or a rebuild; failed or missing work also makes the exit
-# status 1, after the summary with every available measurement is written.
+# coverage checked with no case missing, every first-pass metric measured on
+# both releases, each flagged metric remeasured on both releases. Every other
+# run is a rehearsal. run.csv (reference, failed, missing) and the headline of
+# summary.md say the same after a run, a combination or a rebuild; failed or
+# missing work also makes the exit status 1, after the summary with every
+# available measurement is written.
 # Not part of R CMD check.
 
 pc_parts <- c("new", "performance", "shared", "v09")
@@ -296,6 +298,19 @@ pc_metrics_not_remeasured <- function(comparison, covered) {
   paste(comparison$case[incomplete], comparison$metric[incomplete])
 }
 
+# The metrics of a first-pass comparison that lack a median on a release, as
+# "<case> <metric>" per release: no value on that release, or an NA among its
+# values. Coverage is checked per case, so without this a one-sided metric
+# would only lack its ratio and flag. Cases in `excluded` (already named as
+# failed or missing) are left out.
+pc_metrics_one_sided <- function(comparison, excluded = character()) {
+  values <- comparison[!comparison$case %in% excluded, ]
+  lapply(c(previous = "median_previous", candidate = "median_candidate"), function(column) {
+    gone <- is.na(values[[column]])
+    paste(values$case[gone], values$metric[gone])
+  })
+}
+
 pc_utc <- function(time = Sys.time()) format(time, "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
 pc_parse_utc <- function(x) as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%OSZ", tz = "UTC")
 
@@ -398,10 +413,12 @@ pc_derive <- function(run, out) {
 # The failed and the missing work of a run, from its derived fields and the
 # first pass's flags; each entry names a part or its remeasurement. Failed: a
 # pass that ended nonzero or recorded missing cases, which exit 0 never hides.
-# Missing: a part that did not run, a pass without a coverage check, a flagged
-# case of a run at measurement size that was not remeasured, a flagged metric
-# of a case the remeasurement covered on both releases without a remeasured
-# value on each, and in a combined run a part no joined run had.
+# Missing: a part that did not run, a pass without a coverage check, a
+# first-pass metric without a value on a release or with an NA value (in a
+# case not already failed), a flagged case of a run at measurement size that
+# was not remeasured, a flagged metric of a case the remeasurement covered on
+# both releases without a remeasured value on each, and in a combined run a
+# part no joined run had.
 pc_problems <- function(run, comparison) {
   parts <- strsplit(run$parts, ",", fixed = TRUE)[[1L]]
   field <- function(name, part, pass = "") gsub(";", ", ", run[[paste0(name, pass, part)]] %||% "")
@@ -424,6 +441,16 @@ pc_problems <- function(run, comparison) {
     } else {
       if (broken(part, "")) failed <- c(failed, describe(part, part))
       if (!identical(field("coverage_", part), "checked")) missing <- c(missing, sprintf("%s (coverage not checked)", part))
+    }
+    # Cases the first pass already failed are named under Failed only.
+    one_sided <- pc_metrics_one_sided(comparison[comparison$part == part, ],
+                                      unlist(lapply(c("failed_cases_", "missing_previous_", "missing_candidate_"),
+                                                    function(name) listed(name, part))))
+    one_sided <- one_sided[lengths(one_sided) > 0L]
+    if (length(one_sided)) {
+      missing <- c(missing, sprintf("%s (%s)", part, paste0("metrics missing on ", names(one_sided), ": ",
+                                                            vapply(one_sided, paste, "", collapse = ", "),
+                                                            collapse = "; ")))
     }
     if (nzchar(field("exit_remeasure_", part))) {
       if (broken(part, "remeasure_")) failed_again <- c(failed_again, describe(again, part, "remeasure_"))
