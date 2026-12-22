@@ -880,6 +880,50 @@ stopifnot(identical(elsewhere$run$reference, "FALSE"), pc_run_ok(elsewhere$run),
   identical(smoke_run$run$reference, "FALSE"), pc_run_ok(smoke_run$run), agree(smoke_run),
   identical(smoke_run$run$missing, "none"), identical(smoke_run$summary[[3L]], "**Smoke run – not a measurement**"),
   identical(partial_run$reference, "FALSE"), pc_run_ok(partial_run))
+# One unreadable raw output does not cost the summary. A truncated .rds costs
+# shared only that case on that release; a pass whose reader fails keeps none
+# of its values. Either is named under Failed, so the run is no reference run,
+# and every other measurement stays as in the complete run.
+truncate <- function(path) writeBin(readBin(path, "raw", 20L), path)
+torn <- qualified(edit = function(out) truncate(file.path(out, "shared", "output", "shared-candidate-ivap-fixed.rds")))
+corrupt <- qualified(edit = function(out) {
+  writeLines(c("case,library,run,metric,value,unit", "x,previous,notanint,m,1,seconds"),
+             file.path(out, "new-remeasure", "measurements.csv"))
+})
+csv_of <- function(result) utils::read.csv(file.path(result$out, "measurements.csv"), na.strings = "")
+without <- function(long, drop) {
+  long <- long[!drop(long), ]
+  rownames(long) <- NULL
+  long
+}
+torn_lost <- function(long) long$part == "shared" & long$pass == "first" & long$case == "ivap-fixed" &
+  long$library == "candidate"
+corrupt_lost <- function(long) long$part == "new" & long$pass == "remeasure"
+stopifnot(identical(torn$run$reference, "FALSE"), agree(torn), !pc_run_ok(torn$run),
+  identical(torn$run$failed, "shared (unreadable output: shared-candidate-ivap-fixed.rds: error reading from connection)"),
+  identical(torn$run$missing, "none"), any(torn_lost(csv_of(local_run))), !any(torn_lost(csv_of(torn))),
+  identical(csv_of(torn), without(csv_of(local_run), torn_lost)),
+  identical(corrupt$run$reference, "FALSE"), agree(corrupt), !pc_run_ok(corrupt$run),
+  identical(corrupt$run$failed, "new remeasure (unreadable output: scan() expected 'an integer', got 'notanint')"),
+  any(corrupt_lost(csv_of(local_run))), identical(csv_of(corrupt), without(csv_of(local_run), corrupt_lost)))
+# The same torn output in a run: the part keeps the cases it could read, and
+# only the torn case counts as missing on its release.
+original <- pc_part_steps
+pc_part_steps$shared$run <- function(context) {
+  file.copy(file.path(fixtures, "shared", "output"), context$dir, recursive = TRUE)
+  truncate(file.path(context$dir, "output", "shared-candidate-ivap-fixed.rds"))
+  list(exit = 0L, failed_cases = character())
+}
+torn_part <- modifyList(part_context(FALSE, part = "shared"),
+                        list(dir = tempfile(), cases = c("binary-grid", "ivap-fixed")))
+torn_result <- suppressMessages(pc_run_part("shared", torn_part))
+torn_status <- pc_read_keys(file.path(torn_part$dir, "status.csv"))
+pc_part_steps <- original
+stopifnot(identical(torn_status$exit, "1"), identical(torn_status$missing_previous, ""),
+  identical(torn_status$missing_candidate, "ivap-fixed"),
+  identical(unique(paste(torn_result$long$case, torn_result$long$library)),
+            c("binary-grid previous", "binary-grid candidate", "ivap-fixed previous")))
+unlink(c(torn$out, corrupt$out, torn_part$dir), recursive = TRUE)
 
 # --combine joins one run per CI job into one run with the same measurements
 # and comparison as a single run of all parts and the host of each part. It
