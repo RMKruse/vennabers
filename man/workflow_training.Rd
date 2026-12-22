@@ -175,6 +175,11 @@ complements, including later rows, and are not forward validation.
 Group, time and other specialized split classes
 are outside this partition contract. An unbound global positions plan cannot be reused
 on different outer analysis data.
+For the same reason \code{joint} model selection and calibration selection, which
+refit calibrated candidates on resample data, require \code{splits=NULL} or a
+local plan provider function such as \code{function(data) rsample::vfold_cv(data, v = 3)};
+\code{calibrated_workflow()} rejects a static \code{rset} or \code{rsplit} with them.
+Model-only \code{two_stage} selection and untuned fits accept static plans.
 See installed \code{examples/reference-splits.R} for all eight training paths,
 known ordinary/stratified memberships, data roles and assessment scores.
 Equal R/Python seeds alone do not establish equal splits or training; numerical

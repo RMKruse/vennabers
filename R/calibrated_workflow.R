@@ -170,13 +170,20 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
 # on resample data, so their split plans must be providers or proportions.
 .validate_tuning_compatibility <- function(tuning, splits, postprocessing, sized,
                                            training_size, calibration_size, pairwise) {
-  resampled <- !is.null(tuning$calibration) || identical(tuning$strategy, "joint") && !is.null(tuning$model)
-  if (pairwise && identical(tuning$strategy, "joint") && !is.null(tuning$model) &&
-      !is.null(splits) && !is.function(splits)) {
+  joint_model <- identical(tuning$strategy, "joint") && !is.null(tuning$model)
+  resampled <- !is.null(tuning$calibration) || joint_model
+  static <- !is.null(splits) && !is.function(splits)
+  if (pairwise && joint_model && static) {
     stop("Pairwise joint model selection requires local pair plan providers, not fixed plans.", call. = FALSE)
   }
-  if (!is.null(tuning$calibration) && !is.null(splits) && !is.function(splits)) {
+  if (!is.null(tuning$calibration) && static) {
     stop("Calibration grid selection requires a local `splits` provider function or NULL.", call. = FALSE)
+  }
+  # Nested candidates would otherwise fall back to the default v or calibration_prop.
+  if (joint_model && static) {
+    stop("Joint model selection requires a local `splits` provider function or NULL. ",
+         "Wrap the plan in a function of the data, e.g. `function(data) rsample::vfold_cv(data, v = 3)`, ",
+         "or leave `splits` NULL and use `v` or `calibration_prop`.", call. = FALSE)
   }
   # A static B/P plan cannot bind to resample data.
   if (resampled && !is.null(postprocessing$splits) && !is.function(postprocessing$splits)) {

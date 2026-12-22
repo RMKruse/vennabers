@@ -2,7 +2,8 @@
 
 No function, argument or default changes: code written for 1.0.0 runs
 unchanged and gives the same results, except for full-model fits with a Cross
-fold named `Full1` (see "Changed results").
+fold named `Full1` (see "Changed results") and `joint` model tuning with a
+static `splits` plan, which now stops (see "New errors").
 
 ## Changed results
 
@@ -23,6 +24,22 @@ fold named `Full1` (see "Changed results").
   fits. Apart from the fits named above, predictions are unchanged.
 - Fits without a fold called `Full1`, including all fits with automatic folds,
   keep their results and names.
+
+## New errors
+
+- `calibrated_workflow()` now stops when `joint` model tuning
+  (`tuning$model` with `strategy = "joint"`) meets a static `splits` plan, a
+  Cross `rset` or an Inductive `rsplit`. Each joint candidate is a calibrated
+  workflow refitted on resample data, which a plan made for the full data
+  cannot partition. In 1.0.0 the candidates silently fell back to `v = 5` or
+  `calibration_prop = 0.2`, so they were scored with a different split than
+  the final fit used. This bug fix deliberately stops such code instead of
+  scoring it wrongly. The one-line fix is to wrap the plan in a function of
+  the data, which every candidate then applies to its own rows:
+  `splits = function(data) rsample::vfold_cv(data, v = 3)` instead of
+  `splits = rsample::vfold_cv(d, v = 3)`. Alternatively leave `splits` NULL
+  and set `v` or `calibration_prop`. `two_stage` model tuning and untuned fits
+  still accept static plans.
 
 ## Performance
 
