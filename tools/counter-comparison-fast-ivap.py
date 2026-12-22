@@ -23,15 +23,8 @@ their 105 Cross cases, and the 13 constructed edge sets. Writes to <out>:
 - python-environment-fast-ivap.json: versions, the pinned commit and module
   SHA-256 hashes, including the compiled core from the wheel.
 """
-import argparse
-import csv
-import hashlib
-import json
-import platform
 import sys
-import warnings
 from collections import defaultdict
-from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +37,11 @@ from fast_ivap import _reference as fast_reference
 from fast_ivap import sklearn as fast_sklearn
 from venn_abers import venn_abers as rva
 
+sys.dont_write_bytecode = True  # keep tools/ free of __pycache__
+sys.path.append(str(Path(__file__).resolve().parent))
+from counter_comparison_common import (REF, TOL, load_sets, module_hashes, num, read, start, two,  # noqa: E402
+                                       write_csv, write_environment, write_examples)
+
 # fast-ivap is pinned to the commit of tag v1.1.0, released on PyPI as 1.1.0
 # (inst/PARITY.md). The wheel's Python modules must be the files of that
 # commit; its compiled core has no source hash and is compared on its own.
@@ -53,23 +51,8 @@ FAST_IVAP_MODULE_SHA256 = {
     "fast_ivap/_reference.py": "6172a4dedf429862893484f0e179736adaa9e8d9900c721b3b40c32047eabdba",
     "fast_ivap/sklearn.py": "9075dda6e9bf36ed3506e82620316ffceb9c245d357a601dbff95b9ac8da444a",
 }
-# Module hash of the main reference, as in counter-comparison-mapie-ce.py.
-REFERENCE_MODULE_SHA256 = "ea7816e8832eef3f0fa129d2bb80dffae4efcb785f37f083fc087136edb720a5"
 
-parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-parser.add_argument("data", type=Path, help="directory written by counter-comparison-inputs.R")
-parser.add_argument("out", type=Path, help="directory for the summaries")
-options = parser.parse_args()
-DATA = options.data
-OUT = options.out
-OUT.mkdir(parents=True, exist_ok=True)
-warnings.filterwarnings("ignore")
-
-
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
+start(__doc__)
 MODULES = {
     "fast_ivap/_api.py": fast_api.__file__,
     "fast_ivap/_reference.py": fast_reference.__file__,
@@ -77,44 +60,11 @@ MODULES = {
     "fast_ivap/" + Path(fast_core.__file__).name: fast_core.__file__,
     "venn_abers/venn_abers.py": rva.__file__,
 }
-HASHES = {name: sha256(path) for name, path in MODULES.items()}
+HASHES = module_hashes(MODULES)
 for name, expected in FAST_IVAP_MODULE_SHA256.items():
     if HASHES[name] != expected:
         sys.exit(f"{name} is not the module of the pinned commit {FAST_IVAP_COMMIT}; install fast-ivap==1.1.0.")
-if HASHES["venn_abers/venn_abers.py"] != REFERENCE_MODULE_SHA256:
-    sys.exit("venn_abers/venn_abers.py is not the pinned main reference module; install venn-abers==1.5.4.")
-REF = f"venn-abers {version('venn-abers')}"
 FAST = f"fast-ivap {fast_ivap.__version__}"
-TOL = 1e-10
-
-
-def num(value):
-    return float("nan") if value == "" else float.fromhex(value) if value.startswith(("0x", "-0x")) else float(value)
-
-
-def read(name):
-    with open(DATA / name) as handle:
-        return list(csv.DictReader(handle))
-
-
-def two(p):
-    p = np.asarray(p, dtype=float)
-    return np.column_stack((1 - p, p))
-
-
-def load_sets(calibration, new):
-    cal_rows = defaultdict(list)
-    for r in read(calibration):
-        cal_rows[r["key"]].append((int(r["row"]), num(r["truth"]), num(r["score"])))
-    new_rows = defaultdict(list)
-    for r in read(new):
-        new_rows[r["key"]].append((int(r["row"]), num(r["score"])))
-    sets = {}
-    for key in cal_rows:
-        c = sorted(cal_rows[key])
-        n = sorted(new_rows[key])
-        sets[key] = (np.array([t for _, t, _ in c]), np.array([s for _, _, s in c]), np.array([s for _, s in n]))
-    return sets
 
 
 def load_vennabers(name, precision=None):
@@ -274,20 +224,10 @@ for backend in ["cpp", "python"]:
                cat[f"{backend}_{loss}"], cat["vb_" + loss], concat(masks), cat["keys"])
 
 
-def write_csv(name, rows):
-    with open(OUT / name, "w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
 write_csv("summary-fast-ivap.csv", results)
-with open(OUT / "examples-fast-ivap.json", "w") as handle:
-    json.dump({" / ".join(k): v for k, v in examples.items()}, handle, indent=1)
-with open(OUT / "python-environment-fast-ivap.json", "w") as handle:
-    json.dump({"python": sys.version, "platform": platform.platform(),
-               "versions": {name: version(name) for name in ["fast-ivap", "venn-abers", "numpy", "scikit-learn"]},
-               "fast_ivap_commit": FAST_IVAP_COMMIT, "module_sha256": HASHES}, handle, indent=1)
+write_examples("examples-fast-ivap.json", examples)
+write_environment("python-environment-fast-ivap.json", ["fast-ivap", "venn-abers", "numpy", "scikit-learn"],
+                  fast_ivap_commit=FAST_IVAP_COMMIT, module_sha256=HASHES)
 
 totals = [r for r in results if r["subset"] == "all"]
 for package in [FAST, REF]:

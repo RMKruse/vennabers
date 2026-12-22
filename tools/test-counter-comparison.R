@@ -33,12 +33,14 @@ stopifnot(length(unique(edge_calibration$key)) == 13L, nrow(edge_calibration) ==
   identical(edge[c("key", "row")], read("edge-input-new.csv")[c("key", "row")]),
   all(unhex(edge$lower) <= unhex(edge$upper)))
 
-# The pins agree across the requirements, the Python script and PARITY.md.
+# The pins agree across the requirements, the Python scripts and PARITY.md; the
+# main reference's module hash is defined once, in the shared module.
 requirements <- readLines(file.path(tools, "counter-comparison-requirements.txt"))
 pin <- function(package) sub(".*==", "", grep(paste0("^", package, "=="), requirements, value = TRUE))
 parity <- paste(readLines(file.path(root, "inst", "PARITY.md"), encoding = "UTF-8"), collapse = "\n")
 python <- paste(readLines(file.path(tools, "counter-comparison-mapie-ce.py")), collapse = "\n")
 fast_ivap <- paste(readLines(file.path(tools, "counter-comparison-fast-ivap.py")), collapse = "\n")
+common <- paste(readLines(file.path(tools, "counter_comparison_common.py")), collapse = "\n")
 fast_ivap_commit <- sub('.*FAST_IVAP_COMMIT = "([0-9a-f]{40})".*', "\\1", fast_ivap)
 fast_ivap_hashes <- regmatches(fast_ivap, gregexpr('"fast_ivap/[a-z_]+\\.py": "[0-9a-f]{64}"', fast_ivap))[[1]]
 fast_ivap_hashes <- sub('.*"([0-9a-f]{64})"', "\\1", fast_ivap_hashes)
@@ -48,8 +50,8 @@ stopifnot(identical(pin("venn-abers"), "1.5.4"),
   grepl(paste0("- **Version:** MAPIE ", pin("mapie"), ","), parity, fixed = TRUE),
   grepl(paste0("- **Version:** calibrated-explanations ", pin("calibrated-explanations"), ","), parity, fixed = TRUE),
   nchar(reference_hash) == 64L,
-  grepl(paste0('REFERENCE_MODULE_SHA256 = "', reference_hash, '"'), python, fixed = TRUE),
-  grepl(paste0('REFERENCE_MODULE_SHA256 = "', reference_hash, '"'), fast_ivap, fixed = TRUE),
+  grepl(paste0('REFERENCE_MODULE_SHA256 = "', reference_hash, '"'), common, fixed = TRUE),
+  !grepl("REFERENCE_MODULE_SHA256 =", python, fixed = TRUE), !grepl("REFERENCE_MODULE_SHA256 =", fast_ivap, fixed = TRUE),
   grepl(paste0("- **Version:** fast-ivap ", pin("fast-ivap"), ","), parity, fixed = TRUE),
   grepl(paste0("install fast-ivap==", pin("fast-ivap"), "."), fast_ivap, fixed = TRUE),
   nchar(fast_ivap_commit) == 40L, grepl(paste0("`", fast_ivap_commit, "`"), parity, fixed = TRUE),

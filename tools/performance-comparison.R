@@ -10,8 +10,8 @@
 #
 # The comparison has four parts, run serially in this order: new (the nine
 # performance cases of 1.1), performance (v0.3-v0.7), shared (v0.8) and v09.
-# Each part has a start function run_part_<name>(context) and a reader
-# read_part_<name>(dir) that turns its raw outputs into the long form. Every
+# pc_part_steps lists for each part a start function run(context) and a reader
+# read(dir) that turns its raw outputs into the long form. Every
 # part measures each case on the previous release, then on the candidate. A
 # case with a "> 1.10" flag is measured once more, both libraries, into
 # <part>-remeasure/; it counts as a regression only if the remeasurement
@@ -40,9 +40,12 @@
 
 pc_parts <- c("new", "performance", "shared", "v09")
 
-# Single-threaded measuring processes, as in the earlier benchmark runners.
-pc_thread_env <- c(OMP_NUM_THREADS = "1", VECLIB_MAXIMUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1",
-                   MKL_NUM_THREADS = "1")
+# The environment of a single-threaded measuring process, from
+# <tools>/single-thread.env, the one list that run-benchmarks-v09.sh sources too.
+pc_thread_env <- function(tools) {
+  lines <- grep("^[A-Z_][A-Z0-9_]*=", readLines(file.path(tools, "single-thread.env")), value = TRUE)
+  stats::setNames(sub("^[^=]*=", "", lines), sub("=.*$", "", lines))
+}
 
 # The nine performance cases of part new. `rows` is the measurement size;
 # --quick divides it by 100. The CVAR prediction cases count predicted rows;
@@ -98,8 +101,6 @@ pc_metrics <- c("fit_seconds", "predict_seconds", "outer_seconds", "schema_secon
                 "process_peak_bytes")
 
 pc_long_columns <- c("case", "library", "run", "metric", "value", "unit")
-
-pc_part_function <- function(kind, part) get(paste0(kind, "_part_", part), mode = "function")
 
 pc_usage <- paste(
   "Usage: Rscript --vanilla tools/performance-comparison.R [--parts new,performance,shared,v09] [--quick]",
@@ -338,11 +339,11 @@ pc_hardware <- function() {
 }
 
 # The run header, written before anything is measured.
-pc_run_header <- function(kind, archives, deps) {
+pc_run_header <- function(kind, archives, deps, threads) {
   session <- utils::sessionInfo()
   c(kind, list(start_utc = pc_utc()), pc_hardware(),
     list(os = session$running, r = R.version.string, blas = session$BLAS, lapack = La_library(),
-         threads = paste(names(pc_thread_env), pc_thread_env, sep = "=", collapse = " "),
+         threads = paste(names(threads), threads, sep = "=", collapse = " "),
          deps_lib = deps),
     stats::setNames(unlist(archives$previous, use.names = FALSE), paste0("previous_", names(archives$previous))),
     stats::setNames(unlist(archives$candidate, use.names = FALSE), paste0("candidate_", names(archives$candidate))))
@@ -640,6 +641,13 @@ read_part_v09 <- function(dir) {
   })
 }
 
+# The start function and the reader of each part, in the order of pc_parts.
+pc_part_steps <- list(new = list(run = run_part_new, read = read_part_new),
+                      performance = list(run = run_part_performance, read = read_part_performance),
+                      shared = list(run = run_part_shared, read = read_part_shared),
+                      v09 = list(run = run_part_v09, read = read_part_v09))
+stopifnot(identical(names(pc_part_steps), pc_parts))
+
 pc_mib <- function(x) ifelse(is.na(x), "–", sprintf("%.1f", x / 1048576))
 pc_seconds <- function(x) ifelse(is.na(x), "–", sprintf("%.3f", x))
 pc_ratio <- function(x) ifelse(is.na(x), "–", sprintf("%.2f", x))
@@ -777,7 +785,7 @@ pc_gather <- function(out, run) {
     lapply(names(passes), function(pass) {
       dir <- file.path(out, paste0(part, passes[[pass]]))
       if (dir.exists(dir)) {
-        long <- pc_part_function("read", part)(dir)
+        long <- pc_part_steps[[part]]$read(dir)
         data.frame(long, pass = rep(pass, nrow(long)))
       }
     })
@@ -892,12 +900,12 @@ pc_run_part <- function(part, context) {
   label <- if (length(context$cases)) paste(part, "remeasure") else paste("part", part)
   start <- Sys.time()
   message("Running ", label, " ...")
-  result <- tryCatch(pc_part_function("run", part)(context), error = function(e) {
+  result <- tryCatch(pc_part_steps[[part]]$run(context), error = function(e) {
     message(label, " failed: ", conditionMessage(e))
     list(exit = 1L, failed_cases = character())
   })
   end <- Sys.time()
-  result$long <- tryCatch(pc_part_function("read", part)(context$dir), error = function(e) {
+  result$long <- tryCatch(pc_part_steps[[part]]$read(context$dir), error = function(e) {
     message("Reading ", label, " failed: ", conditionMessage(e))
     NULL
   })
@@ -972,14 +980,15 @@ pc_main <- function(args, tools) {
   packages <- utils::installed.packages(lib.loc = deps)[, c("Package", "Version"), drop = FALSE]
   utils::write.csv(data.frame(package = packages[, "Package"], version = packages[, "Version"])[
     order(packages[, "Package"]), ], file.path(out, "packages.csv"), row.names = FALSE)
-  run <- pc_run_header(kind, archives, deps)
+  threads <- pc_thread_env(tools)
+  run <- pc_run_header(kind, archives, deps, threads)
   pc_write_keys(run, file.path(out, "run.csv"))
   libs <- c(previous = file.path(out, "previous-lib"), candidate = file.path(out, "candidate-lib"))
   for (role in names(libs)) {
     pc_install(tarballs[[role]], libs[[role]], file.path(out, paste0(role, "-install.log")))
     pc_probe(libs[[role]], deps, archives[[role]]$version)
   }
-  do.call(Sys.setenv, as.list(pc_thread_env))
+  do.call(Sys.setenv, as.list(threads))
   context <- list(previous_lib = libs[["previous"]], candidate_lib = libs[["candidate"]], deps = deps,
                   previous_version = archives$previous$version, quick = options$quick,
                   linux_x86_64 = identical(kind$linux_x86_64, "TRUE"), tools = tools)

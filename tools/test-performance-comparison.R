@@ -21,6 +21,13 @@ stopifnot(identical(pc_parse_time(bsd), 2048000), identical(pc_parse_time(gnu), 
   is.na(pc_parse_time(bsd[-2L])), is.na(pc_parse_time(character())),
   identical(pc_time_flag("Darwin"), "-l"), identical(pc_time_flag("Linux"), "-v"))
 
+# One list of thread variables, all set to 1; the shell runner sources the same
+# file (checked with the runner below).
+threads <- pc_thread_env(tools)
+stopifnot(setequal(names(threads), c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                                     "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS")),
+  all(threads == "1"))
+
 # Flags: ratio above 1.10 and at least 0.01 s or 1 MiB difference; counters on
 # equality only; never in a smoke run.
 pair <- function(previous, candidate, unit = "seconds", metric = "fit_seconds") {
@@ -208,8 +215,8 @@ stopifnot(identical(applicable(method = "binary"), core),
 
 # Its reader takes the single values per iteration from <release>-<case>-runs.csv
 # in plan order, without the warm-up; the process peak counts once per case.
-examples <- file.path(tools, "performance-comparison-examples")
-long <- read_part_performance(file.path(examples, "performance"))
+fixtures <- file.path(tools, "performance-comparison-fixtures")
+long <- read_part_performance(file.path(fixtures, "performance"))
 peaks <- long[long$metric == "process_peak_bytes", ]
 workflow <- long[long$case == "workflow_binary_inductive", ]
 stopifnot(identical(names(long), c("part", pc_long_columns)), identical(unique(long$part), "performance"),
@@ -300,6 +307,21 @@ stopifnot(identical(length(grep("^(done|FAILED) shared-previous-", stale_shared)
   identical(length(grep("^done v09-previous-", stale_v09)), 17L),
   identical(length(grep("^done v09-candidate-", stale_v09)), 17L),
   identical(flagged, paste("done", labels("shared", c("binary-grid", "ovo-fixed")))))
+# Every measuring process of the runner gets exactly the thread list of
+# single-thread.env, whatever the caller's environment holds.
+env_stub <- tempfile()
+dir.create(env_stub)
+writeLines(c("#!/bin/sh", "env | grep '_THREADS=' | sort"), file.path(env_stub, "Rscript"))
+Sys.chmod(file.path(env_stub, "Rscript"), "755")
+env_out <- tempfile()
+env_status <- system2("sh", c(shQuote(file.path(tools, "run-benchmarks-v09.sh")), "cand", "prev", "deps", shQuote(env_out),
+                              "shared"), stdout = FALSE, stderr = FALSE,
+  env = c(paste0("PATH=", shQuote(paste(env_stub, Sys.getenv("PATH"), sep = ":"))), "BENCH_QUICK=1",
+          "BENCH_CASES=ivap-fixed", "BLIS_NUM_THREADS=8", "OMP_NUM_THREADS=8"))
+stopifnot(identical(env_status, 0L),
+  identical(readLines(file.path(env_out, "shared-candidate-ivap-fixed.log")),
+            sort(paste0(names(threads), "=", threads))))
+unlink(c(env_stub, env_out), recursive = TRUE)
 unlink(c(stub, shared_quick$out, shared_full$out, v09_quick$out, v09_full$out, shared_some$out, v09_some$out),
        recursive = TRUE)
 
@@ -310,7 +332,7 @@ smoke_catalog <- lapply(stats::setNames(nm = pc_parts), pc_expected_cases, quick
 stopifnot(identical(lengths(catalog), c(new = 9L, performance = 64L, shared = 12L, v09 = 17L)),
   identical(lengths(smoke_catalog), c(new = 9L, performance = 64L, shared = 6L, v09 = 16L)),
   !any(vapply(catalog, anyDuplicated, 0L) > 0L), identical(catalog$new, pc_new_cases$case),
-  all(utils::read.csv(file.path(tools, "performance-comparison-examples", "performance", "output", "plan.csv"))$case %in%
+  all(utils::read.csv(file.path(fixtures, "performance", "output", "plan.csv"))$case %in%
         catalog$performance),
   all(c("workflow_pair_10_cross_full", "regression_cross_epsilon01", "3_cross_ovo_brier_p2",
         "workflow_ovr_frozen_encoded", "workflow_regression_cross_full") %in% catalog$performance))
@@ -355,7 +377,7 @@ stopifnot(identical(command$args, c(shQuote("/t/run-benchmarks-v09.sh"), shQuote
 # from its RDS, in log order; the process peak from its .time file (BSD bytes
 # or GNU kilobytes) once per case and library; no row for a phase or counter
 # the case does not have.
-shared <- read_part_shared(file.path(examples, "shared"))
+shared <- read_part_shared(file.path(fixtures, "shared"))
 ivap <- shared[shared$case == "ivap-fixed", ]
 grid <- shared[shared$case == "binary-grid", ]
 stopifnot(identical(names(shared), c("part", pc_long_columns)), identical(unique(shared$part), "shared"),
@@ -371,7 +393,7 @@ stopifnot(identical(names(shared), c("part", pc_long_columns)), identical(unique
   identical(unique(shared$unit[shared$metric %in% c("base_fits", "retained")]), "count"),
   identical(unique(shared$unit[shared$metric == "rds_bytes"]), "bytes"),
   identical(nrow(read_part_shared(tempfile())), 0L))
-v09_long <- read_part_v09(file.path(examples, "v09"))
+v09_long <- read_part_v09(file.path(fixtures, "v09"))
 holdout <- v09_long[v09_long$case == "binary-holdout-matched", ]
 tuned <- v09_long[v09_long$case == "tuned-ensemble-full", ]
 v09_counters <- c("composition_base_fits", "postprocessor_fits", "retained_pairs")
@@ -423,7 +445,7 @@ unlink(dir, recursive = TRUE)
 summarize_copy <- function(edit = function(out) NULL) {
   out <- tempfile()
   dir.create(out)
-  file.copy(list.files(examples, full.names = TRUE), out, recursive = TRUE)
+  file.copy(list.files(fixtures, full.names = TRUE), out, recursive = TRUE)
   edit(out)
   pc_summarize(out)
   out
@@ -545,13 +567,13 @@ stopifnot("- performance: 2 cases, 1 flagged, 0 confirmed, 1 improved" %in% summ
 # The starter measures a part, then once more only its "> 1.10" cases into
 # <part>-remeasure/, with their names in its status.csv; a smoke run never
 # remeasures. Stub parts stand in for the measuring scripts.
-original <- list(run = run_part_new, read = read_part_new)
+original <- pc_part_steps
 seen <- list()
-run_part_new <- function(context) {
+pc_part_steps$new$run <- function(context) {
   seen[[length(seen) + 1L]] <<- context
   list(exit = 0L, failed_cases = character())
 }
-read_part_new <- function(dir) {
+pc_part_steps$new$read <- function(dir) {
   rbind(pair(1, 1.2), transform(pair(1, 1), case = "y"), transform(pair(4, 5, "count", "fits"), case = "z"))
 }
 stage <- tempfile()
@@ -575,32 +597,30 @@ stopifnot(identical(first_status$exit, "1"),
   identical(first_status$missing_previous, paste(pc_new_cases$case, collapse = ";")),
   identical(first_status$missing_candidate, first_status$missing_previous),
   identical(status$missing_previous, ""), identical(status$missing_candidate, ""))
-run_part_new <- original$run
-read_part_new <- original$read
+pc_part_steps <- original
 
 # Coverage in the part result: shared lacks binary-grid on the candidate and
 # its remeasurement lacks the flagged case on the previous release; v09 still
 # runs after it and is complete. The run exits nonzero and the summary names
 # the missing case with its release.
-original <- list(run_shared = run_part_shared, read_shared = read_part_shared,
-                 run_v09 = run_part_v09, read_v09 = read_part_v09)
+original <- pc_part_steps
 ran_parts <- character()
-run_part_shared <- function(context) {
+pc_part_steps$shared$run <- function(context) {
   ran_parts <<- c(ran_parts, if (length(context$cases)) "shared-remeasure" else "shared")
   list(exit = 0L, failed_cases = character())
 }
-read_part_shared <- function(dir) {
+pc_part_steps$shared$read <- function(dir) {
   if (endsWith(dir, "-remeasure")) return(data.frame(part = "shared", measured("ivap-fixed", character())))
   cases <- pc_expected_cases("shared", FALSE)
   long <- measured(cases, setdiff(cases, "binary-grid"))
   long$value[long$case == "ivap-fixed" & long$library == "candidate"] <- 2
   data.frame(part = "shared", long)
 }
-run_part_v09 <- function(context) {
+pc_part_steps$v09$run <- function(context) {
   ran_parts <<- c(ran_parts, "v09")
   list(exit = 0L, failed_cases = character())
 }
-read_part_v09 <- function(dir) {
+pc_part_steps$v09$read <- function(dir) {
   data.frame(part = "v09", measured(pc_expected_cases("v09", FALSE), pc_expected_cases("v09", FALSE)))
 }
 coverage <- tempfile()
@@ -612,7 +632,7 @@ shared_status <- pc_read_keys(file.path(coverage, "shared", "status.csv"))
 again_status <- pc_read_keys(file.path(coverage, "shared-remeasure", "status.csv"))
 v09_status <- pc_read_keys(file.path(coverage, "v09", "status.csv"))
 pc_write_keys(c(kind("Linux", "x86_64", c("shared", "v09"), FALSE),
-                pc_read_keys(file.path(examples, "run.csv"))[-(1:5)]), file.path(coverage, "run.csv"))
+                pc_read_keys(file.path(fixtures, "run.csv"))[-(1:5)]), file.path(coverage, "run.csv"))
 summary <- suppressMessages(pc_summarize(coverage))
 run <- pc_read_keys(file.path(coverage, "run.csv"))
 stopifnot(identical(ran_parts, c("shared", "shared-remeasure", "v09")),
@@ -628,10 +648,7 @@ stopifnot(identical(ran_parts, c("shared", "shared-remeasure", "v09")),
   identical(run$missing, "none"), identical(run$coverage_shared, "checked"),
   identical(run$coverage_remeasure_shared, "checked"), identical(run$coverage_remeasure_v09, ""),
   !pc_run_ok(run))
-run_part_shared <- original$run_shared
-read_part_shared <- original$read_shared
-run_part_v09 <- original$run_v09
-read_part_v09 <- original$read_v09
+pc_part_steps <- original
 unlink(coverage, recursive = TRUE)
 
 # --summarize with a remeasurement: the peak of cvar-predict-1e5 stays above
@@ -1022,7 +1039,7 @@ stopifnot(identical(pc_read_keys(file.path(mixed, "run.csv"))$reference, "FALSE"
   grepl("differ in candidate_sha256", error_of(pc_combine(tempfile(), c(job_new, other)))),
   grepl("differ in machine", error_of(pc_combine(tempfile(), c(job_new, wsl_job)))),
   grepl("already a combined run", error_of(pc_combine(tempfile(), combined))),
-  grepl("holds no summarized run", error_of(pc_combine(tempfile(), examples))))
+  grepl("holds no summarized run", error_of(pc_combine(tempfile(), fixtures))))
 unlink(c(stage, quick_stage, again, failed_again, job_new, job_rest, dirname(combined), odd, dirname(mixed), other,
          wsl_job, good_new, good_rest, dirname(fallback$out), dirname(rerun_failed$out), dirname(no_v09$out),
          local_run$out, uncovered$out, unchecked$out, not_remeasured$out, elsewhere$out, smoke_run$out, partial),

@@ -96,7 +96,7 @@ All these sources are committed and excluded from the R source package by
 | `benchmark-v08.R` | Historical v0.8 measurement source |
 | `benchmark-shared-v09.R` | Shared-capability comparison with seeded identical outer splits |
 | `benchmark-v09.R` | Postprocessing cases, phase timings, heap peaks, RDS sizes and fit/retention counters |
-| `run-benchmarks-v09.sh` / `summarize-benchmarks-v09.R` | Serial runner of the v0.8/v0.9 cases on both libraries (`previous`/`candidate`), `/usr/bin/time -l` on macOS and `-v` on Linux, exit 1 on a failed case, quick mode `BENCH_QUICK=1`; parts shared and v09 of the performance comparison. The historical Markdown summary reads only the old v0.8/candidate layout; preserve the cases' protocol |
+| `run-benchmarks-v09.sh` / `summarize-benchmarks-v09.R` | Serial runner of the v0.8/v0.9 cases on both libraries (`previous`/`candidate`), `/usr/bin/time -l` on macOS and `-v` on Linux, exit 1 on a failed case, quick mode `BENCH_QUICK=1`, thread variables from `single-thread.env`; parts shared and v09 of the performance comparison. The historical Markdown summary reads only the old v0.8/candidate layout; preserve the cases' protocol |
 
 These are reusable inputs, not a claim that the later Linux benchmark matrix
 is complete. Tickets 27–29 supply that matrix and Linux RSS measurement with
@@ -196,7 +196,10 @@ Rscript --vanilla tools/corp-parity-reliabilitydiag.R /absolute/path/to/temporar
   network access to PyPI and `uv` or `python3.12`. Python runs only in a
   temporary virtual environment from `counter-comparison-requirements.txt`;
   the R side is `counter-comparison-inputs.R`, the Python side
-  `counter-comparison-mapie-ce.py`. The output directory receives
+  `counter-comparison-mapie-ce.py`. Both Python scripts share
+  `counter_comparison_common.py`: arguments, the main reference's module
+  hash, the tolerance, reading the inputs and writing the summaries. The
+  output directory receives
   `summary.csv`, `causes.csv`, `examples.json`, their `-mapie-patched`
   variants and both environment records.
 - The same run compares fast-ivap, the binary IVAP from `ptocca/VennABERS`,
@@ -216,13 +219,15 @@ Rscript --vanilla tools/corp-parity-reliabilitydiag.R /absolute/path/to/temporar
 - To check newer releases, raise the pins in
   `counter-comparison-requirements.txt` (keep `venn-abers==1.5.4`), rerun, and
   update versions, commits, module hashes, results and dates in
-  `inst/PARITY.md`. A new difference is explained there, never hidden by a
-  tolerance; a proven reference defect becomes a D entry. For fast-ivap,
+  `inst/PARITY.md`; the main reference's module hash is
+  `REFERENCE_MODULE_SHA256` in `counter_comparison_common.py`. A new
+  difference is explained there, never hidden by a tolerance; a proven
+  reference defect becomes a D entry. For fast-ivap,
   also set `FAST_IVAP_COMMIT` and `FAST_IVAP_MODULE_SHA256` in
   `counter-comparison-fast-ivap.py` to the commit of the release tag and the
   hashes of its files; the script stops when the installed modules differ.
   `test-counter-comparison.R` checks that the pins in the requirements, the
-  Python scripts and `inst/PARITY.md` agree.
+  Python scripts with their shared module and `inst/PARITY.md` agree.
 - `corp-parity-reliabilitydiag.R` keeps its own throwaway library holding
   reliabilitydiag and its imports (see its header).
 
@@ -331,7 +336,14 @@ everything else (on a Mac the site library will do) and is listed in
 
 On Linux the process peak comes from GNU time (`/usr/bin/time -v`, Debian
 and Ubuntu package `time`); the starter stops at once if it is missing. macOS
-uses its own `/usr/bin/time -l`.
+uses its own `/usr/bin/time -l`. Parts new and performance run and read it
+through the starter's `pc_timed` and `pc_parse_time`; `run-benchmarks-v09.sh`
+calls it itself, and the starter reads its report with the same parser.
+
+Every measuring process runs with one thread. `tools/single-thread.env` is
+the only list of the thread variables (OpenMP, OpenBLAS, MKL, vecLib, BLIS):
+the starter, `performance.R` and `benchmark-v11.R` read it, and
+`run-benchmarks-v09.sh` sources it. `run.csv` records the list.
 
 **Run kinds.** A run records four properties in `run.csv`: the platform
 (Linux x86_64 or not), the machine, the scope (all parts, the default, or a

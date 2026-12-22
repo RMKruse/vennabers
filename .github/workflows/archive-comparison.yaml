@@ -36,6 +36,8 @@ jobs:
         run: Rscript --vanilla tools/test-archive-comparison.R
       # Only R code and data enter the comparison; vignettes and the manual
       # are not built.
+      # The build repeats that of performance-comparison.yaml on purpose: sharing it would need a
+      # composite action or a reusable workflow for about ten lines.
       - name: Build
         env:
           PREVIOUS_REF: ${{ inputs.previous_ref }}

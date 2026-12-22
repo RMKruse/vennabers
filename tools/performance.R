@@ -11,9 +11,6 @@ local({
   args <- commandArgs(TRUE)
   script <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)))
   rscript <- file.path(R.home("bin"), "Rscript")
-  threads <- c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-               "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS")
-  do.call(Sys.setenv, as.list(setNames(rep("1", length(threads)), threads)))
 
   # One fresh process per case/release. Inputs were generated and checked by
   # the parent before launching this process; public API validation stays timed.
@@ -163,6 +160,11 @@ local({
     return(invisible(NULL))
   }
 
+  # The parent only: thread environment, /usr/bin/time and its parser come from
+  # the performance comparison; each case process inherits the environment.
+  source(file.path(dirname(script), "performance-comparison.R"), local = TRUE)
+  threads <- pc_thread_env(dirname(script))
+  do.call(Sys.setenv, as.list(threads))
   prepare_only <- "--prepare-only" %in% args
   args <- args[args != "--prepare-only"]
   smoke <- "--smoke" %in% args
@@ -178,7 +180,7 @@ local({
   }
   linux <- Sys.info()[["sysname"]] == "Linux"
   if (!(linux && R.version$arch == "x86_64") && !smoke) stop("Release measurements require Linux x86_64. Use --smoke for non-release validation.")
-  if (!file.exists("/usr/bin/time")) stop("Install the system time command before measuring.")
+  pc_check_time()
   libraries <- normalizePath(args[1:2], mustWork = TRUE)
   output <- args[3L]
   if (dir.exists(output) && length(list.files(output, all.files = TRUE, no.. = TRUE))) stop("OUTPUT must be empty.")
@@ -200,7 +202,7 @@ local({
   }
   capture.output({
     cat("Release evidence:", !smoke, "\nUTC:", format(Sys.time(), tz = "UTC"), "\n")
-    print(Sys.info()); print(sessionInfo()); print(Sys.getenv(threads))
+    print(Sys.info()); print(sessionInfo()); print(Sys.getenv(names(threads)))
     print(installed.packages()[, c("Package", "Version"), drop = FALSE])
     if (linux) {
       cat(readLines("/etc/os-release"), sep = "\n")
@@ -464,14 +466,14 @@ local({
       for (iteration in batches) {
         suffix <- if (is.null(iteration)) "" else paste0("-", iteration)
         process_log <- paste0(prefix, suffix, "-process.log")
-        run("/usr/bin/time", c(if (linux) "-v" else "-l", worker, iteration), process_log)
+        process_time <- paste0(prefix, suffix, "-process.time")
+        if (pc_timed(rscript, c(worker[-1L], iteration), process_time, process_log) != 0L) {
+          stop("Command failed; see ", process_log)
+        }
         restore <- worker[-1L]
         restore[restore == "--case"] <- "--restore"
         run(rscript, restore, paste0(prefix, suffix, "-restore.log"))
-        log <- readLines(process_log)
-        peak_line <- grep(if (linux) "Maximum resident set size" else "maximum resident set size", log, value = TRUE)
-        stopifnot(length(peak_line) == 1L)
-        peak <- if (linux) as.numeric(sub(".*: *", "", peak_line)) * 1024 else as.numeric(sub("^ *([0-9]+).*", "\\1", peak_line))
+        peak <- pc_parse_time(readLines(process_time))
         stopifnot(is.finite(peak), peak > 0)
         runs <- read.csv(paste0(prefix, "-runs.csv"))
         runs$release <- release; runs$case <- id; runs$process_peak_bytes <- peak

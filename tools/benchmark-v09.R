@@ -1,8 +1,8 @@
 # v0.9 postprocessing benchmark. Run from the repository root in a fresh process
 # per case, with R_LIBS pointing at one installed artifact and one BLAS/OpenMP
-# thread, for example:
-#   OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-#   R_LIBS=<lib> /usr/bin/time -l Rscript tools/benchmark-v09.R binary holdout matched out.rds
+# thread (the variables of tools/single-thread.env), for example:
+#   (set -a; . tools/single-thread.env; set +a
+#    R_LIBS=<lib> /usr/bin/time -l Rscript tools/benchmark-v09.R binary holdout matched out.rds)
 # Families: binary (Sigmoid on probabilities), pairwise (three-class pair OvO,
 # Sigmoid), ovo (shared three-class OvO, Tailor multinomial), regression
 # (reference isotonic). Strategy: holdout (P = 20%) or ensemble (J = 3).
@@ -114,6 +114,6 @@ saveRDS(list(family = family, strategy = strategy, prediction_model = model_mode
              development = nrow(development), new = nrow(new_data), outer_folds = nrow(outer),
              expected = if (!tuned) expected, repetitions = results, R = R.version.string,
              blas = extSoftVersion()[["BLAS"]], la_library = La_library(),
-             threads = Sys.getenv(c("OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS")),
+             threads = Sys.getenv()[grepl("_THREADS$", names(Sys.getenv()))],
              session = utils::sessionInfo(), package = as.character(utils::packageVersion("vennabers")),
              library = find.package("vennabers")), args[[4L]], version = 3L)
