@@ -1,26 +1,11 @@
 testthat::test_that("integration-processes", {
-# Each process uses an installed package; startup files cannot mask load order.
-package_root <- find.package("vennabers")
-package_library <- dirname(package_root)
-if (file.exists(file.path(package_root, "R", "venn_abers.R"))) {
-  package_library <- withr::local_tempdir("vennabers-library-")
-  status <- system2(file.path(R.home("bin"), "R"),
-                    c("CMD", "INSTALL", paste0("--library=", package_library), package_root))
-  if (status != 0L) stop("Could not install vennabers for process tests.", call. = FALSE)
-}
+# Each process loads the installed copy under test itself; startup files cannot mask load order.
 run_process <- function(code, libraries = .libPaths()) {
-  script <- tempfile(fileext = ".R")
-  output <- tempfile(fileext = ".log")
-  on.exit(unlink(c(script, output)), add = TRUE)
-  prefix <- c(paste0(".libPaths(", paste(deparse(libraries), collapse = ""), ")"),
-              paste0("package_library <- ", deparse(package_library)))
-  writeLines(c(prefix, code), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = output, stderr = output)
-  if (status != 0L) stop(paste(readLines(output), collapse = "\n"))
+  run_vennabers_process(code, libraries = libraries, attach = FALSE)
 }
 run_process(c(
   'stopifnot(!"parsnip" %in% loadedNamespaces())',
-  'loadNamespace("vennabers", lib.loc = package_library)',
+  'loadNamespace("vennabers")',
   'stopifnot(!"parsnip" %in% loadedNamespaces())',
   'stopifnot(nrow(predict(vennabers::venn_abers(c(FALSE, TRUE), c(.1, .9)), .5)) == 1L)',
   'stopifnot(is.double(predict(vennabers::venn_abers_regression(1:3, 1:3), 2)$prediction))',

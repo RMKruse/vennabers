@@ -101,10 +101,59 @@ skip_if_no_integration <- function(...) {
   invisible(NULL)
 }
 
-# Fresh-process script lines that load the installed vennabers under test (the
-# copy at `root`) with the caller's library paths, failing instead of using
-# any other copy.
-installed_vennabers_lines <- function(root = getNamespaceInfo(asNamespace("vennabers"), "path")) c(
-  paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-  "library(vennabers)",
-  paste0("stopifnot(normalizePath(find.package('vennabers')) == normalizePath(", deparse(root), "))"))
+# Library holding the vennabers under test. An installed copy (R CMD check,
+# tools/verify.R) is used where it lies. A source tree loaded by
+# devtools::test() is installed once per source state into a session library:
+# fresh processes then test the source, never another installed copy.
+vennabers_test_library <- function() {
+  root <- normalizePath(getNamespaceInfo(asNamespace("vennabers"), "path"), winslash = "/")
+  if (file.exists(file.path(root, "Meta", "package.rds"))) return(dirname(root))
+  files <- c(file.path(root, c("DESCRIPTION", "NAMESPACE")), list.files(file.path(root, c("R", "inst", "src", "data")),
+    recursive = TRUE, full.names = TRUE, all.files = TRUE))
+  source_hash <- tools::md5sum(bytes = charToRaw(paste(files, tools::md5sum(files), collapse = "\n")))
+  test_library <- file.path(tempdir(), paste0("vennabers-under-test-", source_hash))
+  if (!dir.exists(test_library)) {
+    staging <- tempfile("vennabers-install-")
+    log <- tempfile(fileext = ".log")
+    on.exit(unlink(c(staging, log), recursive = TRUE), add = TRUE)
+    dir.create(staging)
+    status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL", "--no-docs",
+      paste0("--library=", shQuote(staging)), shQuote(root)), stdout = log, stderr = log)
+    if (status != 0L || !file.rename(staging, test_library)) {
+      stop("Could not install the vennabers source at ", root, " for fresh-process tests:\n",
+        paste(readLines(log), collapse = "\n"), call. = FALSE)
+    }
+  }
+  normalizePath(test_library, winslash = "/")
+}
+
+# Runs `code` in a fresh `Rscript --vanilla` that puts vennabers_test_library()
+# ahead of `libraries`, stops unless vennabers resolves to the copy under test
+# there, and attaches it unless `attach = FALSE`. Future multisession workers
+# inherit these library paths. `args` reach commandArgs(TRUE). Expects exit
+# status 0, reporting `info` and the process output otherwise; returns the
+# output lines invisibly.
+run_vennabers_process <- function(code, args = character(), libraries = .libPaths(), attach = TRUE, info = NULL) {
+  test_library <- vennabers_test_library()
+  version <- format(packageVersion("vennabers", lib.loc = test_library))
+  script <- tempfile(fileext = ".R"); log <- tempfile(fileext = ".log")
+  on.exit(unlink(c(script, log)), add = TRUE)
+  writeLines(c(
+    paste0(".libPaths(", paste(deparse(unique(c(test_library, libraries))), collapse = ""), ")"),
+    "found <- normalizePath(dirname(find.package('vennabers')), winslash = '/')",
+    paste0("if (!identical(found, ", deparse(test_library), ") ||"),
+    paste0("    !identical(format(packageVersion('vennabers')), ", deparse(version), ")) {"),
+    "  stop('Fresh process would load vennabers ', packageVersion('vennabers'), ' from ', found,",
+    paste0("    ', not the copy under test: ', ", deparse(version), ", ' in ', ", deparse(test_library),
+      ", call. = FALSE)"),
+    "}",
+    "rm(found)",
+    if (attach) "library(vennabers)",
+    code), script)
+  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script), shQuote(args)),
+    stdout = log, stderr = log)
+  output <- readLines(log)
+  testthat::expect(identical(status, 0L), paste(c(info[nzchar(info)], paste("Fresh process exited with status", status),
+    output), collapse = "\n"))
+  invisible(output)
+}

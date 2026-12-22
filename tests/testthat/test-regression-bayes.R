@@ -31,20 +31,14 @@ testthat::test_that("regression Bayes selects moderation and preserves its fitte
   testthat::expect_true(all(abs(predict(fitted, data)$.pred - expected) <=
     1e-10 + 1e-10 * abs(expected)))
   saved <- tempfile(fileext = ".rds")
-  script <- tempfile(fileext = ".R")
-  log <- tempfile(fileext = ".log")
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(list(fitted = fitted, data = data, prediction = predict(fitted, data)), saved)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers)", paste0("saved <- readRDS(", deparse(saved), ")"),
+  run_vennabers_process(c(
+    paste0("saved <- readRDS(", deparse(saved), ")"),
     'trace("tune_bayes", where = asNamespace("tune"), tracer = quote(stop("Unexpected search")), print = FALSE)',
     'trace("fit.workflow", where = asNamespace("workflows"), tracer = quote(stop("Unexpected fit")), print = FALSE)',
     'stopifnot(identical(predict(saved$fitted, saved$data), saved$prediction))'
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)),
-    stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
 })
 
 testthat::test_that("regression Bayes does not replace a failed final fit", {

@@ -105,21 +105,15 @@ testthat::test_that("shared OvR Bayes calibration keeps matrix scores and saved 
     }
   }
   saved <- tempfile(fileext = ".rds")
-  script <- tempfile(fileext = ".R")
-  log <- tempfile(fileext = ".log")
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  on.exit(unlink(saved), add = TRUE)
   expected <- predict(fitted, data[1:3, ], type = "prob")
   saveRDS(list(fit = fitted, new = data[1:3, ], expected = expected), saved)
   testthat::expect_identical(predict(readRDS(saved)$fit, data[1:3, ], type = "prob"), expected)
-  writeLines(c(installed_vennabers_lines(),
-    "library(workflows)",
+  run_vennabers_process(c("library(workflows)",
     paste0("saved <- readRDS(", deparse(saved), ")"),
     "stopifnot(identical(predict(saved$fit, saved$new, type = 'prob'), saved$expected),",
     "  venn_abers_tuning(saved$fit)$calibration$chosen %in%",
-    "  venn_abers_tuning(saved$fit)$calibration$candidates$id)"), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"),
-    c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_identical(status, 0L, info = paste(readLines(log), collapse = "\n"))
+    "  venn_abers_tuning(saved$fit)$calibration$candidates$id)"))
 })
 
 testthat::test_that("two-stage Cross Bayes chooses its full model independently", {

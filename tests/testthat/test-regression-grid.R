@@ -312,21 +312,16 @@ testthat::test_that("regression selection stays inside outer training and surviv
   testthat::expect_equal(venn_abers_tuning(restored)$calibration$candidates,
     venn_abers_tuning(fitted)$calibration$candidates)
   saved <- tempfile(fileext = ".rds")
-  script <- tempfile(fileext = ".R")
-  log <- tempfile(fileext = ".log")
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(list(fitted = fitted, data = data, prediction = predict(fitted, data),
     candidates = venn_abers_tuning(fitted)$calibration$candidates), saved)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers)", paste0("saved <- readRDS(", deparse(saved), ")"),
+  run_vennabers_process(c(
+    paste0("saved <- readRDS(", deparse(saved), ")"),
     'trace("tune_grid", where = asNamespace("tune"), tracer = quote(stop("Unexpected search")), print = FALSE)',
     'trace("fit.workflow", where = asNamespace("workflows"), tracer = quote(stop("Unexpected fit")), print = FALSE)',
     'stopifnot(identical(predict(saved$fitted, saved$data), saved$prediction),',
     '  identical(venn_abers_tuning(saved$fitted)$calibration$candidates, saved$candidates))'
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
   plan <- withr::with_seed(9, rsample::vfold_cv(data, v = 2, repeats = 2))
   result <- tune::fit_resamples(outer, resamples = plan, metrics = yardstick::metric_set(yardstick::rmse),
     control = tune::control_resamples(save_pred = TRUE, allow_par = FALSE,

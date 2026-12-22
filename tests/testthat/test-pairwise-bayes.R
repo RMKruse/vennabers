@@ -27,17 +27,10 @@ testthat::test_that("pairwise joint Bayes scores complete coupled predictions", 
   saveRDS(list(fit = fitted, new = data, expected = prediction), path)
   testthat::expect_identical(predict(readRDS(path)$fit, data, type = "prob"), prediction)
   testthat::expect_lte(max(abs(rowSums(prediction) - 1)), 1e-8)
-  script <- tempfile(fileext = ".R")
-  log <- tempfile(fileext = ".log")
-  on.exit(unlink(c(script, log)), add = TRUE)
-  writeLines(c(installed_vennabers_lines(),
-    "library(workflows)",
+  run_vennabers_process(c("library(workflows)",
     paste0("saved <- readRDS(", deparse(path), ")"),
     "stopifnot(venn_abers_tuning(saved$fit)$joint$candidates$status == 'eligible',",
-    "  identical(predict(saved$fit, saved$new, type = 'prob'), saved$expected))"), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"),
-    c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_identical(status, 0L, info = paste(readLines(log), collapse = "\n"))
+    "  identical(predict(saved$fit, saved$new, type = 'prob'), saved$expected))"))
 })
 
 testthat::test_that("pairwise Bayes keeps local searches separate from global calibration", {

@@ -14,12 +14,11 @@ testthat::test_that("tuned postprocessing examples evaluate natively and predict
     r$expected <- snapshot(r$fit, r$new)
     r
   })
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(records, saved)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers); loadNamespace('workflows')",
+  run_vennabers_process(c(
+    "loadNamespace('workflows')",
     "guard <- function(...) stop('Unexpected learning, planning or search')",
     "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
     "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
@@ -30,17 +29,12 @@ testthat::test_that("tuned postprocessing examples evaluate natively and predict
     paste0("snapshot <- ", paste(deparse(snapshot), collapse = "\n")),
     paste0("records <- readRDS(", deparse(saved), ")"),
     "for (r in records) stopifnot(identical(r$expected, snapshot(r$fit, r$new)))"
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
 })
 
 testthat::test_that("outer parallel workers reproduce sequential tuned postprocessing", {
   for (pkg in c("tailor", "probably", "recipes", "tune", "yardstick", "future")) testthat::skip_if_not_installed(pkg)
-  script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(script, log)), add = TRUE)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
+  run_vennabers_process(c(
     "Sys.setenv(OMP_NUM_THREADS = '1', OPENBLAS_NUM_THREADS = '1', MKL_NUM_THREADS = '1')",
     "d <- withr::with_seed(8, { x <- stats::rnorm(600, sd = 1.5); data.frame(x = x,",
     "  truth = factor(ifelse(stats::runif(600) < stats::plogis(x - .4 * x^2 + .5), 'yes', 'no'))) })",
@@ -63,9 +57,7 @@ testthat::test_that("outer parallel workers reproduce sequential tuned postproce
     "choices <- function(r) lapply(tune::collect_extracts(r)$.extracts, function(t) lapply(t$models, function(p) lapply(p, `[[`, 'chosen')))",
     "stopifnot(length(unlist(choices(parallel))) == 9L)",
     "stopifnot(identical(choices(serial), choices(parallel)))"
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
 })
 
 testthat::test_that("postprocessed Grid ensembles preserve complete searches and costs on outer workers", {

@@ -87,19 +87,16 @@ testthat::test_that("isotonic installed example and RDS predict in fresh R witho
     state <- workflows::extract_fit_engine(case$fit)
     testthat::expect_identical(calls$n, if (n) length(state$models) else 0L)
   }
-  saved <- tempfile(fileext = ".rds"); script <- tempfile(fileext = ".R"); log <- tempfile()
-  on.exit(unlink(c(saved, script, log)), add = TRUE)
+  saved <- tempfile(fileext = ".rds")
+  on.exit(unlink(saved), add = TRUE)
   saveRDS(cases, saved)
-  writeLines(c(
-    paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
-    "library(vennabers); loadNamespace('workflows'); loadNamespace('recipes')",
+  run_vennabers_process(c(
+    "loadNamespace('workflows'); loadNamespace('recipes')",
     "guard <- function(...) stop('Unexpected learning')",
     "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
     "trace('prep.recipe', where=asNamespace('recipes'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
     paste0("snapshot <- ", paste(deparse(snapshot), collapse = "\n")),
     paste0("cases <- readRDS(", deparse(saved), ")"),
     "for (case in cases) stopifnot(identical(case$expected, snapshot(case$fit, case$new, case$schema)))"
-  ), script)
-  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)), stdout = log, stderr = log)
-  testthat::expect_equal(status, 0L, info = paste(readLines(log), collapse = "\n"))
+  ))
 })
