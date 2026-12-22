@@ -1,5 +1,5 @@
 # Joint model candidates are calibrated workflows refitted on resample data, so
-# a static plan made for the full data cannot bind to them (#112).
+# a static plan made for the full data cannot bind to them.
 
 joint_static_data <- function(n = 240L) {
   withr::with_seed(12, {
@@ -82,7 +82,8 @@ testthat::test_that("joint model candidates use the user's splits provider", {
   audit <- record_base_fit_sizes()
   # Cross, 240 rows: 3 provider folds train on 160 rows. Each fold selects its
   # model locally on 2 resamples of 80 rows, where 2 candidates each fit the
-  # provider's 3 folds on 53 or 54 rows. The default v = 5 would give 77 and 192.
+  # provider's 3 folds on 53 or 54 rows. The default v = 5 would give 75 to 79
+  # and 192.
   fitted <- generics::fit(calibrated_workflow(base, "truth", method = "cross", seed = 1,
     splits = function(data) rsample::vfold_cv(data, v = 3), tuning = joint_static_tuning()), d)
   testthat::expect_identical(as.vector(table(audit$sizes)), c(24L, 12L, 3L))
@@ -90,7 +91,7 @@ testthat::test_that("joint model candidates use the user's splits provider", {
   testthat::expect_true(all(is.finite(as.matrix(predict(fitted, d, type = "prob")))))
   # Inductive, 240 rows: a 50/50 provider holdout trains on 120 rows. 2 resamples
   # of 60 rows, where 2 candidates each train on a 50/50 holdout of 30 rows. The
-  # default calibration_prop = .2 would give 76 and 192.
+  # default calibration_prop = .2 would give 76 and 192 rows.
   audit$sizes <- integer()
   fitted <- generics::fit(calibrated_workflow(base, "truth", method = "inductive", seed = 1,
     splits = function(data) rsample::initial_split(data, prop = .5), tuning = joint_static_tuning()), d)

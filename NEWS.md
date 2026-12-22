@@ -33,7 +33,8 @@ static `splits` plan, which now stops (see "New errors").
   workflow refitted on resample data, which a plan made for the full data
   cannot partition. In 1.0.0 the candidates silently fell back to `v = 5` or
   `calibration_prop = 0.2`, so they were scored with a different split than
-  the final fit used. The one-line fix is to wrap the plan in a function of
+  the final fit used. This bug fix deliberately stops such code instead of
+  scoring it wrongly. The one-line fix is to wrap the plan in a function of
   the data, which every candidate then applies to its own rows:
   `splits = function(data) rsample::vfold_cv(data, v = 3)` instead of
   `splits = rsample::vfold_cv(d, v = 3)`. Alternatively leave `splits` NULL
