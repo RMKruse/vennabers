@@ -97,10 +97,10 @@
   if (identical(search$method, "grid")) {
     return(.validate_grid_search(search, ids, workflow, seed, label, require_resamples))
   }
-  .validate_bayes_search(search, ids, workflow, label, require_resamples)
+  .validate_bayes_search(search, ids, workflow, seed, label, require_resamples)
 }
 
-.validate_bayes_search <- function(search, ids, workflow, label, require_resamples = TRUE) {
+.validate_bayes_search <- function(search, ids, workflow, seed, label, require_resamples = TRUE) {
   .tuning_names(search, c("method", "initial", "iter", "param_info", "resamples", "primary_metric",
                           "report_metrics", "control"), paste0("tuning$", label))
   .validate_choice(search$method, "bayes", paste0("tuning$", label, "$method"))
@@ -122,7 +122,12 @@
   if (search$initial <= nrow(search$param_info)) {
     stop("Bayes `tuning$", label, "$initial` must exceed the number of tuned parameters.", call. = FALSE)
   }
-  if (is.null(search$control)) search$control <- tune::control_bayes()
+  if (is.null(search$control)) {
+    # Draw the search seed under the constructor's seed, so the same seed= gives
+    # the same search in any session; seed = NULL keeps tune's own draw.
+    draw <- function() tune::control_bayes(save_pred = TRUE, seed = sample.int(10^5, 1L))
+    search$control <- if (is.null(seed)) draw() else withr::with_seed(seed, draw())
+  }
   control <- search$control
   if (!inherits(control, "control_bayes") || !isTRUE(control$save_pred) ||
       !identical(control$uncertain, Inf) || !.is_count(control$seed, 0, Inf) ||

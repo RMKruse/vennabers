@@ -55,7 +55,10 @@ with \code{strategy = "joint"} or \code{"two_stage"} and \code{model} and/or
 Each search has \code{method = "grid"} or \code{"bayes"}. Grid uses a concrete grid data frame with columns
 named by placeholder IDs or a positive integer grid size with dials
 \code{param_info}. Bayes uses positive whole \code{initial} and \code{iter} budgets plus
-\code{param_info}; \code{initial} must exceed the number of tuned parameters. Its
+\code{param_info}; \code{initial} must exceed the number of tuned parameters. Without
+\code{control}, Bayes uses \code{tune::control_bayes(save_pred = TRUE)} whose seed is drawn
+under the constructor's \code{seed}, so the same \code{seed} repeats the search in a new session;
+with \code{seed = NULL}, tune draws it from the caller's random stream. A supplied
 \code{control_bayes()} must save predictions, use \code{uncertain = Inf}, and supplies
 the seed, \code{no_improve}, and optional time limit. Local model searches and calibration searches require
 \code{resamples = function(data) ...} (or a bound rsample rset); pairwise

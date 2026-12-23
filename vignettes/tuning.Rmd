@@ -169,8 +169,10 @@ venn_abers_tuning(bayes_fit)$models$Inductive1$selected
 The implementation advances native `tune_bayes()` one step at a time. Only
 complete valid candidates inform the next Gaussian process; failed, dropped
 and repeated proposals still spend iteration budget and count toward
-`no_improve`. `uncertain = Inf` and saved predictions are required. Elapsed-time
-limits are checked between complete steps. With calibration Bayes tuning,
+`no_improve`. `uncertain = Inf` and saved predictions are required. Without
+`control`, the search uses `tune::control_bayes(save_pred = TRUE)` with a seed
+drawn under the constructor's `seed`, so the same `seed` repeats the search in a
+new session. Elapsed-time limits are checked between complete steps. With calibration Bayes tuning,
 also supply its `param_info`, resamples and one of `selection_prop` or
 `selection_split`, just as for Grid selection.
 

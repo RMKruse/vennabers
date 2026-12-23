@@ -102,6 +102,13 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
 
 ## Bug fixes
 
+- A Bayes search without `control` no longer fails with "Bayes control needs
+  save_pred = TRUE, ..." about a control you never passed. It now uses
+  `tune::control_bayes(save_pred = TRUE)` and draws that control's seed under
+  the constructor's `seed`, so `calibrated_workflow(..., seed = 42)` gives the
+  same Bayes search in every session. With `seed = NULL`, tune draws the seed
+  from your random stream, as before. A `control_bayes()` you supply is
+  checked as before.
 - Loading vennabers again in a session where 'parsnip' is loaded no longer
   fails with "A foreign parsnip registration already owns model
   'vennabers'". This happened after `unloadNamespace("vennabers")`, after a
