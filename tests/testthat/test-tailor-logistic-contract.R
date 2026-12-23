@@ -111,7 +111,7 @@ testthat::test_that("shared two-class Tailor logistic refuses failed fits withou
       testthat::expect_identical(calls, target, info = paste(classification, strategy, fault))
     })
   }
-  # Real learned-state failures: constant P input, a separable tiny P, an unconverged B engine.
+  # Real learned-state failures: constant P input, a separable tiny P; an unconverged B engine only warns.
   constant <- d; constant$x <- constant$z <- 1
   formula_base <- workflows::workflow() |> workflows::add_formula(truth ~ .) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -135,9 +135,14 @@ testthat::test_that("shared two-class Tailor logistic refuses failed fits withou
       "Inductive1 / Holdout1 tailor_logistic \\(B=60, P=10\\): P logistic fit did not converge to finite coefficients"),
       "Holdout1 tailor_logistic.*algorithm did not converge"), "Holdout1 tailor_logistic.*fitted probabilities numerically 0 or 1")
     testthat::expect_identical(calls, 1L)
-    testthat::expect_warning(testthat::expect_error(generics::fit(calibrated_workflow(unconverged_base, "truth",
+    warnings <- character()
+    unconverged <- withCallingHandlers(generics::fit(calibrated_workflow(unconverged_base, "truth",
       classification = classification, splits = two_class_va, postprocessing = two_class_post("ensemble")), d),
-      "Inductive1 / one tailor_logistic.*B engine did not converge"), "Inductive1 / one tailor_logistic.*algorithm did not converge")
+      warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
+    testthat::expect_s3_class(unconverged, "workflow")
+    # Each inner B keeps glm's own warning with its pair context; vennabers adds none.
+    testthat::expect_true(any(grepl("Inductive1 / one tailor_logistic.*algorithm did not converge", warnings)))
+    testthat::expect_false(any(grepl("B engine|base engine", warnings)))
   })
 })
 

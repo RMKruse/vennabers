@@ -65,8 +65,10 @@ testthat::test_that("only the requested, learned and converged Tailor method is 
     failed_engine <- workflows::update_model(base,
       parsnip::mlp(hidden_units = 2, epochs = 1, mode = "classification") |>
         parsnip::set_engine("nnet", trace = FALSE))
-    testthat::expect_error(generics::fit(calibrated_workflow(failed_engine, "truth", seed = 24, postprocessing = post), d),
-      "B engine did not converge")
+    # B convergence is not checked, as without postprocessing (#136).
+    testthat::expect_no_warning(unconverged <- generics::fit(calibrated_workflow(failed_engine, "truth", seed = 24,
+      postprocessing = post), d))
+    testthat::expect_s3_class(unconverged, "workflow")
   }
   # Fault injection at the external probably boundary: finite predictions alone
   # must not hide absent calibration, a method switch, or failed convergence.

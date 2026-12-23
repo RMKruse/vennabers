@@ -15,6 +15,10 @@ selection rows S are excluded from the final fit domain F. With
 \code{prediction_model = "full"}, F gets its own complete B/P composition.
 An inner pair is a model/postprocessor pair; an OvO class pair is a separate
 two-class training domain.
+As without postprocessing (see \code{\link{workflow_training}}), whether the
+B engine converged is not checked; its own warnings get the B/P context and
+are kept in the diagnostics. Convergence of the postprocessor P is checked for
+each method below and fails the fit.
 }
 \section{Configuration}{
 NULL preserves the existing unprocessed training path and
@@ -113,8 +117,8 @@ The VA core, event alignment, loss and rounding rules are unchanged.
 Both B and P must contain all K model classes. P needs at least K+1 rows and
 a full-rank design: the logistic intercept and one probability for two classes,
 or the multinomial intercept and K-1 probabilities for K classes. Rank and
-convergence are checked on the actual learned model after the necessary B
-predictions. Failed fits, absent learned state and method switches to none
+convergence of P are checked on the actual learned postprocessor after the
+necessary B predictions. Failed fits, absent learned state and method switches to none
 are errors. Tailor multinomial uses the \code{nnet::multinom()} defaults of
 \pkg{probably} (at most 100 iterations), and the fixed Tailor arguments offer
 no iteration setting: weakly informative class probabilities can stop there

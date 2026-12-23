@@ -124,6 +124,9 @@
   context <- paste0(.domain_label(domain, id), " / ", inner_id, " ", settings$postprocessing$method, " (B=", length(plan$B), ", P=", length(plan$P), ")")
   warnings <- character()
   selection <- NULL
+  # B convergence is not checked, as without postprocessing (#136): Venn-Abers
+  # validity does not depend on it. Engine warnings, such as glm's, get the
+  # fold, inner-pair and B/P context below and stay in the diagnostics.
   result <- tryCatch(withCallingHandlers({
     # Local search sees only B; the engine/recipe choice is fixed before P is used.
     # One draw per B gives each search its own stream: data-dependent draws of
@@ -145,20 +148,12 @@
       sorted_rows <- order(prediction)
       distinct_support <- !duplicated(prediction[sorted_rows])
       knots <- list(x = prediction[sorted_rows][distinct_support], y = iso$yf[distinct_support])
-      model <- structure(list(workflow = base, isotonic = knots), class = "vennabers_isotonic_workflow")
-      result <- list(model = model)
+      result <- list(model = structure(list(workflow = base, isotonic = knots), class = "vennabers_isotonic_workflow"))
     } else if (method == "sigmoid") {
       result <- .fit_sigmoid_workflow(workflow, data, plan, domain, settings$postprocessing$sigmoid_input, context)
-      model <- result$model$workflow
     } else {
       result <- .fit_tailor_workflow(workflow, data[plan$B, , drop = FALSE],
         data[plan$P, , drop = FALSE], domain, method, context)
-      model <- result$model
-    }
-    engine <- workflows::extract_fit_engine(if (method == "isotonic_numeric") model$workflow else model)
-    if (is.list(engine) && (identical(engine$converged, FALSE) ||
-        inherits(engine, "nnet") && !isTRUE(engine$convergence == 0))) {
-      stop("B engine did not converge.", call. = FALSE)
     }
     result
   }, warning = function(w) {
