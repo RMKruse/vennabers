@@ -177,7 +177,10 @@ Use \code{\link{venn_abers_details}} for bounds, fold identities and source mode
 and \code{\link{venn_abers_tuning}} for selection diagnostics.
 The fitted engine, \code{workflows::extract_fit_engine(fitted)}, is a
 \code{vennabers_fit}: printing it shows source mappings and base-fit counts, and
-\code{\link{plot.vennabers_fit}} draws its stored calibration map.
+\code{plot(workflows::extract_fit_engine(fitted))} draws its stored calibration
+map (\code{\link{plot.vennabers_fit}}). \code{plot(fitted)} on the workflow
+itself is a base R error, because the fitted workflow has no \code{plot()}
+method.
 }
 \section{Learning path}{
 Start with the binary example below, then follow
