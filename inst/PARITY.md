@@ -14,14 +14,24 @@ The main reference is Python `venn-abers` 1.5.4, commit
 `0e7b4bc575ce230134576ba1c76688d46bf99ac7`; numerical module SHA-256
 `ea7816e8832eef3f0fa129d2bb80dffae4efcb785f37f083fc087136edb720a5`, release
 sdist SHA-256 `a6bf5383e618ce42d0ecb2335bba0d6b104ecbe979041f10019b57572364bc69`.
-Stored fixtures (identical inputs, not matching seeds) define parity. The
-reference notes (`cross-reference.md`, which also covers the randomized
-fixtures, `binary-options-reference.md`, `multiclass-reference.md` for OvO and
-OvR, `regression-reference.md`, `cross-regression-reference.md`), the
-`*-environment.json` records and the Sigmoid generator
-`generate-sigmoid-reference.py` in `tests/testthat/extdata` describe generators,
-Python environments and hashes. Tests and examples need neither Python nor a
-network connection.
+Stored fixtures (identical inputs, not matching seeds) define parity. Every
+fixture family has its generator tracked in `tools/` of the source repository
+(`generate-cross-fixtures.py`, `generate-binary-options-fixtures.py`,
+`generate-multiclass-fixtures.py`, `generate-regression-fixtures.py`,
+`generate-full-model-fixtures.py`, `generate-randomized-fixtures.py`); the
+Sigmoid generator `generate-sigmoid-reference.py` sits next to its fixtures in
+`tests/testthat/extdata`. Each `*-environment.json` record there names its
+generator, the reference version and commit, the Python environment and the
+SHA-256 of every fixture; run in that environment, each generator reproduces
+its fixtures byte for byte. The one exception is `sigmoid-line-search.csv`,
+captured from a v0.9 acceptance run: its record pins the hash and states its
+origin. The reference notes (`cross-reference.md`, whose last section covers
+the randomized fixtures, `binary-options-reference.md`,
+`multiclass-reference.md` for OvO and OvR, `regression-reference.md`,
+`cross-regression-reference.md`) describe the cases. `tools/RELEASE.md`
+("Parity fixture generators (1.x)") describes how to rerun the generators and
+how to run them against a new reference release at the minor checkpoint. Tests
+and examples need neither Python nor a network connection.
 
 Every procedure has exactly one binding reference: the main reference for each
 procedure it offers, otherwise a pinned procedure reference. A pin never moves

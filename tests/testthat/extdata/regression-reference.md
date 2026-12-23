@@ -6,17 +6,25 @@ commit `0e7b4bc575ce230134576ba1c76688d46bf99ac7`, source module SHA-256
 The [agreed regression contract](https://github.com/RMKruse/vennabers/issues/5#issuecomment-5561777290)
 defines the R interface and numerical exceptions.
 
-`tools/generate-regression-fixtures.py` verifies the source checkout commit,
-version and module hash. Run it with that checkout's `src` on `PYTHONPATH` and
-NumPy, SciPy, pandas and scikit-learn installed. The environment JSON records
-actual versions, seed, options, coverage and SHA-256 hashes of every CSV.
-Normal installed-package tests need neither Python nor a network connection.
+`tools/generate-regression-fixtures.py` in the source repository verifies the
+source checkout commit, version and module hash. Run it from the repository
+root with a checkout of the reference at that commit (tag `v1_5_4`) on
+`PYTHONPATH` and the dependency versions in `regression-environment.json`:
 
-Generator version: `cbd2729:tools/generate-regression-fixtures.py` in this
-repository's Git history. Its IVAR fixtures are unchanged from
-`1cc4f79:inst/extdata`; the CSV hashes in `regression-environment.json`
-identify the exact stored inputs and outputs. The generator is currently
-git-ignored; restoring reproducible release tooling belongs to ticket 19.
+```sh
+git clone https://github.com/ip200/venn-abers <checkout>
+git -C <checkout> checkout 0e7b4bc575ce230134576ba1c76688d46bf99ac7
+PYTHONPATH=<checkout>/src \
+  uv run --no-project --python 3.14.6 --with numpy==2.5.3 \
+    --with scipy==1.18.1 --with pandas==3.0.5 --with scikit-learn==1.9.0 \
+    python tools/generate-regression-fixtures.py <out>
+```
+
+The environment JSON records actual versions, seed, options, coverage, the
+generator and SHA-256 hashes of every CSV. In the recorded environment the
+generator reproduces every stored file byte for byte. `tools/RELEASE.md` ("Parity fixture generators (1.x)") describes the full
+rerun and the review of a new reference release.
+Normal installed-package tests need neither Python nor a network connection.
 
 The 116 cases comprise five deterministic and 24 seeded random cases, each in
 four target transformations: ordinary (`s=1`), small (`s=1e-12`), large
