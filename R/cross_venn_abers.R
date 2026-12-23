@@ -35,7 +35,18 @@ cross_venn_abers <- function(truth, probability, fold, precision = NULL, method 
   if (length(fold) != observations) {
     stop("`fold` must have the same length as `truth`.", call. = FALSE)
   }
-  fold <- as.character(fold)
+  labels <- as.character(fold)
+  if (is.numeric(fold)) {
+    # as.character() keeps 15 significant digits, so distinct large IDs can merge.
+    shared <- unique(labels[duplicated(labels) & !duplicated(fold)])
+    if (length(shared)) {
+      stop(sprintf(paste0(
+        "`fold` numeric IDs that differ share the text label %s, so their folds would merge. ",
+        "Use character fold labels, or whole numbers below 1e15."
+      ), paste0("'", shared, "'", collapse = ", ")), call. = FALSE)
+    }
+  }
+  fold <- labels
   if (length(unique(fold)) < 2L) {
     stop("`fold` must contain at least two non-empty folds.", call. = FALSE)
   }

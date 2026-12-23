@@ -67,6 +67,12 @@ for (bad in invalid_probability) {
 for (bad in invalid_fold) {
   expect_error(cross_venn_abers(c(0, 1), c(.1, .9), bad), "fold")
 }
+# Distinct numbers whose text forms coincide would merge into one fold.
+collapsing <- c(1e17, 1e17 + 16)
+stopifnot(collapsing[1] != collapsing[2], identical(as.character(collapsing), rep("1e+17", 2)))
+expect_error(cross_venn_abers(c(0, 1), c(.1, .9), collapsing), "1e+17")
+expect_error(cross_venn_abers(c(0, 1, 0, 1, 0, 1), c(.1, .8, .2, .9, .3, .7),
+                              rep(c(collapsing, 1), each = 2)), "character fold labels")
 expect_error(cross_venn_abers(truth, probability[-1], fold), "probability")
 expect_error(cross_venn_abers(truth, probability, fold, loss = "log"), "loss")
 stopifnot(identical(cross_venn_abers(truth, probability, fold, NULL), calibrator))

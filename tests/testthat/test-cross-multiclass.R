@@ -207,6 +207,8 @@ for (method in c("ovo", "ovr")) {
                    c(1, 1, 2, Inf), c(1, 1, 2, 0), factor(fold))) {
     expect_error(cross_venn_abers(truth, p, bad, method = method), "fold")
   }
+  expect_error(cross_venn_abers(truth, p, c(1, 1, 1e17, 1e17 + 16), method = method),
+               "share the text label '1e+17'")
   for (bad in list(NULL, p, unname(x), x[1], c(x, C = x[1]),
                    setNames(x, c("A", "A")), setNames(x, c("A", NA)),
                    setNames(x, c("A", "")), list(A = p, B = p[1, , drop = FALSE]),

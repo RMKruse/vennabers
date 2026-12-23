@@ -16,8 +16,10 @@ cross_venn_abers(truth, probability, fold, precision = NULL, method = "ovo")
   \item{fold}{An aligned vector of non-empty, non-missing character labels
   or finite positive whole-number numeric/integer IDs. Character matching is
   literal, without trimming or case folding. Numeric IDs match their Base R
-  \code{as.character} representations. Repeated IDs indicate membership in
-  the same fold. Factors and logical IDs are not supported.}
+  \code{as.character} representations, which keep 15 significant digits;
+  numeric IDs that differ but share that representation are an error, so use
+  character labels or whole numbers below \code{1e15}. Repeated IDs indicate
+  membership in the same fold. Factors and logical IDs are not supported.}
   \item{precision}{\code{NULL} (default) disables rounding. Otherwise, one
   finite numeric whole number, including zero or negative values, used for
   native R rounding of calibration probabilities in every fold. See

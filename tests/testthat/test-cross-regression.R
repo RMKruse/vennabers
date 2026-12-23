@@ -83,6 +83,8 @@ close_regression(as.matrix(unequal_details$folds$five), matrix(c(29 / 7, -1, 8),
 close_regression(as.matrix(unequal_details$folds$eight), matrix(c(362 / 99, 22 / 9, 14 / 3), 1))
 close_regression(as.matrix(unequal_details$prediction), matrix(c(5405 / 1386, 13 / 18, 19 / 3), 1))
 expect_error(cross_venn_abers_regression(truth, prediction, fold, m = 2), "constant")
+expect_error(cross_venn_abers_regression(1:9, 1:9, rep(c(1, 1e17, 1e17 + 16), each = 3)),
+             "share the text label '1e+17'")
 expect_error(cross_venn_abers_regression(1:7, 1:7, rep(c("valid", "too small"), c(5, 2))), "too small")
 expect_error(cross_venn_abers_regression(truth, prediction, fold, epsilon = .4), "constant")
 expect_error(cross_venn_abers_regression(1:9, 1:9, rep(c("five", "four"), c(5, 4)), epsilon = .9), "four")
