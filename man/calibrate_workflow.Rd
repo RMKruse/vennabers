@@ -7,7 +7,8 @@
 Adds an Inductive Venn-Abers calibrator to an already fitted classification or
 regression workflow and fits only that calibrator, on the workflow's final
 predictions; the complete workflow, including learned preprocessing and any
-learned postprocessor, is retained unchanged. It needs the fitted workflow and
+learned Tailor calibration step, is retained unchanged. Tailor adjustments that
+act on the final output are rejected (see \code{fitted_workflow}). It needs the fitted workflow and
 new calibration data that played no part in its training, tuning or selection.
 Choose it when the workflow is final or expensive to refit; use
 \code{\link{calibrated_workflow}} when the package should train the workflow
@@ -26,7 +27,15 @@ calibrate_workflow(fitted_workflow, data_calibration, outcome, ...,
 parsnip fits, extracted engines and unfitted workflows are rejected. A workflow
 fitted with case weights from \code{workflows::add_case_weights()} is accepted:
 the weights belong to its own earlier fit, the Venn-Abers calibrator learns
-unweighted, and calibration and prediction data need no weight column.}
+unweighted, and calibration and prediction data need no weight column.
+A Tailor postprocessor may contain only \code{adjust_probability_calibration()}
+and \code{adjust_numeric_calibration()}: they shape the score that Venn-Abers
+calibrates. \code{adjust_probability_threshold()}, \code{adjust_equivocal_zone()},
+\code{adjust_numeric_range()}, custom prediction adjustments and any other
+adjustment act on the final output that Venn-Abers replaces, so their effect
+would be lost; such a workflow is an error naming the adjustment. Remove it and
+apply any threshold or range to the calibrated predictions.
+\code{\link{calibrated_workflow}} likewise rejects these postprocessors.}
 \item{data_calibration}{A nonempty data frame in the original learned input
 format, including the outcome. Do not pre-bake the data. Missing predictor
 values are allowed only if the stored prediction path handles them.}
