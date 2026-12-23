@@ -272,7 +272,7 @@ testthat::test_that("cross-workflow", {
 })
 
 testthat::test_that("an oversized fold count names the rows it splits", {
-  skip_if_no_integration("tune", "yardstick")
+  skip_if_no_integration("nnet", "tune", "yardstick")
   d <- withr::with_seed(3, data.frame(x = stats::rnorm(120), truth = factor(rep(c("yes", "no", "maybe"), 40))))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::multinom_reg(engine = "nnet"))

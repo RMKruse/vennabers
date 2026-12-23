@@ -272,7 +272,6 @@ testthat::test_that("pairwise-workflow", {
     }
   })
 
-  skip_if_no_integration("yardstick")
   for (k in 2:4) {
     classes <- c("z", "a b", "a.b", "4")[seq_len(k)]
     data <- data.frame(x = c(NA, sin(2:90), 1000 + 1:30), row_id = 1:120,

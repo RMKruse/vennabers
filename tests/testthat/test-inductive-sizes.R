@@ -1,5 +1,5 @@
 testthat::test_that("independent Inductive sizes resolve sklearn rounding on the local domain", {
-  skip_if_no_integration()
+  skip_if_no_integration("nnet")
   d <- data.frame(x = sin(1:100), truth = factor(rep(c("yes", "no", "no", "yes"), 25)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -153,7 +153,7 @@ testthat::test_that("default calls, saved fits and older fits without U keep the
 })
 
 testthat::test_that("invalid sizes and conflicts fail with the domain and both sizes", {
-  skip_if_no_integration()
+  skip_if_no_integration("nnet")
   d <- data.frame(x = sin(1:100), truth = factor(rep(c("yes", "no", "no", "yes"), 25)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))

@@ -25,7 +25,7 @@ adapter_multiclass <- function() {
 }
 
 testthat::test_that("a binary callback carries pairwise OvO on each pair's rows and original levels", {
-  skip_if_no_integration("tune")
+  skip_if_no_integration("nnet", "tune")
   e <- adapter_factories()
   d <- adapter_multiclass()
   native <- e$base(parsnip::logistic_reg(engine = "glm"), d$train)
@@ -142,7 +142,7 @@ testthat::test_that("adapter postprocessing keeps its B/P roles and inner ensemb
 })
 
 testthat::test_that("glm_link stays reserved for the native GLM engine", {
-  skip_if_no_integration("tune")
+  skip_if_no_integration("nnet", "tune")
   e <- adapter_factories()
   binary <- e$binary[1:160, ]
   multi <- adapter_multiclass()$train
@@ -161,7 +161,7 @@ testthat::test_that("glm_link stays reserved for the native GLM engine", {
 })
 
 testthat::test_that("grid and Bayes searches tune calibration and recipe parameters, never callbacks", {
-  skip_if_no_integration("tune", "yardstick", "dials")
+  skip_if_no_integration("nnet", "tune", "yardstick", "dials")
   e <- adapter_factories()
   d <- e$binary[1:160, ]
   new <- e$binary[161:200, c("x", "z")]

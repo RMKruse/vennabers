@@ -111,4 +111,13 @@ testthat::test_that("tests skip through the shared guards and never on another f
     any(grepl("requireNamespace|skip_if_not_installed|\\bexists[(][\"'][^.]", readLines(testthat::test_path(file))))
   }, logical(1))
   testthat::expect_identical(files[gated], character())
+  # A block that runs a reduced variant must record it with a later skip.
+  unrecorded <- vapply(files, function(file) {
+    lines <- readLines(testthat::test_path(file))
+    reduced <- grep("packages_available[(]", lines)
+    ends <- grep("^[}][)]", lines)
+    skips <- grep("^  skip_if_no_packages[(]", lines)
+    any(vapply(reduced, function(line) !any(skips > line & skips < min(ends[ends > line])), logical(1)))
+  }, logical(1))
+  testthat::expect_identical(files[unrecorded], character())
 })

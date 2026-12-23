@@ -207,5 +207,7 @@ testthat::test_that("outer-resampling", {
               identical(p, c(0, 1, .25, .75)))
   }
 
+  # Without nnet the installed example leaves out its multinomial section.
+  skip_if_no_packages("nnet")
   testthat::expect_true(TRUE)
 })
