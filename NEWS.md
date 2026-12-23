@@ -3,7 +3,8 @@
 No function, argument or default changes: code written for 1.0.0 runs
 unchanged and gives the same results, except for full-model fits with a Cross
 fold named `Full1`, for tuned fits with a `seed`, for fits with a `seed`
-inside `tune::fit_resamples()` or under a non-default RNG kind, and for base workflows with case weights, which
+inside `tune::fit_resamples()` or under a non-default RNG kind, for multiclass
+fits on x86_64 Linux and Windows, and for base workflows with case weights, which
 are now an error (see "Changed results"), and for `joint` model tuning with a static
 `splits` plan, which now stops (see "New errors").
 
@@ -52,6 +53,15 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   calibrate a model trained with case weights, fit the workflow yourself and
   adopt it with `calibrate_workflow()`, which keeps accepting it; its
   Venn-Abers calibrator learns unweighted.
+- Multiclass fits now add class probabilities in plain binary64 arithmetic,
+  as the Python reference does. The one-vs-one pair score, the one-vs-rest
+  normalization and the one-vs-one coupling summed rows with `rowSums()`,
+  which adds in 80-bit `long double` on x86_64 Linux and Windows. There the
+  last bit could differ from the reference, and a pair score one bit off can
+  fall on the other side of a calibration knot, which moves `lower`, `upper`
+  and the probability by far more than the parity tolerance. On those
+  platforms multiclass probabilities can change, mostly in the last bit. On
+  macOS arm64, where `long double` is binary64, results are unchanged.
 
 ## New errors
 
