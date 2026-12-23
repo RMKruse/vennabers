@@ -32,6 +32,16 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   reordered$vaV0003 <- factor(reordered$vaV0003, levels = rev(levels(reordered$vaV0003)))
   stopifnot(identical(calibrate_workflow(frozen, reordered, schema$encoded_outcome, schema = schema)$calibrator,
                       fit$calibrator))
+  # Raw data at prediction time names the encoder, not the fit-time truth rule;
+  # calibration data must also carry the encoded outcome.
+  for (raw in list(function() predict(fit, original[81:100, 1:2]), function() venn_abers_details(fit, original[81:100, 1:2]))) {
+    message <- conditionMessage(tryCatch(raw(), error = identity))
+    assert_conditions(grepl("encoded predictor columns", message), grepl("venn_abers_encode(new_data, schema)", message, fixed = TRUE),
+              !grepl("fit", message))
+  }
+  message <- conditionMessage(tryCatch(calibrate_workflow(frozen, encoded[41:80, 1:2], schema$encoded_outcome, schema = schema),
+                                       error = identity))
+  assert_conditions(grepl("including the encoded outcome", message), grepl("venn_abers_encode(data, schema)", message, fixed = TRUE))
 })
 
 if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE))) local({

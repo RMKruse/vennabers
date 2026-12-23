@@ -191,6 +191,13 @@ which now stop (see "New errors").
   error now names the fix: a provider function such as
   `splits = function(data) rsample::initial_split(data, prop = 0.75)`, or
   `prop` or `v`. Matched fits still accept static plans.
+- `predict()` and `venn_abers_details()` on a fit with a `schema` no longer
+  reject raw, unencoded data with "...encoded columns (truth is required for
+  fit)". The truth column is never required at prediction time. The error now
+  reads "New data must contain the schema's encoded predictor columns and no
+  others; encode it with venn_abers_encode(new_data, schema)". At fit and
+  calibration time it says that the encoded outcome is required and names
+  `venn_abers_encode(data, schema)`.
 
 ## Documentation
 
