@@ -119,6 +119,23 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   same Bayes search in every session. With `seed = NULL`, tune draws the seed
   from your random stream, as before. A `control_bayes()` you supply is
   checked as before.
+- The package's inner Grid and Bayes searches no longer print tune's progress
+  output. Inside `tune::fit_resamples()` or `tune_*()`, inner searches added
+  their notes to the outer run's "There were issues with some computations"
+  summary, so the console reported issues that `tune::collect_notes()` on the
+  outer result did not show. An inner Bayes search also reset the outer run's
+  issue list, so the summary stopped matching the outer notes and outer
+  issues were announced again. Each inner search now keeps its notes in its
+  native result, read with
+  `tune::collect_notes(venn_abers_tuning(fit)$calibration$native)` (or
+  `$models[[fold]]$native`), and leaves the outer run's summary alone. A
+  search `control` with `verbose = TRUE`, or `verbose_iter = TRUE` for Bayes,
+  now prints tune's progress for that search; before, it was silenced too.
+  The per-step `notes` of a Bayes search no longer pick up tune's console
+  lines, such as the issue summary or "Optimization stopped prematurely"; a
+  step without native notes now records the errors of its failed fits from
+  the package's own fit log, the same in every terminal. Each step's outcome
+  stays in `steps`. Scores, choices and predictions are unchanged.
 - Loading vennabers again in a session where 'parsnip' is loaded no longer
   fails with "A foreign parsnip registration already owns model
   'vennabers'". This happened after `unloadNamespace("vennabers")`, after a
