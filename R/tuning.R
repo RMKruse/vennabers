@@ -126,7 +126,7 @@
     # Draw the search seed under the constructor's seed, so the same seed= gives
     # the same search in any session; seed = NULL keeps tune's own draw.
     draw <- function() tune::control_bayes(save_pred = TRUE, seed = sample.int(10^5, 1L))
-    search$control <- if (is.null(seed)) draw() else withr::with_seed(seed, draw())
+    search$control <- if (is.null(seed)) draw() else .with_seed(seed, draw())
   }
   control <- search$control
   if (!inherits(control, "control_bayes") || !isTRUE(control$save_pred) ||
