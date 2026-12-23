@@ -83,14 +83,14 @@ vanished <- do.call(rbind, vanished)
 python <- vanished$direct_prediction
 left <- vanished$direct_lower != vanished$a
 right <- vanished$direct_upper != vanished$b
-stopifnot(nrow(vanished) == 24L,
-          identical(vanished$prediction, vanished$lower / 2 + vanished$upper / 2),
-          any(vanished$lower < vanished$upper),
-          identical(is.nan(python), !left & !right), sum(is.nan(python)) == 14L,
-          sum(xor(left, right)) == 6L,
-          identical(python[xor(left, right)],
-                    ifelse(left, vanished$direct_lower, vanished$direct_upper)[xor(left, right)]),
-          sum(left & right) == 4L)
+assert_conditions(nrow(vanished) == 24L,
+                  identical(vanished$prediction, vanished$lower / 2 + vanished$upper / 2),
+                  any(vanished$lower < vanished$upper),
+                  identical(is.nan(python), !left & !right), sum(is.nan(python)) == 14L,
+                  sum(xor(left, right)) == 6L,
+                  identical(python[xor(left, right)],
+                            ifelse(left, vanished$direct_lower, vanished$direct_upper)[xor(left, right)]),
+                  sum(left & right) == 4L)
 
   testthat::expect_true(TRUE)
 })

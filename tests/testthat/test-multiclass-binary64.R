@@ -1,5 +1,6 @@
 testthat::test_that("multiclass-binary64", {
 library(vennabers)
+source(system.file("examples", "assertions.R", package = "vennabers"))
 
 # Multiclass pair scores, one-vs-rest normalization and one-vs-one coupling add
 # binary64 values from left to right, as the reference's NumPy row sums do for
@@ -12,10 +13,10 @@ pair <- function(x, y) matrix(c(x, y), 1, dimnames = list(NULL, c("a", "b")))
 # long double keeps 1/2 + 2^-54, which then rounds to binary64 as a tie to 1/2.
 small <- 0x1p-54 + 0x1p-65
 total <- 0x1.0000000000001p-1
-stopifnot(identical(0.5 + small, total), identical(small + 0.5, total),
-          identical(pair_probability(pair(0.5, small), c("a", "b")), small / total),
-          identical(pair_probability(pair(small, 0.5), c("a", "b")), 0.5 / total),
-          !identical(small / total, small / 0.5), !identical(0.5 / total, 1))
+assert_conditions(identical(0.5 + small, total), identical(small + 0.5, total),
+                  identical(pair_probability(pair(0.5, small), c("a", "b")), small / total),
+                  identical(pair_probability(pair(small, 0.5), c("a", "b")), 0.5 / total),
+                  !identical(small / total, small / 0.5), !identical(0.5 / total, 1))
 # A zero pair mass keeps the event probability 1/2 (PARITY: D).
 stopifnot(identical(pair_probability(pair(0, 0), c("a", "b")), 0.5))
 
