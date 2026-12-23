@@ -143,6 +143,7 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   environment, reproduces its fixtures byte for byte. The randomized fixtures
   have a rebuilt generator and a record of their own; one captured Sigmoid
   input set has no generator and is pinned by its hash. No fixture changed.
+  The package tests now check every fixture against its recorded hash.
 - The regression method paper (Petej and Vovk, 2026) is now cited in its
   peer-reviewed version (COPA 2026, PMLR 329) in the Description and the
   method guide, and `citation("vennabers")` lists it.

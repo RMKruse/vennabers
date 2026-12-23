@@ -23,9 +23,11 @@ Sigmoid generator `generate-sigmoid-reference.py` sits next to its fixtures in
 `tests/testthat/extdata`. Each `*-environment.json` record there names its
 generator, the reference version and commit, the Python environment and the
 SHA-256 of every fixture; run in that environment, each generator reproduces
-its fixtures byte for byte. The one exception is `sigmoid-line-search.csv`,
-captured from a v0.9 acceptance run: its record pins the hash and states its
-origin. The reference notes (`cross-reference.md`, whose last section covers
+its fixtures byte for byte. `test-parity-fixture-hashes.R` checks every
+fixture against its recorded hash and fails on a fixture without one. The one
+exception to regeneration is `sigmoid-line-search.csv`, captured from a v0.9
+acceptance run: its record pins the hash and states its origin. The reference
+notes (`cross-reference.md`, whose last section covers
 the randomized fixtures, `binary-options-reference.md`,
 `multiclass-reference.md` for OvO and OvR, `regression-reference.md`,
 `cross-regression-reference.md`) describe the cases. `tools/RELEASE.md`
