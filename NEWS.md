@@ -3,7 +3,8 @@
 No function, argument or default changes: code written for 1.0.0 runs
 unchanged and gives the same results, except for full-model fits with a Cross
 fold named `Full1`, for tuned fits with a `seed`, for fits with a `seed`
-inside `tune::fit_resamples()` or under a non-default RNG kind, and for base workflows with case weights, which
+inside `tune::fit_resamples()` or under a non-default RNG kind, for multiclass
+fits on x86_64 Linux and Windows, and for base workflows with case weights, which
 are now an error (see "Changed results"), and for `joint` model tuning with a static
 `splits` plan, which now stops (see "New errors").
 
@@ -52,6 +53,15 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   calibrate a model trained with case weights, fit the workflow yourself and
   adopt it with `calibrate_workflow()`, which keeps accepting it; its
   Venn-Abers calibrator learns unweighted.
+- Multiclass fits now add class probabilities in plain binary64 arithmetic,
+  as the Python reference does. The one-vs-one pair score, the one-vs-rest
+  normalization and the one-vs-one coupling summed rows with `rowSums()`,
+  which adds in 80-bit `long double` on x86_64 Linux and Windows. There the
+  last bit could differ from the reference, and a pair score one bit off can
+  fall on the other side of a calibration knot, which moves `lower`, `upper`
+  and the probability by far more than the parity tolerance. On those
+  platforms multiclass probabilities can change, mostly in the last bit. On
+  macOS arm64, where `long double` is binary64, results are unchanged.
 
 ## New errors
 
@@ -145,6 +155,22 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   bands of reliabilitydiag, are compared with vennabers on identical arrays,
   with the versions last checked and every difference explained. These
   comparisons are not binding and make no parity statement.
+- `PARITY.md` no longer claims numerical parity for regression Tailor linear
+  and numeric isotonic postprocessing. Neither has a binding reference; both
+  are R extensions checked against their R contract and hand-worked values.
+  Their results do not change.
+- `PARITY.md` now states correctly what the Python reference returns when both
+  merger weights of Inductive regression vanish: NaN from 0/0, or, when
+  roundoff leaves its weights nonzero, an endpoint or a roundoff-weighted mix.
+  vennabers returns the midpoint of the bounds there, as before.
+- `PARITY.md` now says where every parity fixture comes from. Each fixture
+  family's generator is tracked in `tools/` of the source repository, every
+  environment record in `tests/testthat/extdata` names its generator, reference
+  commit and fixture hashes, and each generator, run in its recorded
+  environment, reproduces its fixtures byte for byte. The randomized fixtures
+  have a rebuilt generator and a record of their own; one captured Sigmoid
+  input set has no generator and is pinned by its hash. No fixture changed.
+  The package tests now check every fixture against its recorded hash.
 - The regression method paper (Petej and Vovk, 2026) is now cited in its
   peer-reviewed version (COPA 2026, PMLR 329) in the Description and the
   method guide, and `citation("vennabers")` lists it.

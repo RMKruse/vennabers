@@ -14,14 +14,26 @@ The main reference is Python `venn-abers` 1.5.4, commit
 `0e7b4bc575ce230134576ba1c76688d46bf99ac7`; numerical module SHA-256
 `ea7816e8832eef3f0fa129d2bb80dffae4efcb785f37f083fc087136edb720a5`, release
 sdist SHA-256 `a6bf5383e618ce42d0ecb2335bba0d6b104ecbe979041f10019b57572364bc69`.
-Stored fixtures (identical inputs, not matching seeds) define parity. The
-reference notes (`cross-reference.md`, which also covers the randomized
-fixtures, `binary-options-reference.md`, `multiclass-reference.md` for OvO and
-OvR, `regression-reference.md`, `cross-regression-reference.md`), the
-`*-environment.json` records and the Sigmoid generator
-`generate-sigmoid-reference.py` in `tests/testthat/extdata` describe generators,
-Python environments and hashes. Tests and examples need neither Python nor a
-network connection.
+Stored fixtures (identical inputs, not matching seeds) define parity. Every
+fixture family has its generator tracked in `tools/` of the source repository
+(`generate-cross-fixtures.py`, `generate-binary-options-fixtures.py`,
+`generate-multiclass-fixtures.py`, `generate-regression-fixtures.py`,
+`generate-full-model-fixtures.py`, `generate-randomized-fixtures.py`); the
+Sigmoid generator `generate-sigmoid-reference.py` sits next to its fixtures in
+`tests/testthat/extdata`. Each `*-environment.json` record there names its
+generator, the reference version and commit, the Python environment and the
+SHA-256 of every fixture; run in that environment, each generator reproduces
+its fixtures byte for byte. `test-parity-fixture-hashes.R` checks every
+fixture against its recorded hash and fails on a fixture without one. The one
+exception to regeneration is `sigmoid-line-search.csv`, captured from a v0.9
+acceptance run: its record pins the hash and states its origin. The reference
+notes (`cross-reference.md`, whose last section covers
+the randomized fixtures, `binary-options-reference.md`,
+`multiclass-reference.md` for OvO and OvR, `regression-reference.md`,
+`cross-regression-reference.md`) describe the cases. `tools/RELEASE.md`
+("Parity fixture generators (1.x)") describes how to rerun the generators and
+how to run them against a new reference release at the minor checkpoint. Tests
+and examples need neither Python nor a network connection.
 
 Every procedure has exactly one binding reference: the main reference for each
 procedure it offers, otherwise a pinned procedure reference. A pin never moves
@@ -35,7 +47,7 @@ instead. Other software is a counter-comparison (see below), never a reference.
 | IVAR and CVAR components | Main reference, model-backed regression path | `venn-abers` 1.5.4; `regression-environment.json`, `cross-regression-environment.json` |
 | Inductive and Cross full-model transfer | Main reference | `venn-abers` 1.5.4; `full-model-environment.json` |
 | Sigmoid direct outputs | Procedure reference scikit-learn `_SigmoidCalibration` | scikit-learn 1.7.2 (tag `1.7.2`); `sigmoid-environment.json`, `generate-sigmoid-reference.py` |
-| Isotonic regression postprocessing, CORP graphics and the other R extensions | None | Contract and hand-worked tests only; no numerical parity statement |
+| Regression Tailor linear and numeric isotonic postprocessing, CORP graphics and the other R extensions | None | Contract and hand-worked tests only; no numerical parity statement |
 
 The Sigmoid statement covers the calibrator `_SigmoidCalibration`, not the
 class `CalibratedClassifierCV` around it. The calibrator gives bitwise equal
@@ -54,8 +66,10 @@ no reference deviation. Last checked on 2026-12-19 with scikit-learn 1.10.0 by
   The `1e-8` input row-sum check is a separate validation rule.
 - Regression cores: `abs(actual - expected) <= 1e-10 * s + 1e-10 * abs(expected)`,
   with the positive unit scale `s` fixed before comparison.
-- Direct Sigmoid outputs: `1e-7` absolute. Direct isotonic values: `1e-10`
-  absolute plus `1e-10` relative.
+- Direct Sigmoid outputs: `1e-7` absolute.
+- Numeric isotonic postprocessing has no binding reference. Its contract tests
+  compare with hand-worked values at `1e-10` absolute plus `1e-10` relative;
+  this is no parity tolerance.
 - Shape, types, finiteness, names and class, fold and row identities are
   checked separately from every numerical tolerance.
 
@@ -97,7 +111,7 @@ Tests are in `tests/testthat` of the source package (installed with
 | Brier score, log loss and calibration plots | R, D | `test-venn-abers.R`, `test-inductive-multiclass.R`, `test-cross-multiclass.R`; `examples/inductive-ovo.R`. Unhalved multiclass Brier, unclipped log loss and literal plot groups are hand-checked; no Python scoring export is assumed. |
 | Fit diagnoses of fitted calibrators | E | `test-fit-plots.R`; `examples/calibration-graphics.R`. `plot()` draws the stored calibration map and the Venn-Abers width `upper - lower` of binary, multiclass and regression Inductive/Cross calibrators and of workflow fits, without new truth values; the invisible table equals `predict()` at the stored knots. Python venn-abers has no plotting interface. |
 | CORP reliability, Brier decomposition and regression assessment graphics | E | `test-corp.R`, `test-regression-plot.R`; `examples/calibration-graphics.R`. `corp_plot()`, `corp_decomposition_plot()` and `regression_plot()` assess held-out pairs; CORP follows Dimitriadis, Gneiting and Jordan (2021); the estimate and both resampling bands are cross-checked against the R package reliabilitydiag under "Counter-comparisons" below, which is no parity statement. Band limits are not Venn-Abers bounds. |
-| Moderated Inductive regression (IVAR) with m/epsilon | N, E, D | `test-inductive-regression.R`, `test-regression-parity.R`; `extdata/regression-*`; `examples/inductive-regression.R`. Components come from the model-backed Python path; the manual regression interface itself is an R extension without a public Python wrapper (E). 1,099 valid reference rows compare directly; the defective reference lower scan is replaced by the reflected valid upper component, and vanishing merger weights use the stable midpoint (D). |
+| Moderated Inductive regression (IVAR) with m/epsilon | N, E, D | `test-inductive-regression.R`, `test-regression-parity.R`; `extdata/regression-*`; `examples/inductive-regression.R`. Components come from the model-backed Python path; the manual regression interface itself is an R extension without a public Python wrapper (E). 1,099 valid reference rows compare directly; the defective reference lower scan is replaced by the reflected valid upper component, and where both merger weights vanish R returns the midpoint of the bounds. There the reference's Formula 6 is 0/0: it returns NaN, or, when roundoff leaves its weights nonzero, the surviving weight's endpoint or a roundoff-weighted mix (D). |
 | Cross regression (CVAR) with fold results | E, N | `test-cross-regression.R`, `test-cross-regression-parity.R`; `extdata/cross-regression-*`; `examples/cross-regression.R`. No public Python manual CVAR exists; fold components are pinned IVAR components followed by an equal-weight mean. Bounds are descriptive, not intervals. |
 | Shared trained workflows: binary, OvO, OvR and regression, Inductive or Cross | T, R, E | `test-calibrated-workflow.R`, `test-cross-workflow.R`, `test-multiclass-workflow.R`, `test-cross-multiclass-workflow.R`, `test-regression-workflow.R`, `test-local-plans.R`, `test-integration-processes.R`; `examples/calibrated-workflow.R`. One shared multiclass model and trained OvR are R extensions, not Python training parity (E). |
 | Own models through `model_adapter()` callbacks | R, L | `test-model-adapter.R`, `test-model-adapter-compositions.R`, `test-model-adapter-processes.R`; `examples/model-adapter.R`. R-native counterpart to passing an arbitrary Python estimator: user `fit(x, y)` and `predict(object, new_data)` functions form an unfitted parsnip specification inside the existing workflow lifecycle (Inductive/Cross, matched/full, outer resampling, frozen adoption, saved fits and workers), with probability columns aligned by original class name (R). The same callbacks carry pairwise OvO on each pair's rows and two original levels, Sigmoid probability, Tailor logistic/multinomial/linear and numeric isotonic postprocessing on B with holdout or inner ensembles, and Grid/Bayes searches over calibration and recipe parameters, each matching the native engine; a tuned adapter fit replays on workers and in a fresh process (R). No T: learning only from the local `x`/`y` is a user contract the package cannot check. `sigmoid_input = "glm_link"` requires the native GLM engine, callback state with its own save/restore procedure (external handles) is not covered, and callbacks expose no tunable or replaceable parameters: grid columns or `update()` arguments for the adapter are rejected (L). |
@@ -115,7 +129,7 @@ Tests are in `tests/testthat` of the source package (installed with
 | Tailor logistic holdouts and ensembles | E | `test-tailor-holdout.R`, `test-tailor-logistic-contract.R`, `test-tailor-processes.R`, `test-tailor-boundary.R`, `test-multiclass-ensemble.R`; `examples/tailor-holdout.R`, `examples/multiclass-ensemble.R`. Python has no tidymodels postprocessing. |
 | Tailor multinomial holdouts and ensembles | E, L | `test-tailor-multiclass.R`, `test-tailor-multinomial-compositions.R`, `test-tailor-multiclass-processes.R`; `examples/tailor-multiclass-holdout.R`, `examples/multiclass-ensemble.R`. The P fit uses probably's fixed 100 `nnet::multinom()` iterations; weakly informative inputs can fail to converge, and the composition then fails completely with context (L, maintainer decision of 2026-10-04). |
 | Pairwise OvO postprocessing | E | `test-pairwise-postprocessing.R`, `test-pairwise-postprocessing-contract.R`, `test-pairwise-postprocessing-processes.R`; `examples/pairwise-postprocessing.R`. |
-| Regression Tailor linear and reference isotonic postprocessing | E, N | `test-tailor-regression.R`, `test-tailor-regression-processes.R`, `test-isotonic-regression.R`, `test-isotonic-regression-processes.R`, `test-regression-ensemble.R`, `test-regression-postprocessing-compositions.R`; `examples/tailor-regression-holdout.R`, `examples/isotonic-regression-holdout.R`, `examples/regression-ensemble.R`. Isotonic values follow the semantics of sklearn's `IsotonicRegression(out_of_bounds = "clip")` and are checked against hand-worked values; there is no stored Python fixture. |
+| Regression Tailor linear and numeric isotonic postprocessing | E | `test-tailor-regression.R`, `test-tailor-regression-processes.R`, `test-isotonic-regression.R`, `test-isotonic-regression-processes.R`, `test-regression-ensemble.R`, `test-regression-postprocessing-compositions.R`; `examples/tailor-regression-holdout.R`, `examples/isotonic-regression-holdout.R`, `examples/regression-ensemble.R`. Neither method has a binding reference (see the reference table), so there is no numerical parity statement. Isotonic values are designed like sklearn's `IsotonicRegression(out_of_bounds = "clip")` and are checked against hand-worked values, not against a stored Python fixture. |
 | The 80 fixed postprocessing compositions | E | `test-full-postprocessing.R`, `test-full-postprocessing-processes.R`; `examples/full-postprocessing.R`. Method x holdout/ensemble x Inductive/Cross x matched/full, each with native outer evaluation, last_fit and fresh RDS prediction. |
 | Grid and Bayes selection inside postprocessed B | E | `test-postprocessing-grid.R`, `test-postprocessing-grid-processes.R`, `test-postprocessing-bayes.R`, `test-postprocessing-bayes-processes.R`; `examples/postprocessing-grid.R`, `examples/postprocessing-bayes.R`. A targeted 20 + 20 case matrix (five methods x joint/two-stage), not every Cartesian combination of further options. |
 | Saved fits, fresh processes and workers | R | `test-integration-processes.R`, `test-schema-processes.R`, `test-binary-ensemble-processes.R`, `test-regression-ensemble-processes.R`, `test-multiclass-ensemble-processes.R`, `test-frozen-multiclass-processes.R`, `test-tuning-replay-grid-ovo.R`, `test-tuning-replay-bayes-ovr.R`; `examples/full-postprocessing.R`. Predict never refits; complete pre- and postprocessing state travels with the fit. |
@@ -322,6 +336,20 @@ are not deviations of a reference (no D entry), and NEWS lists each one under
   saved with 1.0.0 stop at `fit()`. Base workflows without case weights are
   unchanged. `calibrate_workflow()` keeps accepting a workflow fitted with
   case weights. Evidence: `test-base-case-weights.R`.
+- **Extended-precision row sums in multiclass (vennabers 1.0.0, corrected in
+  1.1.0).** The one-vs-one pair score, the one-vs-rest normalization and the
+  one-vs-one coupling summed rows with `rowSums()`, which adds in 80-bit
+  `long double` on x86_64 Linux and Windows. The reference adds binary64
+  values from left to right (NumPy row sums of up to seven columns). Double
+  rounding could put a pair score one bit away from the reference's and on
+  the other side of a calibration knot, which breaks parity by far more than
+  `1e-10`; fit and predict on one platform stayed consistent. All multiclass
+  row totals now add binary64 columns from left to right. On macOS arm64,
+  where the fixtures and counter-comparisons are checked, results are bitwise
+  unchanged; the x86_64 effect is derived, not reproduced. From eight classes
+  on, NumPy sums rows pairwise, so normalization and coupling can still
+  differ from the reference in the last bit, inside the tolerance. Evidence:
+  `test-multiclass-binary64.R`.
 
 ## Outside the agreed scope
 

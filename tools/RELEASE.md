@@ -137,7 +137,9 @@ Before each 1.x minor candidate, record in the release log
 1. New releases of the main reference and of every procedure reference: adopt
    each new capability as a new ticket (never in the current minor) or record
    that it is not adopted. Changed values keep the pin and become a D entry
-   and a 2.0 candidate. Only this record blocks the release. The procedure
+   and a 2.0 candidate. Only this record blocks the release. Review the main
+   reference by running the fixture generators against each new release, as
+   described in "Parity fixture generators (1.x)" below. The procedure
    reference for direct Sigmoid outputs is scikit-learn; review it as described
    in "Sigmoid procedure reference (1.x)" below.
 2. Rerun the counter-comparison scripts under `tools/` against current
@@ -176,6 +178,84 @@ done
   calibrator on clipped logits, the input `CalibratedClassifierCV` uses from
   1.10.0 on.
 - The script never writes the fixtures, and the pin does not move.
+
+## Parity fixture generators (1.x)
+
+Every stored parity fixture in `tests/testthat/extdata` comes from a generator
+tracked in `tools/`; the Sigmoid generator sits next to its fixtures. Each
+`*-environment.json` record names its generator, the reference version and
+commit, the environment and the SHA-256 of every fixture.
+
+| Generator | Fixtures | Records | Environment |
+| --- | --- | --- | --- |
+| `tools/generate-cross-fixtures.py` | `cross-calibration.csv`, `cross-predictions.csv`, `cross-combined.csv` | `cross-environment.json` | A |
+| `tools/generate-binary-options-fixtures.py` | `binary-options-*.csv` | `binary-options-environment.json` | A |
+| `tools/generate-multiclass-fixtures.py` | `ovo-*.csv`, `ovr-*.csv` | `ovo-environment.json`, `ovr-environment.json` | A |
+| `tools/generate-full-model-fixtures.py` | `full-model-reference.csv` | `full-model-environment.json` | B |
+| `tools/generate-regression-fixtures.py` | `regression-*.csv`, `cross-regression-*.csv` | `regression-environment.json`, `cross-regression-environment.json` | B, reference from a source checkout |
+| `tools/generate-randomized-fixtures.py` | `randomized-*.csv` | `randomized-environment.json` | C |
+| `tests/testthat/extdata/generate-sigmoid-reference.py` | `sigmoid-reference.csv` | `sigmoid-environment.json` | "Sigmoid procedure reference (1.x)" |
+
+`sigmoid-line-search.csv` has no generator: it was captured from a v0.9
+acceptance run, and `sigmoid-environment.json` pins its hash and states its
+origin.
+
+All three environments run Python 3.14.6 with venn-abers 1.5.4 from PyPI
+(its sdist has the recorded hash), SciPy 1.18.1, pandas 3.0.5 and scikit-learn
+1.9.0. They differ in NumPy: A 2.5.2, B 2.5.3, C 2.4.6. The regression
+generator imports the reference from a checkout of
+`https://github.com/ip200/venn-abers` at commit
+`0e7b4bc575ce230134576ba1c76688d46bf99ac7` (tag `v1_5_4`) and checks it. uv
+must be recent enough to provide Python 3.14.6 (`uv python list 3.14.6`).
+
+Rerun the generators into an empty directory and compare, from the
+repository root. Run the cross generator first: the binary-options,
+multiclass and full-model generators read its record, and binary options also
+its CSVs, from the same directory.
+
+```sh
+out=/absolute/path/to/empty/dir
+checkout=/absolute/path/to/venn-abers   # the source checkout above
+pinned() {
+  uv run --no-project --python 3.14.6 --with scipy==1.18.1 \
+    --with pandas==3.0.5 --with scikit-learn==1.9.0 "$@"
+}
+for g in cross binary-options multiclass; do
+  pinned --with venn-abers==1.5.4 --with numpy==2.5.2 \
+    python -I tools/generate-$g-fixtures.py "$out"
+done
+pinned --with venn-abers==1.5.4 --with numpy==2.5.3 \
+  python -I tools/generate-full-model-fixtures.py "$out"
+PYTHONPATH="$checkout/src" pinned --with numpy==2.5.3 \
+  python tools/generate-regression-fixtures.py "$out"
+pinned --with venn-abers==1.5.4 --with numpy==2.4.6 \
+  python -I tools/generate-randomized-fixtures.py "$out"
+for f in "$out"/*; do cmp "$f" "tests/testthat/extdata/${f##*/}"; done
+```
+
+Every file must be identical, records included. Without the directory
+argument a generator overwrites the stored files; do that only to add a
+fixture deliberately, never to move a pin.
+
+At the minor checkpoint, review each new release of the main reference:
+
+1. Compare the numerical module. If `venn_abers.py` in the new sdist has the
+   pinned SHA-256 `ea7816e8832eef3f0fa129d2bb80dffae4efcb785f37f083fc087136edb720a5`,
+   its values cannot differ; record that and stop.
+2. Otherwise run the commands above with `REFERENCE_REVIEW=1` set,
+   `--with venn-abers==<release>` and, for the regression generator, the
+   checkout at the release's commit. Review mode lifts the version, hash and
+   commit checks and requires the directory argument. Its records still name
+   the pin; only the installed versions differ.
+3. `cmp` lists every fixture whose values changed. To see whether vennabers
+   still agrees within the tolerances of `inst/PARITY.md`, copy the review
+   CSVs into `tests/testthat/extdata` of a scratch worktree and run the tests
+   there; a failing parity test is a changed value.
+
+A changed value keeps the pin and the stored fixture and becomes a D entry
+and a 2.0 candidate. A generator that fails on the new release, through a
+changed internal or a failing check, is a finding to record, not a fixture to
+fix.
 
 ## Counter-comparisons (1.x)
 

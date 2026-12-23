@@ -40,7 +40,7 @@ The postprocessing scope is a finite matrix of 80 fixed compositions:
 method x holdout/inner ensemble x Inductive/Cross x matched/full over binary
 (Sigmoid, Tailor logistic), pairwise OvO (Sigmoid, Tailor logistic), shared
 OvO/OvR with three or more classes (Tailor multinomial), shared two-class
-OvO/OvR (Tailor logistic) and regression (reference isotonic, Tailor linear).
+OvO/OvR (Tailor logistic) and regression (numeric isotonic, Tailor linear).
 Every composition also accepts joint or two-stage Grid/Bayes selection of
 engine/recipe settings inside each B. B trains recipe and engine, P the
 postprocessor, C the unchanged VA calibrator; F is the permitted final fit
