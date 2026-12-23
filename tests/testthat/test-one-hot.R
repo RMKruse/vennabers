@@ -33,6 +33,19 @@ for (method in c("ovo", "ovr")) {
                     identical(venn_abers_one_hot(decision), one_hot(classes, c(1L, 1L))))
 }
 
+# Ties are resolved on the computed binary64 values (#145): bitwise-equal maxima
+# keep the first stored level, but a later class one ulp above wins, as when
+# exactly tied fractions pick up last-bit noise in coupling or normalization.
+class_decision <- vennabers:::.class_decision
+k4 <- c("c0", "c1", "c2", "c3")
+third <- 3 / 11
+above <- third + 2^-54  # one ulp of 3/11, which lies in [1/4, 1/2)
+assert_conditions(above > third, above - third == 2^-54,
+                  identical(class_decision(rbind(c(third, third, 2 / 11, third)), k4),
+                            factor("c0", levels = k4)),
+                  identical(class_decision(rbind(c(third, third, 2 / 11, above)), k4),
+                            factor("c3", levels = k4)))
+
 # Zero and one rows keep every column; a one-class batch keeps all K columns.
 empty <- venn_abers_one_hot(predict(binary, numeric(), type = "class"))
 single <- venn_abers_one_hot(factor("dog", levels = classes))
