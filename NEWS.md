@@ -106,6 +106,17 @@ which now stop (see "New errors").
   under postprocessing. Fits that stopped in 1.0.0 now finish; fits that
   finished are unchanged. The convergence checks of the postprocessor P still
   stop the fit.
+- The hardhat extractors `extract_fit_engine()`, `extract_fit_parsnip()`,
+  `extract_recipe()` and `extract_preprocessor()` now work on Sigmoid and
+  numeric isotonic compositions in `models`, as they already did on Tailor
+  compositions: they return the fitted base workflow's engine, recipe or
+  preprocessor. In 1.0.0 they stopped with "no applicable method", and you had
+  to reach into `$workflow`. On an inner ensemble every extractor still stops,
+  because it holds one composition per inner pair; the error now names
+  `$models[[j]]` and `$models[[j]]$workflow`. `extract_tailor()` and
+  `extract_postprocessor()` on a Sigmoid or isotonic composition name its
+  learned map, `$coefficients` or `$isotonic`. See "Inspecting learned
+  compositions" in `?workflow_postprocessing`.
 
 ## Performance
 
