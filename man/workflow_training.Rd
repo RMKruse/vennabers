@@ -60,7 +60,13 @@ learned on all of them. It is not an independent assessment of the procedure.
 }
 P trains only the postprocessor and outer assessment rows never reach a fit.
 Invalid engine settings fail the whole fit with its fold, pair or B/P context;
-there is no fallback. Validation of engine-specific values stays with the
+there is no fallback. Whether the base engine converged is not checked, with
+or without postprocessing: Venn-Abers validity does not depend on it, and an
+engine that stops at its iteration limit does not fail the fit. The engine's
+own warnings are passed on, such as glm's "algorithm did not converge"; nnet
+engines (\code{parsnip::mlp()}, \code{parsnip::multinom_reg()}) stop at
+\code{maxit} or \code{epochs} without a warning. Raise these settings in the
+model specification if convergence matters for the base model. Validation of engine-specific values stays with the
 engine. No support is promised for observation weights, offsets or an external
 \code{eval_set}. Not run, because xgboost is not a vennabers dependency:
 \preformatted{spec <- parsnip::boost_tree(mode = "classification",

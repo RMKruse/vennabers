@@ -93,6 +93,20 @@ which now stop (see "New errors").
   Venn-Abers calibrates. `calibrated_workflow()` already rejected these
   workflows.
 
+## Fewer errors
+
+- With `postprocessing`, a base engine that did not converge no longer stops
+  the fit. In 1.0.0 a glm with `converged = FALSE`, or an nnet engine
+  (`parsnip::mlp(engine = "nnet")`, `parsnip::multinom_reg(engine = "nnet")`)
+  that reached its iteration limit, stopped every postprocessing composition
+  with "B engine did not converge.", while the same workflow trained without
+  postprocessing. Venn-Abers validity does not depend on a converged base
+  engine, so neither path checks it now. Engine warnings are passed on as
+  before: glm's "algorithm did not converge" carries the fold and B/P context
+  under postprocessing. Fits that stopped in 1.0.0 now finish; fits that
+  finished are unchanged. The convergence checks of the postprocessor P still
+  stop the fit.
+
 ## Performance
 
 - `venn_abers()`, `cross_venn_abers()`, `venn_abers_regression()` and
