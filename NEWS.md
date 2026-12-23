@@ -2,8 +2,9 @@
 
 No function, argument or default changes: code written for 1.0.0 runs
 unchanged and gives the same results, except for full-model fits with a Cross
-fold named `Full1` and for base workflows with case weights, which are now an
-error (see "Changed results"), and for `joint` model tuning with a static
+fold named `Full1`, for tuned fits with a `seed`, for fits with a `seed`
+inside `tune::fit_resamples()` or under a non-default RNG kind, and for base workflows with case weights, which
+are now an error (see "Changed results"), and for `joint` model tuning with a static
 `splits` plan, which now stops (see "New errors").
 
 ## Changed results
@@ -25,6 +26,22 @@ error (see "Changed results"), and for `joint` model tuning with a static
   fits. Apart from the fits named above, predictions are unchanged.
 - Fits without a fold called `Full1`, including all fits with automatic folds,
   keep their results and names.
+- A `seed` in `calibrated_workflow()` now draws under R's default RNG kind
+  (Mersenne-Twister, Inversion, Rejection), whatever kind is set when the fit
+  runs. tune runs each resample under L'Ecuyer-CMRG, so in 1.0.0 the same
+  `seed` gave other local splits, selection rows and possibly another chosen
+  candidate inside `tune::fit_resamples()` than `fit()` on the same analysis
+  rows, and refitting a fold did not reproduce it. The same held for the
+  candidate fits of the package's own tuning searches, which also run inside
+  tune. Fold fits and candidate fits now equal `fit()` on their rows. Results
+  with a `seed` change in three cases: outer resampling with
+  `fit_resamples()`; tuned fits, whose candidate scores change and with them
+  possibly the chosen candidate and the probabilities; and any fit in a
+  session with a non-default RNG kind. Untuned direct fits in a session with
+  the default kind are unchanged. The caller's random state and RNG kind are
+  still restored afterwards. Fits with `seed = NULL` keep drawing from your
+  stream and are unchanged. A `seed` in `corp_plot()` likewise draws its band
+  replicates under the default kind.
 - `calibrated_workflow()` now stops with "The base workflow must not carry
   case weights" when its base workflow has case weights from
   `workflows::add_case_weights()`. In 1.0.0 such a workflow fitted without a

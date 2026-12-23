@@ -197,21 +197,6 @@ corp_decomposition_plot <- function(truth, probability, ...) {
   }
 }
 
-# Evaluates `code` after set.seed(seed) and restores the caller's random
-# state on exit, also its absence, as withr::with_seed() does. The RNG kind
-# stays as it is.
-.with_seed <- function(seed, code) {
-  env <- globalenv()
-  if (exists(".Random.seed", envir = env, inherits = FALSE)) {
-    state <- get(".Random.seed", envir = env, inherits = FALSE)
-    on.exit(assign(".Random.seed", state, envir = env))
-  } else {
-    on.exit(if (exists(".Random.seed", envir = env, inherits = FALSE)) rm(".Random.seed", envir = env))
-  }
-  set.seed(seed)
-  code
-}
-
 # The CORP decomposition of the binary Brier score into miscalibration (MCB),
 # discrimination (DSC) and uncertainty (UNC), against the PAV estimate on the
 # same pairs and the constant event rate.

@@ -28,8 +28,10 @@ corp_decomposition_plot(truth, probability, ...)
   replicates of the band. \code{replicates * (1 - level) / 2} must be at
   least 1, so that each band quantile has a replicate beyond it.}
   \item{seed}{\code{NULL} or one integer in R's seed range for the band
-  replicates. With a seed, the band is reproducible and the caller's random
-  state is left unchanged; without one, the band draws from and advances the
+  replicates. With a seed, the replicates use R's default RNG kind
+  (Mersenne-Twister, Inversion, Rejection), so the band is reproducible
+  whatever kind the caller set, and the caller's random state and RNG kind are
+  left unchanged; without one, the band draws from and advances the
   global random stream.}
   \item{...}{Base R graphical options passed to \code{plot()} in
   \code{corp_plot()} and to \code{barplot()} in

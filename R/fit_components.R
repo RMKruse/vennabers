@@ -5,7 +5,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   if (inherits(parameters, "vennabers_adapter_callbacks")) return(.fit_model_adapter(x, y, parameters))
   raw <- .calibrated_fit_data(x, y, base_workflow, outcome, parameters)
   settings <- parameters$requested
-  if (!is.null(settings$seed)) withr::local_seed(settings$seed)
+  if (!is.null(settings$seed)) .local_seed(settings$seed)
   counter <- NULL
   if (!is.null(settings$tuning)) {
     counter <- new.env(parent = emptyenv())

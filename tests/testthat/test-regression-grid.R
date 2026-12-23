@@ -178,7 +178,8 @@ testthat::test_that("regression grids reconstruct IVAR/CVAR across strategies an
         candidate_args[[option]] <- options[[option]]
         candidate <- do.call(calibrated_workflow, candidate_args)
       }
-      # Native tune workers use L'Ecuyer-CMRG, including serial workers.
+      # Native tune workers use L'Ecuyer-CMRG; the candidate's seed scope and
+      # fit() both draw under R's default kind, so the caller's kind is moot.
       rebuilt <- withr::with_seed(31, generics::fit(candidate, rsample::analysis(split)),
         .rng_kind = "L'Ecuyer-CMRG")
       assessment <- rsample::assessment(split)

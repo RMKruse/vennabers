@@ -33,7 +33,7 @@ fit_vennabers_proxy <- function(x, y, outcome, parameters, ...) {
     } else {
       data <- .calibrated_fit_data(x, y, candidate$workflow, outcome, candidate$parameters)
       seed <- candidate$parameters$requested$seed
-      if (!is.null(seed)) withr::local_seed(seed)
+      if (!is.null(seed)) .local_seed(seed)
       .fit_calibrated_components(candidate$workflow, data, outcome,
         candidate$parameters, candidate$tuning_plan)
     }
