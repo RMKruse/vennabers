@@ -343,3 +343,32 @@ testthat::test_that("pairwise and shared multiclass F compositions keep B/P role
     "  stopifnot(identical(venn_abers_details(fit, saved$new), saved$expected[[name]]$details))",
     "}"))
 })
+
+testthat::test_that("full models reject a static postprocessing plan at construction", {
+  skip_if_no_integration("tailor", "probably")
+  d <- data.frame(x = sin(1:120), truth = factor(rep(c("a", "b"), 60)))
+  base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+  sp <- withr::with_seed(3, rsample::initial_split(d, prop = 0.75))
+  q <- rsample::analysis(sp)
+  holdout <- list(method = "tailor_logistic", strategy = "holdout",
+    splits = withr::with_seed(4, rsample::initial_split(q, prop = 0.7)))
+  # A static B/P plan is bound to Q, so it serves matched models only.
+  matched <- calibrated_workflow(base, "truth", splits = sp, postprocessing = holdout)
+  testthat::expect_s3_class(generics::fit(matched, d), "workflow")
+  testthat::expect_error(
+    calibrated_workflow(base, "truth", splits = sp, prediction_model = "full", postprocessing = holdout),
+    "prediction_model = 'full'.*static `postprocessing\\$splits`.*function\\(data\\) rsample::initial_split\\(data")
+  ensemble <- list(method = "tailor_logistic", strategy = "ensemble",
+    splits = withr::with_seed(4, rsample::vfold_cv(q, v = 3)))
+  testthat::expect_error(
+    calibrated_workflow(base, "truth", splits = sp, prediction_model = "full", postprocessing = ensemble),
+    "prediction_model = 'full'.*function\\(data\\) rsample::vfold_cv\\(data")
+  # Providers and prop/v re-plan on every local domain, F included.
+  for (post in list(list(method = "tailor_logistic", strategy = "holdout",
+                         splits = function(data) rsample::initial_split(data, prop = 0.7)),
+                    list(method = "tailor_logistic", strategy = "holdout", prop = 0.7))) {
+    full <- calibrated_workflow(base, "truth", splits = sp, seed = 5, prediction_model = "full", postprocessing = post)
+    testthat::expect_named(workflows::extract_fit_engine(generics::fit(full, d))$models, "Full1")
+  }
+})

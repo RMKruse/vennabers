@@ -171,6 +171,15 @@ which now stop (see "New errors").
   in a running session. vennabers now recognizes its own earlier
   registration and still refuses one by another package. Repeated loads no
   longer add another 'parsnip' load hook each time.
+- `calibrated_workflow()` now stops at once when `prediction_model = "full"`
+  meets a static `postprocessing$splits` plan, an `rsplit` or `rset`. The
+  full composition plans its B/P split on all local rows, which a plan made
+  for one source's rows cannot partition, so such a fit could never succeed.
+  In 1.0.0 it failed only after every source composition had been trained,
+  with "Split data binding does not match the local selected raw data". The
+  error now names the fix: a provider function such as
+  `splits = function(data) rsample::initial_split(data, prop = 0.75)`, or
+  `prop` or `v`. Matched fits still accept static plans.
 
 ## Documentation
 

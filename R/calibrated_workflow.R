@@ -46,6 +46,16 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
   .integration_packages()
   if (!is.null(tuning)) .tuning_packages()
   postprocessing <- .validate_postprocessing(postprocessing)
+  # The full composition re-plans B/P on F, which is always larger than the Q a
+  # static plan is bound to; reject before any source composition is trained.
+  if (prediction_model == "full" && !is.null(postprocessing$splits) && !is.function(postprocessing$splits)) {
+    provider <- if (postprocessing$strategy == "holdout") "rsample::initial_split(data, prop = 0.75)" else
+      "rsample::vfold_cv(data, v = 3)"
+    stop("`prediction_model = 'full'` fits an additional B/P composition on all local rows, ",
+         "so a static `postprocessing$splits` plan cannot bind to it. Supply a provider function of the local data, ",
+         "e.g. `function(data) ", provider, "`, or use `postprocessing$",
+         if (postprocessing$strategy == "holdout") "prop" else "v", "`.", call. = FALSE)
+  }
   mode <- .validate_base_workflow(workflow, outcome, classification, allow_tune = !is.null(tuning),
                                   postprocessing = postprocessing)
   if (!is.null(postprocessing)) workflow <- .postprocessing_workflow(workflow, postprocessing)

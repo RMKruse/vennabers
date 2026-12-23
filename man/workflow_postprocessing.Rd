@@ -159,7 +159,8 @@ saved B workflow and isotonic fit enter the same IVAR/CVAR cores. See installed
 }
 \section{Local plans and seeds}{
 All source B/P plans are validated before any source is trained. Static plans must
-match local selected columns in order, values, types, levels and row order.
+match local selected columns in order, values, types, levels and row order,
+so they serve matched models only (see Full postprocessing compositions).
 Automatic classification splits use the local outcome with \code{pool = 0}, without retries
 or size adjustments; ordered valid explicit holdouts are allowed. The enclosing
 seed scope covers VA splitting, B/P splitting and fitting in stored fold order;
@@ -242,7 +243,12 @@ Tailor has no public learned-model extractor.
 }
 \section{Full postprocessing compositions}{
 All fixed-parameter holdout and inner-ensemble methods also accept
-\code{prediction_model = "full"}. First every original Q composition predicts
+\code{prediction_model = "full"}, provided \code{postprocessing$splits} is a
+provider function of the local data or is replaced by \code{prop}/\code{v}.
+\code{calibrated_workflow()} rejects a static \code{rsplit} or \code{rset}
+there: F is always larger than the Q such a plan is bound to, so the extra
+composition could not use it. Use, e.g.,
+\code{splits = function(data) rsample::initial_split(data, prop = 0.75)}. First every original Q composition predicts
 its held-out C and builds its VA calibrator. Only then does each permitted F
 domain resolve its own B/P plan and fit an additional complete composition.
 This ordering preserves the source RNG stream, C values and calibrators between
