@@ -174,6 +174,12 @@ which now stop (see "New errors").
 
 ## Documentation
 
+- The README overview, `?plot.venn_abers`, `?calibrated_workflow`,
+  `?calibrate_workflow` and the diagnostics guide now say how to plot each
+  workflow fit: `plot(fit)` for a `calibrate_workflow()` fit and
+  `plot(workflows::extract_fit_engine(fit))` for a trained
+  `calibrated_workflow()`. `plot()` on the trained workflow itself is a base R
+  error, as before; vennabers adds no `plot()` method for workflows.
 - `?venn_abers` has a new section "Large calibration sets": fit time grows
   linearly with the distinct calibration probabilities, and `precision`
   reduces them at the cost of changing the calibration itself. The regression
