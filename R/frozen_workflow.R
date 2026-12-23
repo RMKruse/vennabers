@@ -63,6 +63,7 @@ calibrate_workflow <- function(fitted_workflow, data_calibration, outcome, ...,
   # A trained workflow flag alone does not prove an attached postprocessor is fitted.
   post <- tryCatch(workflows::extract_postprocessor(fitted_workflow), error = function(e) NULL)
   if (!is.null(post)) {
+    .frozen_tailor_adjustments(post)
     post <- workflows::extract_postprocessor(fitted_workflow, estimated = TRUE)
     if (nrow(generics::tidy(post)) && !tailor::tailor_fully_trained(post)) {
       stop("Frozen workflow postprocessor must be fully trained.", call. = FALSE)
@@ -112,6 +113,24 @@ calibrate_workflow <- function(fitted_workflow, data_calibration, outcome, ...,
   state$versions <- c(R = as.character(getRversion()),
                       vapply(packages, function(p) as.character(utils::packageVersion(p)), ""))
   state
+}
+
+# Venn-Abers replaces the workflow's final output, so a Tailor adjustment that
+# acts on that output would be silently lost. Calibration adjustments only shape
+# the score Venn-Abers calibrates and are kept; every other adjustment is refused.
+.frozen_tailor_adjustments <- function(post) {
+  kinds <- vapply(post$adjustments, function(step) class(step)[1L], "")
+  refused <- unique(kinds[!kinds %in% c("probability_calibration", "numeric_calibration")])
+  if (!length(refused)) return(invisible())
+  known <- c(probability_threshold = "adjust_probability_threshold()",
+             equivocal_zone = "adjust_equivocal_zone()",
+             numeric_range = "adjust_numeric_range()",
+             predictions_custom = "adjust_predictions_custom()")
+  named <- vapply(refused, function(kind) if (kind %in% names(known)) known[[kind]] else sQuote(kind), "")
+  stop("Frozen workflow postprocessor contains ", paste(named, collapse = ", "),
+       ", which acts on the final prediction that Venn-Abers replaces; its effect would be lost. ",
+       "Remove it and apply any threshold or range to the calibrated predictions. ",
+       "Only adjust_probability_calibration() and adjust_numeric_calibration() are kept.", call. = FALSE)
 }
 
 .frozen_data <- function(object, data, stage = "prediction") {

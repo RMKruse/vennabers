@@ -6,7 +6,8 @@ fold named `Full1`, for tuned fits with a `seed`, for fits with a `seed`
 inside `tune::fit_resamples()` or under a non-default RNG kind, for multiclass
 fits on x86_64 Linux and Windows, and for base workflows with case weights, which
 are now an error (see "Changed results"), and for `joint` model tuning with a static
-`splits` plan, which now stops (see "New errors").
+`splits` plan and for frozen workflows whose Tailor adjusts the final output,
+which now stop (see "New errors").
 
 ## Changed results
 
@@ -78,6 +79,19 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   `splits = rsample::vfold_cv(d, v = 3)`. Alternatively leave `splits` NULL
   and set `v` or `calibration_prop`. `two_stage` model tuning and untuned fits
   still accept static plans.
+- `calibrate_workflow()` now stops when the fitted workflow's Tailor
+  postprocessor contains an adjustment that acts on the final output:
+  `adjust_probability_threshold()`, `adjust_equivocal_zone()`,
+  `adjust_numeric_range()` or a custom prediction adjustment. Venn-Abers
+  replaces that output, so in 1.0.0 such a workflow was accepted and the
+  adjustment silently had no effect: class predictions used the 0.5 rule
+  instead of the threshold, an equivocal zone turned into a plain factor, and
+  calibrated regression predictions left the range. The error names the
+  adjustment. Remove it and apply any threshold or range to the calibrated
+  predictions. `adjust_probability_calibration()` and
+  `adjust_numeric_calibration()` stay allowed, since they only shape the score
+  Venn-Abers calibrates. `calibrated_workflow()` already rejected these
+  workflows.
 
 ## Performance
 
