@@ -28,7 +28,9 @@ otherwise. Zero observations return the same empty data-frame schema or
 For multiclass, \code{"response"} returns a numeric class-probability matrix
 in fitted factor-level order, retaining new-row order and matrix row names.
 \code{"class"} returns an unnamed factor with the stored levels; the first
-stored class wins exact ties. This also applies with exactly two classes,
+stored class wins among bitwise-equal maximum probabilities. Classes tied as
+exact fractions can differ in the last bit and then resolve to any of them
+(see \code{\link{venn_abers_one_hot}}). This also applies with exactly two classes,
 whereas binary vector ties select the event. Classes use the final probabilities
 of the fitted method. \code{\link{venn_abers_one_hot}} represents binary or
 multiclass class decisions as a one-hot matrix. For OvO, \code{"details"} returns a list

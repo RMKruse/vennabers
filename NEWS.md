@@ -163,6 +163,12 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   merger weights of Inductive regression vanish: NaN from 0/0, or, when
   roundoff leaves its weights nonzero, an endpoint or a roundoff-weighted mix.
   vennabers returns the midpoint of the bounds there, as before.
+- `PARITY.md`, `?predict.venn_abers` and `?venn_abers_one_hot` now say that
+  multiclass class ties are resolved on the computed binary64 probabilities:
+  the first stored level among the bitwise-equal maxima. Classes tied as exact
+  fractions can differ in the last bit after coupling or normalization, here
+  and in the Python reference, and can then resolve to any of them. Class
+  decisions do not change.
 - `PARITY.md` now says where every parity fixture comes from. Each fixture
   family's generator is tracked in `tools/` of the source repository, every
   environment record in `tests/testthat/extdata` names its generator, reference
