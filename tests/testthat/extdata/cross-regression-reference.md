@@ -51,7 +51,11 @@ the direct Python lower scan has known tie, ordering and exterior-score defects.
 Direct Python points/bounds are retained in the predictions CSV: 1,243 valid
 rows are compared directly, and 297 defective rows remain visible. Every row
 is checked against the valid IVAR component result. Undefined zero-weight
-reference mergers use the agreed finite midpoint, never a reference NaN.
+reference mergers use the agreed finite midpoint, never a reference NaN. In
+the 31 stored fold rows whose bounds equal `a` and `b` exactly, the direct
+Python point is NaN; with roundoff in its endpoints the reference returns an
+endpoint or a roundoff-weighted mix instead (see `regression-reference.md`,
+including the fixture-maintenance warning on near-zero single weights).
 
 Installed R contract tests independently distinguish equal weighting from size
 weighting and pooling, and averaging completed points from merging averaged
