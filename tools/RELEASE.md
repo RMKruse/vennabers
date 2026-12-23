@@ -339,8 +339,9 @@ details, and one workflow per target (binary, OvO, OvR, regression). Workflow
 cases start at the handover of the scores: a `model_adapter()` returns fixed
 score columns and explicit splits fix the folds, so engine fits and
 dependencies stay outside the comparison. Each case records its predictions,
-`venn_abers_details()` (workflows), `print()` output, warnings and stored
-object fields. Every case must produce all of these on both versions: an
+`venn_abers_details()` (workflows), `print()` output, warnings, the class of the
+fitted object (for workflows also that of the engine state) and stored object
+fields. Every case must produce all of these on both versions: an
 error (with the operation that raised it; after a failed fit, every output
 carries the fit error) or a missing or `NULL` output fails that row even when
 both versions fail alike. Stored fields leave out recorded package versions,

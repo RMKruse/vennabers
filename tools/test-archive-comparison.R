@@ -32,8 +32,11 @@ stopifnot(identical(names(same), c("case", "output", "status", "detail")),
   identical(different$detail[different$status != "identical"],
             "$calibrator$upper[2]: 0.5 vs 0.50000000000000011"))
 
-# Bitwise: signed zero differs.
+# Bitwise: signed zero differs, and so does NA from NaN.
 stopifnot(!is.na(archive_first_difference(0, -0)),
+  identical(archive_first_difference(c(1, NA), c(1, NaN)), "[2]: NA vs NaN"),
+  identical(archive_first_difference(c(1, NaN), c(1, NA)), "[2]: NaN vs NA"),
+  is.na(archive_first_difference(c(NA, NaN), c(NA, NaN))),
   identical(archive_first_difference(c(a = 1), list(a = 1)), "value: numeric[1] vs list[1]"))
 
 # Errors and missing outputs fail even when both releases agree on them; the
@@ -65,7 +68,8 @@ case <- list(fit = function(...) stats::lm(y ~ x, data.frame(x = 1:4, y = c(1, 3
   new = data.frame(x = 5), details = FALSE, new_options = list(fit = list(), predict = list(interval = "none")),
   predict = list(plain = list(), level = list(level = .9), broken = list(newdata = "no")))
 outputs <- archive_outputs(case)
-stopifnot(identical(names(outputs), c("predict.plain", "predict.level", "predict.broken", "print", "fields", "warnings")),
+stopifnot(identical(names(outputs), c("predict.plain", "predict.level", "predict.broken", "print", "class", "fields",
+                                      "warnings")),
   is.double(outputs$predict.plain), length(outputs$predict.plain) == 1L, inherits(outputs$predict.broken, "archive_error"),
   is.null(attr(outputs$fields$terms, ".Environment")), identical(outputs$warnings, character()))
 warned <- archive_outputs(modifyList(case, list(fit = function(...) { warning("ties"); stats::lm(y ~ x, data.frame(x = 1:2, y = 1:2)) })))
@@ -74,6 +78,17 @@ explicit <- archive_outputs(modifyList(case, list(new_options = list(fit = list(
                             candidate = TRUE)
 stopifnot(inherits(explicit$predict.plain, "archive_error"), !inherits(archive_outputs(case, candidate = TRUE)$predict.plain, "archive_error"))
 stopifnot(identical(outputs$predict.broken$operation, "predict.broken"))
+# A class-only difference is reported once, by its own output.
+reclassed <- function(case, change) {
+  fit <- case$fit
+  modifyList(case, list(fit = function(...) change(fit(...))))
+}
+subclass <- function(object) structure(object, class = c("lm_v2", class(object)))
+class_only <- archive_compare(list(case = outputs), list(case = archive_outputs(reclassed(case, subclass))), labels)
+stopifnot(identical(outputs$class, list(object = "lm")),
+  identical(class_only$output[class_only$status == "different"], "class"),
+  identical(class_only$detail[class_only$output == "class"], "$object[1]: lm vs lm_v2/lm"),
+  identical(archive_status(class_only), 1L))
 # A NULL result stays in the record instead of dropping its output.
 venn_abers_details <- function(object, new) NULL
 nothing <- archive_outputs(modifyList(case, list(details = TRUE)))
@@ -83,15 +98,15 @@ stopifnot("details" %in% names(nothing), is.null(nothing$details))
 # failing operation, so the comparison cannot pass on matching errors.
 failed <- archive_outputs(modifyList(case, list(fit = function(...) { warning("ties"); stop("no fit") },
                                                 details = TRUE)))
-stopifnot(identical(names(failed), c("predict.plain", "predict.level", "predict.broken", "details", "print", "fields",
-                                     "warnings")),
+stopifnot(identical(names(failed), c("predict.plain", "predict.level", "predict.broken", "details", "print", "class",
+                                     "fields", "warnings")),
   all(vapply(failed[names(failed) != "warnings"], function(x) inherits(x, "archive_error") &&
     identical(x$operation, "fit") && identical(x$message, "no fit"), logical(1))),
   identical(failed$warnings, "ties"))
 failed_compare <- archive_compare(list(case = failed), list(case = failed), labels)
-stopifnot(identical(failed_compare$status, c(rep("failed", 6L), "identical")),
+stopifnot(identical(failed_compare$status, c(rep("failed", 7L), "identical")),
   all(grepl("previous 1.0.0: error in fit: no fit; candidate 1.1.0: error in fit: no fit",
-            failed_compare$detail[1:6], fixed = TRUE)))
+            failed_compare$detail[1:7], fixed = TRUE)))
 
 # The summary names platform, R, both package versions and each difference or failure.
 info <- function(role) list(role = role, vennabers = "1.0.0", source = paste0(role, ".tar.gz"),
@@ -102,7 +117,7 @@ stopifnot(any(grepl("Result: DIFFERENT (2 cases, 4 outputs, 1 different, 0 faile
   any(grepl("| previous | 1.0.0 | `previous.tar.gz` |", summary, fixed = TRUE)),
   any(grepl("| binary | fields | different | `$calibrator$upper[2]", summary, fixed = TRUE)))
 summary <- archive_summary(failed_compare, info("previous"), info("candidate"))
-stopifnot(any(grepl("Result: FAILED (1 cases, 7 outputs, 0 different, 6 failed)", summary, fixed = TRUE)),
+stopifnot(any(grepl("Result: FAILED (1 cases, 8 outputs, 0 different, 7 failed)", summary, fixed = TRUE)),
   any(grepl("| case | predict.plain | failed | `previous 1.0.0: error in fit: no fit;", summary, fixed = TRUE)))
 # Messages cannot break the table.
 odd <- archive_compare(list(a = list(print = archive_error("print", "x | `y`\nz"))), list(a = list(print = 1)),
@@ -128,5 +143,23 @@ if (all(vapply(c("vennabers", "workflows", "rsample"), requireNamespace, logical
           "workflow_ovr", "workflow_regression") %in% names(cases)),
     all(vapply(cases, function(case) identical(names(case), c("fit", "new", "predict", "details", "new_options")) &&
       !is.null(names(case$predict)) && !anyDuplicated(names(case$predict)), logical(1))))
+  # Workflows record the class of the engine state besides their own.
+  workflow <- cases$workflow_binary
+  recorded <- archive_outputs(workflow)
+  class_differences <- function(change) {
+    result <- archive_compare(list(case = recorded), list(case = archive_outputs(reclassed(workflow, change))), labels)
+    result[result$status != "identical", c("output", "detail")]
+  }
+  extra <- function(object) structure(object, class = c("extra", class(object)))
+  outer <- class_differences(extra)
+  engine <- class_differences(function(object) {
+    object$fit$fit$fit <- extra(object$fit$fit$fit)
+    object
+  })
+  stopifnot(identical(names(recorded$class), c("object", "engine_state")),
+    identical(recorded$class$engine_state, "vennabers_fit"),
+    identical(outer$output, "class"), startsWith(outer$detail, "$object[1]: "),
+    identical(engine$output, "class"),
+    identical(engine$detail, "$engine_state[1]: vennabers_fit vs extra/vennabers_fit"))
 }
 cat("Archive comparison checks passed.\n")

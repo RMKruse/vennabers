@@ -10,11 +10,11 @@
 #
 # Fresh processes run tools/archive-comparison-cases.R, one per version. For
 # each case they record every prediction, venn_abers_details() of workflows,
-# print() output, warnings and the stored object fields. This process then
-# compares the two records bitwise with identical(), writes comparison.csv
-# and summary.md, prints the summary and exits with status 1 on any
-# difference, error or missing output. An error never counts as a match, even
-# when both releases raise it alike. Not part of R CMD check.
+# print() output, warnings, the classes and the stored object fields. This
+# process then compares the two records bitwise with identical(), writes
+# comparison.csv and summary.md, prints the summary and exits with status 1 on
+# any difference, error or missing output. An error never counts as a match,
+# even when both releases raise it alike. Not part of R CMD check.
 
 # Stored fields without what may differ between two releases or processes
 # without a changed result: recorded package versions, parsnip's timing of
@@ -40,6 +40,16 @@ archive_fields <- function(x) {
   x
 }
 
+# Classes of the fitted object and, for workflows, of the engine state, each as
+# one string so that a difference names both. They are an output of their own:
+# archive_object_fields() drops the outer class, so that a class change does
+# not hide a difference in the fields.
+archive_classes <- function(object) {
+  classes <- function(x) paste(class(x), collapse = "/")
+  c(list(object = classes(object)),
+    if (inherits(object, "workflow")) list(engine_state = classes(workflows::extract_fit_engine(object))))
+}
+
 archive_object_fields <- function(object) {
   if (inherits(object, "workflow")) object <- workflows::extract_fit_engine(object)
   archive_fields(unclass(object))
@@ -63,7 +73,7 @@ archive_outputs <- function(case, candidate = FALSE) {
       invokeRestart("muffleWarning")
     })
   predictions <- stats::setNames(case$predict, paste0("predict.", names(case$predict)))
-  required <- c(names(predictions), if (case$details) "details", "print", "fields")
+  required <- c(names(predictions), if (case$details) "details", "print", "class", "fields")
   object <- run("fit", do.call(case$fit, options$fit))
   if (inherits(object, "archive_error")) {
     return(c(stats::setNames(rep(list(object), length(required)), required), list(warnings = warnings)))
@@ -74,6 +84,7 @@ archive_outputs <- function(case, candidate = FALSE) {
   # `[<-` keeps a NULL result as an output; `$<-` would drop it.
   if (case$details) outputs["details"] <- list(run("details", venn_abers_details(object, case$new)))
   c(outputs, list(print = run("print", utils::capture.output(print(object))),
+                  class = run("class", archive_classes(object)),
                   fields = run("fields", archive_object_fields(object)), warnings = warnings))
 }
 
