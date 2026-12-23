@@ -18,7 +18,9 @@ cross_venn_abers_regression(truth, prediction, fold, ..., m = 1,
   positive whole-number numeric IDs. At least two represented folds are required;
   unequal sizes are allowed. Factors, logical IDs, missing values and invalid
   lengths are errors. Labels match literally, without trimming or case folding;
-  numeric IDs use Base R \code{as.character()} names.}
+  numeric IDs use Base R \code{as.character()} names, which keep 15
+  significant digits. Numeric IDs that differ but share such a name are an
+  error; use character labels or whole numbers below \code{1e15}.}
   \item{m}{One finite positive whole number, default 1. Every fold of size
   \eqn{k_f} must satisfy \eqn{1 \le m \le \lfloor(k_f-1)/2\rfloor}.
   Even the default requires at least three observations per fold.}

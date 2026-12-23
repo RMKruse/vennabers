@@ -6,8 +6,9 @@ fold named `Full1`, for tuned fits with a `seed`, for fits with a `seed`
 inside `tune::fit_resamples()` or under a non-default RNG kind, for multiclass
 fits on x86_64 Linux and Windows, and for base workflows with case weights, which
 are now an error (see "Changed results"), and for `joint` model tuning with a static
-`splits` plan and for frozen workflows whose Tailor adjusts the final output,
-which now stop (see "New errors").
+`splits` plan, for frozen workflows whose Tailor adjusts the final output and
+for numeric Cross fold IDs that differ but print alike, which now stop (see
+"New errors").
 
 ## Changed results
 
@@ -92,6 +93,13 @@ which now stop (see "New errors").
   `adjust_numeric_calibration()` stay allowed, since they only shape the score
   Venn-Abers calibrates. `calibrated_workflow()` already rejected these
   workflows.
+- `cross_venn_abers()` and `cross_venn_abers_regression()` now stop when
+  numeric fold IDs differ but share a text form, such as `1e17` and
+  `1e17 + 16`, which both print as `"1e+17"`. Fold IDs are stored as text
+  with 15 significant digits, so in 1.0.0 such folds merged: with two IDs the
+  fit failed with a misleading "at least two non-empty folds" error, and with
+  more IDs two folds silently became one. The error names the shared label.
+  Use character fold labels or whole numbers below `1e15`.
 
 ## Fewer errors
 
