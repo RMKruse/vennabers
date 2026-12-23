@@ -1,0 +1,3 @@
+# Parity fixtures are pinned by their SHA-256 (tests/testthat/test-parity-fixture-hashes.R).
+# Keep their bytes as committed on every checkout, Windows included.
+tests/testthat/extdata/* -text
