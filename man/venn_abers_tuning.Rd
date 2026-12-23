@@ -71,7 +71,14 @@ dropped and repeated proposals spend one step of the \code{iter} budget and coun
 toward \code{no_improve}; the time limit is checked between complete steps. Too few
 complete initial candidates stop the fit with their reasons. Inner parallelism is disabled, and a custom
 \code{extract} callback is unavailable because selection uses extraction for
-diagnostics.
+diagnostics. Inner searches print nothing, inside \code{fit()} and inside an outer
+\code{tune::fit_resamples()} or \code{tune_*()} run, unless their \code{control} sets
+\code{verbose = TRUE} (or, for Bayes, \code{verbose_iter = TRUE}); the outer run's
+issue summary and \code{tune::collect_notes()} cover only its own fits. The notes of
+an inner search stay in its native result: read them with
+\code{tune::collect_notes(venn_abers_tuning(fit)$calibration$native)}, or with
+\code{$models[[fold]]$native} for a model search. Bayes searches also collect them,
+per step, in \code{notes}.
 Model/recipe and calibration IDs must be unique. The ID \code{id} is unsupported
 because native tune uses it for resample identities. Calibration search requires
 exactly one of \code{selection_prop} (the proportion reserved for selection S)
