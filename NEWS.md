@@ -136,6 +136,13 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   merger weights of Inductive regression vanish: NaN from 0/0, or, when
   roundoff leaves its weights nonzero, an endpoint or a roundoff-weighted mix.
   vennabers returns the midpoint of the bounds there, as before.
+- `PARITY.md` now says where every parity fixture comes from. Each fixture
+  family's generator is tracked in `tools/` of the source repository, every
+  environment record in `tests/testthat/extdata` names its generator, reference
+  commit and fixture hashes, and each generator, run in its recorded
+  environment, reproduces its fixtures byte for byte. The randomized fixtures
+  have a rebuilt generator and a record of their own; one captured Sigmoid
+  input set has no generator and is pinned by its hash. No fixture changed.
 - The regression method paper (Petej and Vovk, 2026) is now cited in its
   peer-reviewed version (COPA 2026, PMLR 329) in the Description and the
   method guide, and `citation("vennabers")` lists it.

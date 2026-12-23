@@ -65,6 +65,13 @@ docs/
 !/tools/test-counter-comparison.R
 # Keep the review of scikit-learn releases as the Sigmoid procedure reference.
 !/tools/sigmoid-reference-review.py
+# Keep the generators of the stored parity fixtures (tests/testthat/extdata).
+!/tools/generate-cross-fixtures.py
+!/tools/generate-binary-options-fixtures.py
+!/tools/generate-multiclass-fixtures.py
+!/tools/generate-regression-fixtures.py
+!/tools/generate-full-model-fixtures.py
+!/tools/generate-randomized-fixtures.py
 # Keep the CORP band coverage and effort study and its checks.
 !/tools/corp-coverage-study.R
 !/tools/test-corp-coverage-study.R

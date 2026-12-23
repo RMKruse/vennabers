@@ -12,17 +12,23 @@ rather than matching seeds in different languages, define parity.
 The oracle is Python `venn-abers` **1.5.4**, commit
 `0e7b4bc575ce230134576ba1c76688d46bf99ac7`. Module/sdist identities, actual
 dependency versions, input and fixture SHA-256 hashes, and case coverage are
-in `binary-options-environment.json`. Generation verifies the module hash.
-Regenerate in the pinned environment from the checkout:
+in `binary-options-environment.json`, which also names the generator.
+Generation verifies the module hash. The generator,
+`tools/generate-binary-options-fixtures.py` in the source repository, reads the
+cross inputs and `cross-environment.json` from its output directory, so run
+`tools/generate-cross-fixtures.py` into the same directory first (see
+[cross-reference.md](cross-reference.md)). From the repository root:
 
 ```sh
-python tools/generate-binary-options-fixtures.py
+uv run --no-project --python 3.14.6 --with venn-abers==1.5.4 \
+  --with numpy==2.5.2 --with scipy==1.18.1 --with pandas==3.0.5 \
+  --with scikit-learn==1.9.0 \
+  python -I tools/generate-binary-options-fixtures.py <out>
 ```
 
-The original generator is preserved at Git commit `37f3def` as
-`tools/generate-binary-options-fixtures.py`; its original output directory
-was `inst/extdata`. The unchanged fixtures now live in `tests/testthat/extdata`.
-Generator/tool restoration for a fresh checkout belongs to v1.0 ticket 19.
+In the recorded environment it reproduces both stored files byte for byte.
+`tools/RELEASE.md` ("Parity fixture generators (1.x)") describes the full
+rerun and the review of a new reference release.
 
 The generator drives the actual `VennAbersCV.predict_proba` model-backed
 classification merger with table predictors, matched fold models,
@@ -79,15 +85,8 @@ standalone examples. `R CMD check --as-cran --no-manual` finished with
 `Status: OK` (zero errors, warnings, or NOTEs). The new binary option fixtures
 had maximum absolute error `3.330669e-16`. R syntax and Rd parsing also passed.
 
-The gate ran inside a sandbox denying networking and Python execution:
-
-```sh
-ACCEPTANCE_OUTPUT_DIR=.scratch/binary-options-acceptance \
-  /usr/bin/sandbox-exec \
-  -p '(version 1)(allow default)(deny network*)(deny process-exec (regex #".*/python[^/]*$"))' \
-  /opt/homebrew/opt/r/bin/Rscript --vanilla tools/acceptance.R
-```
-
-Local logs and environment records are retained in that ignored directory;
-the console log is `.scratch/binary-options-acceptance.log`. This is local
-ARM evidence, not a claim that the hosted OS/R-version matrix has run.
+The gate ran the acceptance script of that time under `sandbox-exec` with a
+profile denying networking and Python execution:
+`(version 1)(allow default)(deny network*)(deny process-exec (regex #".*/python[^/]*$"))`.
+Its logs stayed local. This is local ARM evidence, not a claim that the hosted
+OS/R-version matrix has run.
