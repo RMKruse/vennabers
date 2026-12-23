@@ -273,7 +273,7 @@ entire development data. Sigmoid supports binary and pairwise OvO workflows;
 Other fixed methods are `tailor_logistic` (binary, pairwise OvO or shared
 two-class models), `tailor_multinomial` (shared OvO/OvR with at least three
 classes), and `tailor_linear` or `isotonic_numeric` (regression). Tailor methods
-need `tailor` and `probably`; Sigmoid and reference isotonic do not. Tailor's
+need `tailor` and `probably`; Sigmoid and numeric isotonic do not. Tailor's
 multinomial P fit has a fixed 100-iteration limit and fails the composition if
 it does not converge; changing the B engine's `maxit` does not change that limit.
 

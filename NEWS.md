@@ -128,6 +128,10 @@ are now an error (see "Changed results"), and for `joint` model tuning with a st
   bands of reliabilitydiag, are compared with vennabers on identical arrays,
   with the versions last checked and every difference explained. These
   comparisons are not binding and make no parity statement.
+- `PARITY.md` no longer claims numerical parity for regression Tailor linear
+  and numeric isotonic postprocessing. Neither has a binding reference; both
+  are R extensions checked against their R contract and hand-worked values.
+  Their results do not change.
 - The regression method paper (Petej and Vovk, 2026) is now cited in its
   peer-reviewed version (COPA 2026, PMLR 329) in the Description and the
   method guide, and `citation("vennabers")` lists it.

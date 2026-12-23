@@ -35,7 +35,7 @@ instead. Other software is a counter-comparison (see below), never a reference.
 | IVAR and CVAR components | Main reference, model-backed regression path | `venn-abers` 1.5.4; `regression-environment.json`, `cross-regression-environment.json` |
 | Inductive and Cross full-model transfer | Main reference | `venn-abers` 1.5.4; `full-model-environment.json` |
 | Sigmoid direct outputs | Procedure reference scikit-learn `_SigmoidCalibration` | scikit-learn 1.7.2 (tag `1.7.2`); `sigmoid-environment.json`, `generate-sigmoid-reference.py` |
-| Isotonic regression postprocessing, CORP graphics and the other R extensions | None | Contract and hand-worked tests only; no numerical parity statement |
+| Regression Tailor linear and numeric isotonic postprocessing, CORP graphics and the other R extensions | None | Contract and hand-worked tests only; no numerical parity statement |
 
 The Sigmoid statement covers the calibrator `_SigmoidCalibration`, not the
 class `CalibratedClassifierCV` around it. The calibrator gives bitwise equal
@@ -54,8 +54,10 @@ no reference deviation. Last checked on 2026-12-19 with scikit-learn 1.10.0 by
   The `1e-8` input row-sum check is a separate validation rule.
 - Regression cores: `abs(actual - expected) <= 1e-10 * s + 1e-10 * abs(expected)`,
   with the positive unit scale `s` fixed before comparison.
-- Direct Sigmoid outputs: `1e-7` absolute. Direct isotonic values: `1e-10`
-  absolute plus `1e-10` relative.
+- Direct Sigmoid outputs: `1e-7` absolute.
+- Numeric isotonic postprocessing has no binding reference. Its contract tests
+  compare with hand-worked values at `1e-10` absolute plus `1e-10` relative;
+  this is no parity tolerance.
 - Shape, types, finiteness, names and class, fold and row identities are
   checked separately from every numerical tolerance.
 
@@ -115,7 +117,7 @@ Tests are in `tests/testthat` of the source package (installed with
 | Tailor logistic holdouts and ensembles | E | `test-tailor-holdout.R`, `test-tailor-logistic-contract.R`, `test-tailor-processes.R`, `test-tailor-boundary.R`, `test-multiclass-ensemble.R`; `examples/tailor-holdout.R`, `examples/multiclass-ensemble.R`. Python has no tidymodels postprocessing. |
 | Tailor multinomial holdouts and ensembles | E, L | `test-tailor-multiclass.R`, `test-tailor-multinomial-compositions.R`, `test-tailor-multiclass-processes.R`; `examples/tailor-multiclass-holdout.R`, `examples/multiclass-ensemble.R`. The P fit uses probably's fixed 100 `nnet::multinom()` iterations; weakly informative inputs can fail to converge, and the composition then fails completely with context (L, maintainer decision of 2026-10-04). |
 | Pairwise OvO postprocessing | E | `test-pairwise-postprocessing.R`, `test-pairwise-postprocessing-contract.R`, `test-pairwise-postprocessing-processes.R`; `examples/pairwise-postprocessing.R`. |
-| Regression Tailor linear and reference isotonic postprocessing | E, N | `test-tailor-regression.R`, `test-tailor-regression-processes.R`, `test-isotonic-regression.R`, `test-isotonic-regression-processes.R`, `test-regression-ensemble.R`, `test-regression-postprocessing-compositions.R`; `examples/tailor-regression-holdout.R`, `examples/isotonic-regression-holdout.R`, `examples/regression-ensemble.R`. Isotonic values follow the semantics of sklearn's `IsotonicRegression(out_of_bounds = "clip")` and are checked against hand-worked values; there is no stored Python fixture. |
+| Regression Tailor linear and numeric isotonic postprocessing | E | `test-tailor-regression.R`, `test-tailor-regression-processes.R`, `test-isotonic-regression.R`, `test-isotonic-regression-processes.R`, `test-regression-ensemble.R`, `test-regression-postprocessing-compositions.R`; `examples/tailor-regression-holdout.R`, `examples/isotonic-regression-holdout.R`, `examples/regression-ensemble.R`. Neither method has a binding reference (see the reference table), so there is no numerical parity statement. Isotonic values are designed like sklearn's `IsotonicRegression(out_of_bounds = "clip")` and are checked against hand-worked values, not against a stored Python fixture. |
 | The 80 fixed postprocessing compositions | E | `test-full-postprocessing.R`, `test-full-postprocessing-processes.R`; `examples/full-postprocessing.R`. Method x holdout/ensemble x Inductive/Cross x matched/full, each with native outer evaluation, last_fit and fresh RDS prediction. |
 | Grid and Bayes selection inside postprocessed B | E | `test-postprocessing-grid.R`, `test-postprocessing-grid-processes.R`, `test-postprocessing-bayes.R`, `test-postprocessing-bayes-processes.R`; `examples/postprocessing-grid.R`, `examples/postprocessing-bayes.R`. A targeted 20 + 20 case matrix (five methods x joint/two-stage), not every Cartesian combination of further options. |
 | Saved fits, fresh processes and workers | R | `test-integration-processes.R`, `test-schema-processes.R`, `test-binary-ensemble-processes.R`, `test-regression-ensemble-processes.R`, `test-multiclass-ensemble-processes.R`, `test-frozen-multiclass-processes.R`, `test-tuning-replay-grid-ovo.R`, `test-tuning-replay-bayes-ovr.R`; `examples/full-postprocessing.R`. Predict never refits; complete pre- and postprocessing state travels with the fit. |
