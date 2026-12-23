@@ -100,7 +100,7 @@ Tests are in `tests/testthat` of the source package (installed with
 
 | Capability | Statement | Evidence |
 | --- | --- | --- |
-| Binary Inductive VA endpoints and Log points | N, D | `test-venn-abers.R`, `test-binary-options-parity.R`, `test-randomized-parity.R`; `extdata/binary-options-*`, `extdata/randomized-*`; `examples/binary-options.R`. Native R `round()` controls ties at decimal boundaries, where NumPy can differ (D). |
+| Binary Inductive VA endpoints and Log points | N, D | `test-venn-abers.R`, `test-binary-options-parity.R`, `test-randomized-parity.R`, `test-binary-pav-oracle.R`; `extdata/binary-options-*`, `extdata/randomized-*`; `examples/binary-options.R`. The endpoints are also checked against an independent weighted-PAV oracle on small seeded calibration sets, with test scores on, one ulp beside and outside the knots. Native R `round()` controls ties at decimal boundaries, where NumPy can differ (D). |
 | Binary Cross VA aggregation | N, D | `test-cross-parity.R`, `test-cross-venn-abers.R`; `extdata/cross-*`; `examples/cross-venn-abers.R`. Stable log-space aggregation replaces the reference product merger, which can underflow; checked against exact reductions (D). |
 | Brier regularization, precision, class predictions and fold details | N, E, D | `test-binary-options.R`, `test-binary-options-parity.R`, `test-cross-venn-abers.R`; `extdata/binary-options-*`. Manual Brier selection is an R extension; its reference comes from the model-backed Python merger (E). |
 | Manual multiclass one-vs-one | N, D | `test-inductive-multiclass.R`; `extdata/ovo-*`; `examples/inductive-ovo.R`. A zero pair mass uses event probability 0.5 instead of dividing by zero (D). |
