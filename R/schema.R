@@ -130,7 +130,11 @@ venn_abers_encode <- function(data, schema) {
   required <- unname(schema$columns)
   if (!truth) required <- setdiff(required, schema$encoded_outcome)
   if (!all(required %in% names(data)) || any(!names(data) %in% schema$columns)) {
-    stop("Data must contain the schema's encoded columns (truth is required for fit).", call. = FALSE)
+    stop(if (truth) {
+      "Data must contain the schema's encoded columns, including the encoded outcome, and no others; encode it with venn_abers_encode(data, schema)."
+    } else {
+      "New data must contain the schema's encoded predictor columns and no others; encode it with venn_abers_encode(new_data, schema)."
+    }, call. = FALSE)
   }
   if (schema$mode == "regression" && schema$encoded_outcome %in% names(data)) {
     .validate_regression_vector(data[[schema$encoded_outcome]], schema$outcome)

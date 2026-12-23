@@ -26,6 +26,12 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "tune", "yardstic
             identical(state$class_levels, unname(schema$classes)),
             identical(venn_abers_details(fit, data)$prediction, prob),
             identical(decoded$probability[, 1], prob[[1]]))
+  # Raw data at prediction time names the encoder, not the fit-time truth rule.
+  for (raw in list(function() predict(fit, original, type = "prob"), function() venn_abers_details(fit, original))) {
+    message <- conditionMessage(tryCatch(raw(), error = identity))
+    assert_conditions(grepl("encoded predictor columns", message), grepl("venn_abers_encode(new_data, schema)", message, fixed = TRUE),
+              !grepl("fit", message))
+  }
   error(calibrated_workflow(base, outcome, schema = schema, event_level = "first"), "schema")
   error(calibrated_workflow(base, outcome, schema = schema, classification = "ovo"), "schema")
   error(calibrated_workflow(base, ".pred_class", schema = schema), "schema")
