@@ -1,5 +1,5 @@
 testthat::test_that("Tailor holdouts reproduce complete public workflows and the VA core", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(seq_len(160)), truth = factor(rep(c("yes", "no", "no", "yes"), 40)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -18,7 +18,7 @@ testthat::test_that("Tailor holdouts reproduce complete public workflows and the
 })
 
 testthat::test_that("Tailor cannot hide invalid base probabilities during fit or predict", {
-  for (pkg in c("workflows", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:160), truth = factor(rep(c("a", "b", "b", "a"), 40)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -39,7 +39,7 @@ testthat::test_that("Tailor cannot hide invalid base probabilities during fit or
 })
 
 testthat::test_that("only the requested, learned and converged Tailor method is accepted", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:160), truth = factor(rep(c("a", "b", "b", "a"), 40)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -61,15 +61,6 @@ testthat::test_that("only the requested, learned and converged Tailor method is 
   testthat::expect_error(calibrated_workflow(workflows::add_tailor(base, learned), "truth", postprocessing = post), "train|fit")
   constant <- d; constant$x <- 1
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth", seed = 24, postprocessing = post), constant), "P requires full design rank")
-  if (requireNamespace("nnet", quietly = TRUE)) {
-    failed_engine <- workflows::update_model(base,
-      parsnip::mlp(hidden_units = 2, epochs = 1, mode = "classification") |>
-        parsnip::set_engine("nnet", trace = FALSE))
-    # B convergence is not checked, as without postprocessing (#136).
-    testthat::expect_no_warning(unconverged <- generics::fit(calibrated_workflow(failed_engine, "truth", seed = 24,
-      postprocessing = post), d))
-    testthat::expect_s3_class(unconverged, "workflow")
-  }
   # Fault injection at the external probably boundary: finite predictions alone
   # must not hide absent calibration, a method switch, or failed convergence.
   original <- probably::cal_estimate_logistic
@@ -92,10 +83,19 @@ testthat::test_that("only the requested, learned and converged Tailor method is 
         "Inductive1 / Holdout1 tailor_logistic")
     }
   })
+
+  skip_if_no_packages("nnet")
+  failed_engine <- workflows::update_model(base,
+    parsnip::mlp(hidden_units = 2, epochs = 1, mode = "classification") |>
+      parsnip::set_engine("nnet", trace = FALSE))
+  # B convergence is not checked, as without postprocessing (#136).
+  testthat::expect_no_warning(unconverged <- generics::fit(calibrated_workflow(failed_engine, "truth", seed = 24,
+    postprocessing = post), d))
+  testthat::expect_s3_class(unconverged, "workflow")
 })
 
 testthat::test_that("both VA methods preserve Tailor predictions, options, plans and RNG", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:160), truth = factor(rep(c("a", "b", "b", "a"), 40)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -162,7 +162,7 @@ testthat::test_that("both VA methods preserve Tailor predictions, options, plans
 })
 
 testthat::test_that("P, C and prediction batches respect complete workflow learning boundaries", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:160), row_id = 1:160, truth = factor(rep(c("a", "b", "b", "a"), 40)))
   base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, d) |>
     recipes::step_normalize(x)) |> workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -223,7 +223,7 @@ testthat::test_that("P, C and prediction batches respect complete workflow learn
 })
 
 testthat::test_that("postprocessing rejects invalid requests and all local plans before learning", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:80), truth = factor(rep(c("a", "b"), 40)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))

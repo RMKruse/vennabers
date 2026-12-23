@@ -1,5 +1,5 @@
 testthat::test_that("Bayes postprocessing examples evaluate natively and predict from RDS in fresh R without learning", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "dials", "yardstick", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "dials", "yardstick", "nnet")
   example <- new.env()
   sys.source(system.file("examples", "postprocessing-bayes.R", package = "vennabers"), example)
   testthat::expect_named(example$cases, c("binary_sigmoid_joint", "pairwise_tailor_two_stage",
@@ -33,7 +33,7 @@ testthat::test_that("Bayes postprocessing examples evaluate natively and predict
 })
 
 testthat::test_that("outer parallel workers reproduce sequential Bayes postprocessing with failed candidates", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "dials", "yardstick", "future")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "dials", "yardstick", "future")
   run_vennabers_process(c(
     "Sys.setenv(OMP_NUM_THREADS = '1', OPENBLAS_NUM_THREADS = '1', MKL_NUM_THREADS = '1')",
     "d <- withr::with_seed(8, { x <- stats::rnorm(900, sd = 1.5); z <- sample(1:4, 900, TRUE); data.frame(x = x, z = z,",
@@ -67,7 +67,7 @@ testthat::test_that("outer parallel workers reproduce sequential Bayes postproce
 })
 
 testthat::test_that("postprocessed Bayes ensembles replay search, failure and cost histories on outer workers", {
-  for (pkg in c("tune", "dials", "yardstick", "future", "withr", "recipes", "rpart", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "dials", "yardstick", "future", "rpart", "tailor", "probably")
   source("helper-helpers.R")
   # z has four distinct values, so step_poly(z) fails for degree 4 in every B.
   # The space-filling initial points 1/1, 2/2, 3/1 and 4/2 (degree/depth)

@@ -1,5 +1,5 @@
 testthat::test_that("pair-local plans reject invalid bindings and class occupancy before learning", {
-  for (pkg in c("workflows", "rsample", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:180), truth = factor(rep(c("a", "b", "c"), 60)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -49,7 +49,7 @@ testthat::test_that("pair-local plans reject invalid bindings and class occupanc
 })
 
 testthat::test_that("pairwise complete paths preserve RNG and actual fit and prediction costs", {
-  for (pkg in c("workflows", "rsample", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:240), truth = factor(rep(c("a", "b", "c", "a"), 60)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -133,7 +133,7 @@ testthat::test_that("pairwise complete paths preserve RNG and actual fit and pre
 })
 
 testthat::test_that("pair-local B P C boundaries survive role and foreign-class mutations", {
-  for (pkg in c("workflows", "recipes", "rsample", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:180), truth = factor(rep(c("a", "b", "c"), 60)))
   base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, d) |> recipes::step_normalize(x)) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -183,7 +183,7 @@ testthat::test_that("pair-local B P C boundaries survive role and foreign-class 
 })
 
 testthat::test_that("incomplete or failed class pairs never yield a global prediction", {
-  for (pkg in c("workflows", "rsample", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:240), truth = factor(rep(c("a", "b", "c", "a"), 60)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))

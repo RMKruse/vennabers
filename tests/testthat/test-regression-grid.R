@@ -1,5 +1,5 @@
 testthat::test_that("regression model grids use local numeric predictions and RMSE", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- data.frame(x = seq(-2, 2, length.out = 80))
   data$truth <- data$x^2 + sin(seq_len(nrow(data))) / 10
   base <- workflows::workflow() |>
@@ -32,7 +32,7 @@ testthat::test_that("regression model grids use local numeric predictions and RM
 })
 
 testthat::test_that("regression moderation grids validate options before fitting", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))
   config <- list(strategy = "joint", selection_prop = .5,
@@ -71,7 +71,7 @@ testthat::test_that("regression moderation grids validate options before fitting
 })
 
 testthat::test_that("regression grids preserve scales and zero targets with explicit unequal folds", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- data.frame(x = sin(seq_len(80) / 7))
   unit_truth <- 3 * data$x + cos(seq_len(nrow(data)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
@@ -112,7 +112,7 @@ testthat::test_that("regression grids preserve scales and zero targets with expl
 })
 
 testthat::test_that("regression grids reconstruct IVAR/CVAR across strategies and model paths", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- data.frame(x = sin(seq_len(240) / 7))
   data$truth <- data$x^2 + cos(seq_len(nrow(data))) / 5
   base <- workflows::workflow() |>
@@ -193,7 +193,7 @@ testthat::test_that("regression grids reconstruct IVAR/CVAR across strategies an
 })
 
 testthat::test_that("moderation grids retain S/F roles and reject locally invalid candidates", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- data.frame(x = sin(seq_len(120) / 7))
   data$truth <- 3 * data$x + cos(seq_len(nrow(data)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
@@ -233,7 +233,7 @@ testthat::test_that("moderation grids retain S/F roles and reject locally invali
 })
 
 testthat::test_that("regression candidate failures and report errors remain isolated", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   audit <- new.env()
   audit$fits <- list()
   numeric_fit <- function(x, y, variant) {
@@ -292,7 +292,7 @@ testthat::test_that("regression candidate failures and report errors remain isol
 })
 
 testthat::test_that("regression selection stays inside outer training and survives native evaluation", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   withr::local_seed(9)
   data <- data.frame(x = sin(seq_len(160) / 7))
   data$truth <- 3 * data$x + cos(seq_len(nrow(data)))
@@ -378,7 +378,7 @@ testthat::test_that("regression selection stays inside outer training and surviv
 })
 
 testthat::test_that("Grid and Bayes searches exclude S and each fold's held calibration rows", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- withr::with_seed(84, data.frame(x = stats::rnorm(480), truth = stats::rnorm(480)))
   base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, data) |>
     recipes::step_normalize(x) |> recipes::step_poly(x, degree = tune::tune("degree"))) |>
@@ -455,7 +455,7 @@ testthat::test_that("Grid and Bayes searches exclude S and each fold's held cali
 })
 
 testthat::test_that("moderation metadata cannot overwrite regression outcome names", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   for (search in c("grid", "bayes")) for (option in c("m", "epsilon")) {
     data <- data.frame(x = sin(seq_len(120) / 7))
     data[[option]] <- 3 * data$x + cos(seq_len(nrow(data)))

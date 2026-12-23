@@ -1,10 +1,9 @@
-testthat::test_that("full-multiclass-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-packages <- c("parsnip", "workflows", "rsample", "recipes", "nnet")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("full-multiclass-workflow", {
+  skip_if_no_integration("nnet")
   data <- iris
   names(data)[5L] <- "truth"
   base <- workflows::workflow() |> workflows::add_formula(truth ~ .) |>
@@ -27,9 +26,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
     expected <- predict(source$calibrator, input)
     stopifnot(max(abs(as.matrix(predict(full, data, type = "prob")) - expected)) <= 1e-10)
   }
-}
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   close <- function(actual, expected) stopifnot(identical(dim(actual), dim(expected)),
     all(is.finite(actual)), all(abs(actual - expected) <= 1e-10))
   error <- function(expr, text = "") {
@@ -225,9 +222,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
     }
   }
   cat("Shared full-model binary-component maximum absolute error:", maximum_error, "\n")
-}
 
-if (exists("shared_fit")) {
   before <- length(audit$fits)
   for (bad in list(NULL, "s", "SHARED", NA_character_, c("shared", "shared"), TRUE)) {
     for (classification in c("ovo", "ovr")) error(calibrated_workflow(base, "truth",
@@ -295,9 +290,8 @@ if (exists("shared_fit")) {
     for (loss in c("log", "brier")) stopifnot(all(predict(fit, tied, type = "prob", loss = loss) == .5),
       all(predict(fit, tied, type = "class", loss = loss)$.pred_class == "z"))
   }
-}
 
-if (exists("shared_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
   check <- example$check_evaluation
@@ -410,7 +404,6 @@ if (exists("shared_fit") && all(vapply(c("tune", "yardstick"), requireNamespace,
       }
     }
   }
-}
 
   testthat::expect_true(TRUE)
 })

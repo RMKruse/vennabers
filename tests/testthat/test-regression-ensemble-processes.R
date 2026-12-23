@@ -1,5 +1,5 @@
 testthat::test_that("numeric ensembles survive native evaluation and fresh R without learning", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "yardstick")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "regression-ensemble.R", package = "vennabers"), example)
   testthat::expect_length(example$cases, 4L)

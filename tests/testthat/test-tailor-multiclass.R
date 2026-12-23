@@ -1,5 +1,5 @@
 testthat::test_that("shared Tailor holdouts preserve public workflows and multiclass VA", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   calls <- new.env(); calls$workflow <- calls$tailor <- 0L
   original_workflow <- getS3method("predict", "workflow", envir = asNamespace("workflows"))
   original_tailor <- getS3method("predict", "tailor", envir = asNamespace("tailor"))
@@ -86,7 +86,7 @@ testthat::test_that("shared Tailor holdouts preserve public workflows and multic
 })
 
 testthat::test_that("multiclass Tailor rejects incompatible methods, plans and failed fits", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   d <- withr::with_seed(123, {
     truth <- factor(rep(c("z", "a", "b"), 80), levels = c("z", "a", "b"))
     data.frame(x = rnorm(240, sd = 2) + c(-1, 1, -1, 1)[truth],
@@ -183,7 +183,7 @@ testthat::test_that("multiclass Tailor rejects incompatible methods, plans and f
 })
 
 testthat::test_that("multiclass P and C mutations preserve the appropriate learned state", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   for (k in 2:4) {
     d <- withr::with_seed(123, {
       truth <- factor(rep(letters[seq_len(k)], length.out = 240))
@@ -233,7 +233,7 @@ testthat::test_that("multiclass P and C mutations preserve the appropriate learn
 })
 
 testthat::test_that("missing Cross C classes follow VA rules independently of B and P", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   d <- withr::with_seed(123, {
     truth <- factor(rep(c("z", "a", "b"), 80), levels = c("z", "a", "b"))
     data.frame(x = rnorm(240, sd = 2) + c(-1, 1, -1)[truth],

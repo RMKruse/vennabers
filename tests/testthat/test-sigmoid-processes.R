@@ -1,11 +1,11 @@
 testthat::test_that("Sigmoid holdouts produce complete native outer results", {
-  for (pkg in c("tune", "yardstick", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "yardstick")
   source(system.file("examples", "sigmoid-holdout.R", package = "vennabers"), local = new.env())
   testthat::expect_true(TRUE)
 })
 
 testthat::test_that("Sigmoid schemas and full predictive state survive fresh R without learning", {
-  for (pkg in c("workflows", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration()
   original <- data.frame(x = sin(1:160), truth = factor(rep(c("a b", "a.b", "a.b", "a b"), 40)))
   names(original) <- c("input value", ".pred_class")
   schema <- venn_abers_schema(original, ".pred_class", event_level = "second")
@@ -51,7 +51,7 @@ testthat::test_that("Sigmoid schemas and full predictive state survive fresh R w
 })
 
 testthat::test_that("GLM-link Sigmoid completes all 16 fixed compositions natively, layer by layer and from RDS", {
-  for (pkg in c("workflows", "recipes", "rsample", "tune", "yardstick")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "yardstick")
   checker <- new.env()
   sys.source(system.file("examples", "check-encoded-evaluation.R", package = "vennabers"), checker)
   cl <- factor(rep(c("a", "b", "c"), length.out = 480))
@@ -214,7 +214,7 @@ testthat::test_that("GLM-link Sigmoid completes all 16 fixed compositions native
   for (key in names(records)) records[[key]]$expected <- snapshot(records[[key]]$fit, records[[key]]$new)
   saved <- tempfile(fileext = ".rds")
   on.exit(unlink(saved), add = TRUE)
-  workers <- worker_replay_available()
+  workers <- packages_available("future")
   saveRDS(list(records = records, snapshot = snapshot, replay = if (workers) replay), saved)
   guarded <- c(workflows = "fit.workflow", stats = "optim", stats = "glm.fit", recipes = "prep.recipe",
     rsample = "initial_split", rsample = "vfold_cv")
@@ -228,4 +228,5 @@ testthat::test_that("GLM-link Sigmoid completes all 16 fixed compositions native
     if (workers) worker_replay("yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)",
       c("vennabers", "stats"), guarded)
   ))
+  skip_if_no_packages("future")
 })

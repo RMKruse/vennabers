@@ -1,7 +1,7 @@
-testthat::test_that("schema-resampling", {
 library(vennabers)
-if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("schema-resampling", {
+  skip_if_no_integration("tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "encoded-binary.R", package = "vennabers"), example)
   check <- example$check_encoded_evaluation
@@ -98,7 +98,6 @@ if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes"),
       error(check(bad, outer, schema))
     }
   }
-}
 
   testthat::expect_true(TRUE)
 })

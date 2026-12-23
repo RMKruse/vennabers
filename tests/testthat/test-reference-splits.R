@@ -1,9 +1,9 @@
-testthat::test_that("reference-splits", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "nnet", "withr", "tune", "yardstick"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("reference-splits", {
+  skip_if_no_integration("nnet", "tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "reference-splits.R", package = "vennabers"), example)
   ordered <- example$ordered_holdout
@@ -262,7 +262,6 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "nnet", "withr", 
     '            identical(predict(refit, entry$assessment, type = type), entry$prediction))',
     '}'))
   unlink(payload)
-}
 
   testthat::expect_true(TRUE)
 })

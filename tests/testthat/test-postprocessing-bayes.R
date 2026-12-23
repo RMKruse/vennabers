@@ -59,7 +59,7 @@ local_searches <- function(selection) {
 }
 
 testthat::test_that("local Bayes stays inside B, keeps P/C out and repeats no search inside candidates", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- bayes_binary_data(360L)
   base <- bayes_tuned_base(d)
   post <- list(method = "tailor_logistic", strategy = "holdout", splits = bayes_positional_holdout)
@@ -106,7 +106,7 @@ testthat::test_that("local Bayes stays inside B, keeps P/C out and repeats no se
 })
 
 testthat::test_that("mutating an inner pair's P leaves its own B search unchanged", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- bayes_binary_data(480L)
   base <- bayes_tuned_base(d)
   post <- list(method = "tailor_logistic", strategy = "ensemble", splits = bayes_positional_ensemble)
@@ -128,7 +128,7 @@ testthat::test_that("mutating an inner pair's P leaves its own B search unchange
 })
 
 testthat::test_that("a failure in one inner pair excludes the whole candidate from selection and the next GP", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- bayes_binary_data()
   base <- bayes_tuned_base(d)
   fit_postprocessing_pair <- .fit_postprocessing_pair
@@ -214,7 +214,7 @@ testthat::test_that("a failure in one inner pair excludes the whole candidate fr
 })
 
 testthat::test_that("failed and repeated proposals spend budget; time limits apply between steps", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- bayes_binary_data(360L)
   base <- bayes_tuned_base(d)
   post <- list(method = "tailor_logistic", strategy = "holdout", prop = .3)
@@ -266,7 +266,7 @@ testthat::test_that("failed and repeated proposals spend budget; time limits app
 })
 
 testthat::test_that("postprocessing Bayes covers Cross, full and both strategies with reconstructable costs", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- bayes_binary_data(800L)
   base <- bayes_tuned_base(d)
   for (strategy in c("two_stage", "joint")) for (kind in c("holdout", "ensemble")) for (model in c("matched", "full")) {
@@ -319,7 +319,7 @@ bayes_multiclass_data <- function(n = 900L) {
 }
 
 testthat::test_that("pairwise Bayes with postprocessing searches in every local pair B", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- bayes_multiclass_data()[c("row_id", "x", "truth")]
   base <- bayes_tuned_base(d)
   post <- list(method = "tailor_logistic", strategy = "ensemble", v = 2)
@@ -351,7 +351,7 @@ testthat::test_that("pairwise Bayes with postprocessing searches in every local 
 })
 
 testthat::test_that("shared multiclass Bayes option selection keeps S out of every local B and P", {
-  for (pkg in c("tune", "tailor", "probably", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably", "nnet")
   d <- bayes_multiclass_data(2400L)
   base <- bayes_tuned_base(d, parsnip::multinom_reg(penalty = .1) |> parsnip::set_engine("nnet", trace = FALSE, maxit = 1000))
   loss <- dials::parameters(dials::new_qual_param(type = "character", values = c("log", "brier"), label = c(va_loss = "Loss")))
@@ -379,7 +379,7 @@ testthat::test_that("shared multiclass Bayes option selection keeps S out of eve
 })
 
 testthat::test_that("regression Bayes chooses inside B for isotonic and linear Tailor", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- withr::with_seed(8, {
     x <- rnorm(400)
     data.frame(row_id = seq_len(400), x = x, truth = 3 + x - .5 * x^2 + rnorm(400, sd = .5))
@@ -404,7 +404,7 @@ testthat::test_that("regression Bayes chooses inside B for isotonic and linear T
 })
 
 testthat::test_that("a failed final composition fit after Bayes has no fallback candidate", {
-  for (pkg in c("tune", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "tailor", "probably")
   d <- bayes_binary_data(240L)
   base <- bayes_tuned_base(d)
   fit_method <- getS3method("fit", "workflow", envir = asNamespace("generics"))
@@ -439,7 +439,7 @@ bayes_tied_metric <- function() yardstick::new_numeric_metric(function(data, tru
 }, direction = "minimize")
 
 testthat::test_that("postprocessed Bayes searches keep S, P and C out with learned recipes and own full searches", {
-  for (pkg in c("tune", "dials", "yardstick", "recipes", "rpart")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "dials", "yardstick", "rpart")
   d <- withr::with_seed(84, data.frame(x = rnorm(480), truth = rnorm(480)))
   base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, d) |>
     recipes::step_normalize(x) |> recipes::step_poly(x, degree = tune::tune("degree"))) |>
@@ -525,7 +525,7 @@ testthat::test_that("postprocessed Bayes searches keep S, P and C out with learn
 })
 
 testthat::test_that("Bayes excludes incomplete candidates and joint inner ensembles from selection and the GP", {
-  for (pkg in c("tune", "dials", "yardstick", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "dials", "yardstick")
   d <- withr::with_seed(8, data.frame(x = rnorm(240), z = rep(1:3, 80), truth = rnorm(240)))
   # Initial points are degrees 3, 1, 2. With three distinct z values degree 3
   # cannot be fitted on z in any inner B; on x it fits, but its public
@@ -576,7 +576,7 @@ testthat::test_that("Bayes excludes incomplete candidates and joint inner ensemb
 })
 
 testthat::test_that("joint Bayes with inner pairs spends budget on failed proposals and keeps global IDs", {
-  for (pkg in c("tune", "dials", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "dials")
   # z has four distinct values: every composition with degree >= 4 fails in
   # an inner pair, whether it is an initial point or a GP proposal.
   d <- withr::with_seed(8, {
@@ -631,7 +631,7 @@ testthat::test_that("joint Bayes with inner pairs spends budget on failed propos
 })
 
 testthat::test_that("local Bayes searches stay sequential and in-process under an active parallel plan", {
-  for (pkg in c("tune", "dials", "recipes", "future")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "dials", "future")
   d <- withr::with_seed(8, data.frame(x = rnorm(240), truth = rnorm(240)))
   base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, d) |>
     recipes::step_poly(x, degree = tune::tune("degree"))) |> workflows::add_model(parsnip::linear_reg(engine = "lm"))

@@ -1,8 +1,7 @@
 testthat::test_that("frozen-tailor-adjustments", {
 library(vennabers)
 
-packages <- c("parsnip", "workflows", "tailor", "probably", "generics")
-testthat::skip_if_not(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)))
+skip_if_no_integration("tailor", "probably")
 
 set.seed(135)
 data <- data.frame(x = rnorm(300), z = rnorm(300))

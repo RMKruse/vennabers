@@ -1,20 +1,21 @@
-testthat::test_that("integration-processes", {
 # Each process loads the installed copy under test itself; startup files cannot mask load order.
 run_process <- function(code, libraries = .libPaths()) {
   run_vennabers_process(code, libraries = libraries, attach = FALSE)
 }
-run_process(c(
-  'stopifnot(!"parsnip" %in% loadedNamespaces())',
-  'loadNamespace("vennabers")',
-  'stopifnot(!"parsnip" %in% loadedNamespaces())',
-  'stopifnot(nrow(predict(vennabers::venn_abers(c(FALSE, TRUE), c(.1, .9)), .5)) == 1L)',
-  'stopifnot(is.double(predict(vennabers::venn_abers_regression(1:3, 1:3), 2)$prediction))',
-  'stopifnot(!"parsnip" %in% loadedNamespaces())'
-), libraries = .Library)
 
-for (method in c("inductive", "cross")) {
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "rlang", "tibble", "withr", "generics", "tidyselect"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("loading and using the core never loads parsnip", {
+  run_process(c(
+    'stopifnot(!"parsnip" %in% loadedNamespaces())',
+    'loadNamespace("vennabers")',
+    'stopifnot(!"parsnip" %in% loadedNamespaces())',
+    'stopifnot(nrow(predict(vennabers::venn_abers(c(FALSE, TRUE), c(.1, .9)), .5)) == 1L)',
+    'stopifnot(is.double(predict(vennabers::venn_abers_regression(1:3, 1:3), 2)$prediction))',
+    'stopifnot(!"parsnip" %in% loadedNamespaces())'
+  ), libraries = .Library)
+})
+
+for (method in c("inductive", "cross")) testthat::test_that(paste("processes register, fit and restore in either load order:", method), {
+  skip_if_no_integration()
   construction <- c(
     paste0("method <- ", deparse(method)),
     'data <- data.frame(x = sin(1:80), truth = factor(rep(c("yes", "no", "no", "yes"), 20)))',
@@ -41,10 +42,10 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "rlang", "tibble"
     'error <- tryCatch(loadNamespace("vennabers"), error = identity)',
     'stopifnot(inherits(error, "error"), grepl("foreign", conditionMessage(error)), identical(before, parsnip::get_fit("vennabers")))'
   ))
-}
+})
 
-if (all(vapply(c("tune", "yardstick", "future", "rsample", "workflows"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+for (method in c("inductive", "cross")) testthat::test_that(paste("local plans replay on outer workers:", method), {
+  skip_if_no_integration("tune", "yardstick", "future")
   payload <- tempfile(fileext = ".rds")
   run_process(c(
     paste0("method <- ", deparse(method)),
@@ -77,11 +78,10 @@ if (all(vapply(c("tune", "yardstick", "future", "rsample", "workflows"),
     'future::plan(future::sequential)'
   ))
   unlink(payload)
-}
-}
+})
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "nnet"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("multiclass fits restore in fresh processes", {
+  skip_if_no_integration("nnet")
   for (method in c("inductive", "cross")) for (classification in c("ovo", "ovr")) for (k in 2:4) {
     payload <- tempfile(fileext = ".rds")
     run_process(c(
@@ -103,10 +103,10 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "nnet"),
       'stopifnot(identical(saved$expected, saved$outputs(saved$fit, saved$new)), identical(saved$empty, saved$outputs(saved$fit, saved$new[0, ])))'))
     unlink(payload)
   }
-}
+})
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "nnet", "tune", "yardstick", "future"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("cross multiclass fits replay on outer workers", {
+  skip_if_no_integration("nnet", "tune", "yardstick", "future")
   for (classification in c("ovo", "ovr")) {
     run_process(c(
       'loadNamespace("vennabers")',
@@ -134,10 +134,10 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "nnet", "tune", "yardstick",
       'future::plan(future::sequential)'
     ))
   }
-}
+})
 
-if (all(vapply(c("parsnip", "workflows", "recipes", "tune", "yardstick", "future", "rsample"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("regression fits restore in fresh processes and replay on outer workers", {
+  skip_if_no_integration("tune", "yardstick", "future")
   for (method in c("inductive", "cross")) {
     construction <- c(
       paste0("method <- ", deparse(method)),
@@ -181,7 +181,4 @@ if (all(vapply(c("parsnip", "workflows", "recipes", "tune", "yardstick", "future
       'future::plan(future::sequential)'
     ))
   }
-}
-
-  testthat::expect_true(TRUE)
 })

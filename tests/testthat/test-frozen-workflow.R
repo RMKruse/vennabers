@@ -1,10 +1,8 @@
-testthat::test_that("frozen-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 
-packages <- c("parsnip", "workflows", "hardhat", "rsample", "recipes",
-              "rlang", "tibble", "withr", "generics", "tidyselect")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("frozen-workflow", {
+  skip_if_no_integration()
   set.seed(903)
   data <- data.frame(x = rnorm(240), z = rnorm(240))
   data$truth <- factor(ifelse(runif(240) < plogis(data$x), "yes", "no"),
@@ -31,7 +29,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
             identical(original, fitted$models[[1L]]),
             !inherits(fitted, "workflow"), !inherits(fitted, "model_spec"))
 
-  if (all(vapply(c("tailor", "probably"), requireNamespace, logical(1), quietly = TRUE))) {
+  if (packages_available("tailor", "probably")) {
     post_base <- workflows::add_tailor(base, tailor::tailor() |>
       tailor::adjust_probability_calibration(method = "logistic", smooth = FALSE))
     post_frozen <- generics::fit(post_base, training, data_calibration = data[101:140, ])
@@ -231,7 +229,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
     expect_error(venn_abers_details(reference_fit, bad), "x")
   }
   expect_error(generics::fit(reference_fit, training), "fit")
-})
 
+  skip_if_no_packages("tailor", "probably")
   testthat::expect_true(TRUE)
 })

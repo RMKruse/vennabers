@@ -1,5 +1,5 @@
 testthat::test_that("outer identity audit requires exact (id, id2, .row, .config) coverage", {
-  for (pkg in c("tune", "yardstick", "rsample", "workflows", "parsnip", "withr", "tibble")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "yardstick")
   checker <- new.env()
   sys.source(system.file("examples", "check-encoded-evaluation.R", package = "vennabers"), checker)
   d <- withr::with_seed(1, data.frame(x = stats::rnorm(60), truth = factor(rep(c("a", "b"), 30))))

@@ -1,11 +1,11 @@
 testthat::test_that("Binary ensembles produce complete native outer results", {
-  for (pkg in c("tune", "yardstick", "recipes", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "yardstick", "tailor", "probably")
   source(system.file("examples", "binary-ensemble.R", package = "vennabers"), local = new.env())
   testthat::expect_true(TRUE)
 })
 
 testthat::test_that("Ensemble schemas and full predictive state survive fresh R without learning", {
-  for (pkg in c("workflows", "recipes", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   original <- data.frame(x = sin(1:160), truth = factor(rep(c("a b", "a.b", "a.b", "a b"), 40)))
   names(original) <- c("input value", ".pred_class")
   schema <- venn_abers_schema(original, ".pred_class", event_level = "second")

@@ -39,7 +39,7 @@ testthat::test_that("sigmoid and isotonic compositions delegate hardhat extracto
 })
 
 testthat::test_that("inner ensembles stop every hardhat extractor and name the inner workflows", {
-  skip_if_no_integration()
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:160), truth = factor(rep(c("a", "b", "b", "a"), 40)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))

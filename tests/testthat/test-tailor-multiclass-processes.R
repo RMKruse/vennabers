@@ -1,5 +1,5 @@
 testthat::test_that("multiclass Tailor survives native evaluation and fresh R without learning", {
-  for (pkg in c("tailor", "probably", "recipes", "nnet", "tune", "yardstick")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet", "tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "tailor-multiclass-holdout.R", package = "vennabers"), example)
   snapshot <- function(fit, new, schema) lapply(c("log", "brier"), function(loss) {

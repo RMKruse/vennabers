@@ -1,9 +1,9 @@
-testthat::test_that("schema-multiclass-regression", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("schema-multiclass-regression", {
+  skip_if_no_integration()
   error <- function(expr, pattern = "") {
     e <- tryCatch(force(expr), error = identity)
     stopifnot(inherits(e, "error"), grepl(pattern, conditionMessage(e)))
@@ -134,8 +134,7 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
       }
     }
   }
-}
-if (exists("encoded_fit")) {
+
   outcomes <- c(".pred", ".pred_class", ".row", ".config", "id", "id2", ".pred_vaL0001", "a b")
   for (i in seq_along(outcomes)) for (method in c("inductive", "cross")) {
     original <- data.frame(x = sin(1:60), row = 1:60, y = 3 + sin(1:60) + cos(1:60))
@@ -227,8 +226,7 @@ if (exists("encoded_fit")) {
       method = method, splits = local_calibration_splits(list(plan), names(data))), data)
     stopifnot(identical(venn_abers_details(fit, data), venn_abers_details(explicit, data)))
   }
-}
-if (exists("encoded_fit")) {
+
   for (classification in c("ovo", "ovr")) {
     raw <- data.frame(p = rep(.2, 60), q = rep(.3, 60), r = rep(.5, 60),
                       y = factor(rep(c("class", ".pred_yes", "vaL0001"), 20)))
@@ -264,7 +262,6 @@ if (exists("encoded_fit")) {
   error(generics::fit(calibrated_workflow(base, schema$encoded_outcome, schema = schema, method = "cross",
     splits = rsample::manual_rset(plans, c("valid", "invalid"))), data), "invalid calibration size 2")
   stopifnot(fits == before)
-}
 
   testthat::expect_true(TRUE)
 })

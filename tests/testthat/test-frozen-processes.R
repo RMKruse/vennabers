@@ -1,10 +1,8 @@
-testthat::test_that("frozen-processes", {
 library(vennabers)
 
-packages <- c("workflows", "parsnip", "recipes", "rsample", "hardhat", "rlang",
-              "tibble", "withr", "generics", "tidyselect")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
-  post_available <- all(vapply(c("tailor", "probably"), requireNamespace, logical(1), quietly = TRUE))
+testthat::test_that("frozen-processes", {
+  skip_if_no_integration()
+  post_available <- packages_available("tailor", "probably")
   for (post in if (post_available) c(FALSE, TRUE) else FALSE) {
     path <- tempfile(fileext = ".rds")
     on.exit(unlink(path), add = TRUE)
@@ -42,7 +40,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
     ))
     unlink(path)
   }
-})
 
+  skip_if_no_packages("tailor", "probably")
   testthat::expect_true(TRUE)
 })

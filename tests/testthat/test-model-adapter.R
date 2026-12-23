@@ -179,16 +179,16 @@ testthat::test_that("adapters keep the local seed, frozen adoption, outer resamp
 
   # Outer resamples refit the whole calibrated adapter workflow per analysis set.
   model <- calibrated_workflow(adapter_base(adapter_glm(), d$train), "truth", seed = 42)
-  if (requireNamespace("tune", quietly = TRUE) && requireNamespace("yardstick", quietly = TRUE)) {
-    outer <- withr::with_seed(3, rsample::vfold_cv(d$train, v = 2))
-    run <- function(workflow) tune::collect_predictions(tune::fit_resamples(workflow, outer,
-      metrics = yardstick::metric_set(yardstick::mn_log_loss), control = tune::control_resamples(save_pred = TRUE)))
-    testthat::expect_equal(run(model), run(calibrated_workflow(native, "truth", seed = 42)))
-  }
 
   # The saved fit carries its callbacks and fitted states.
   fit <- generics::fit(model, d$train)
   restored <- unserialize(serialize(fit, NULL))
   testthat::expect_identical(predict(restored, d$new, type = "prob"), predict(fit, d$new, type = "prob"))
   testthat::expect_identical(venn_abers_details(restored, d$new), venn_abers_details(fit, d$new))
+
+  skip_if_no_packages("tune", "yardstick")
+  outer <- withr::with_seed(3, rsample::vfold_cv(d$train, v = 2))
+  run <- function(workflow) tune::collect_predictions(tune::fit_resamples(workflow, outer,
+    metrics = yardstick::metric_set(yardstick::mn_log_loss), control = tune::control_resamples(save_pred = TRUE)))
+  testthat::expect_equal(run(model), run(calibrated_workflow(native, "truth", seed = 42)))
 })

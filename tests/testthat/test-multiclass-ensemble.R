@@ -22,7 +22,7 @@ ensemble_multiclass_plan <- function(data) {
 ensemble_multiclass_unseen <- function(data) data[c("x", "z", "w")] + .01
 
 testthat::test_that("shared ensembles average vectors before binary VA and multiclass merging", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   for (k in 2:4) {
     d <- ensemble_multiclass_data(k); base <- ensemble_multiclass_base(d)
     unseen <- ensemble_multiclass_unseen(d)
@@ -97,7 +97,7 @@ testthat::test_that("shared ensembles average vectors before binary VA and multi
 })
 
 testthat::test_that("shared ensembles count complete fits and predictions and align every pair", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   original_fit <- getS3method("fit", "workflow", envir = asNamespace("generics"))
   original_predict <- getS3method("predict", "workflow", envir = asNamespace("stats"))
   original_tailor <- getS3method("predict", "tailor", envir = asNamespace("stats"))
@@ -166,7 +166,7 @@ testthat::test_that("shared ensembles count complete fits and predictions and al
 })
 
 testthat::test_that("every shared inner pair enforces class, size, rank and convergence rules", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   d <- ensemble_multiclass_data(); base <- ensemble_multiclass_base(d)
   va <- function(data) rsample::make_splits(list(analysis = 1:180, assessment = 181:240), data)
   post <- list(method = "tailor_multinomial", strategy = "ensemble", splits = ensemble_multiclass_plan)
@@ -212,7 +212,7 @@ testthat::test_that("every shared inner pair enforces class, size, rank and conv
 })
 
 testthat::test_that("shared inner B P and C mutations respect each local learning boundary", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   d <- ensemble_multiclass_data(); base <- ensemble_multiclass_base(d)
   for (method in c("inductive", "cross")) for (classification in c("ovo", "ovr")) {
     va <- function(data) {

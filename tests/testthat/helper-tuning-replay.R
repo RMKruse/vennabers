@@ -44,7 +44,7 @@ postprocessing_replay_snapshot <- function(fit, new, schema = NULL) {
 
 # Shared checks for the independently scheduled search/domain replay tests.
 check_tuning_replay <- function(search, domain) {
-  for (pkg in c("tune", "yardstick", "future", "recipes", "rpart")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "yardstick", "future", "rpart")
   source("helper-helpers.R")
   snapshot <- function(fit, new, schema = NULL) {
     tuning <- venn_abers_tuning(fit)

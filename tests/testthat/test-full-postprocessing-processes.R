@@ -1,5 +1,5 @@
 testthat::test_that("all 80 fixed compositions preserve calibration and survive native evaluation and RDS", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "yardstick", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick", "nnet")
   example <- new.env()
   sys.source(system.file("examples", "full-postprocessing.R", package = "vennabers"), example)
   testthat::expect_length(example$cases, 80L)

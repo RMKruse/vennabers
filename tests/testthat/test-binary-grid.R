@@ -29,7 +29,7 @@ testthat::test_that("binary grid resolves a local model choice and predicts", {
                              selected$chosen)
   testthat::expect_equal(predict(repeated, data, type = "prob"),
                          predict(fitted, data, type = "prob"))
-  skip_if_no_integration("dials")
+  skip_if_no_integration("tune")
   config$model$grid <- 2L
   config$model$param_info <- dials::parameters(dials::new_quant_param(
     type = "integer", range = c(1L, 2L), inclusive = c(TRUE, TRUE),

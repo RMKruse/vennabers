@@ -6,7 +6,7 @@ testthat::test_that("a fresh process and its future worker load the vennabers un
     list(version = format(packageVersion("vennabers")),
          functions = vapply(names, function(name) paste(deparse(get(name, ns)), collapse = "\n"), ""))
   }
-  worker <- requireNamespace("future", quietly = TRUE)
+  worker <- packages_available("future")
   path <- tempfile(fileext = ".rds")
   on.exit(unlink(path), add = TRUE)
   run_vennabers_process(c(
@@ -19,7 +19,8 @@ testthat::test_that("a fresh process and its future worker load the vennabers un
   found <- readRDS(path)
   expected <- fingerprint()
   testthat::expect_identical(found$process, expected)
-  if (worker) testthat::expect_identical(found$worker, expected)
+  skip_if_no_packages("future")
+  testthat::expect_identical(found$worker, expected)
 })
 
 testthat::test_that("a fresh process reports its failure output and receives its arguments", {

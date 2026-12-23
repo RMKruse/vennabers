@@ -13,12 +13,12 @@ testthat::test_that("isotonic rejects incompatible methods and undersized P befo
   testthat::expect_error(generics::fit(calibrated_workflow(classified, "group",
     postprocessing = list(method = "isotonic_numeric", strategy = "holdout", prop = .3)),
     transform(d, group = factor(rep(c("a", "b"), 12)))), "isotonic_numeric.*model classes require")
-  if (requireNamespace("tailor", quietly = TRUE) && requireNamespace("probably", quietly = TRUE)) {
-    with_post <- workflows::add_tailor(base, tailor::tailor() |>
-      tailor::adjust_numeric_calibration(method = "linear", smooth = FALSE))
-    testthat::expect_error(calibrated_workflow(with_post, "truth",
-      postprocessing = post), "isotonic_numeric requires a base workflow without a postprocessor")
-  }
+
+  skip_if_no_packages("tailor", "probably")
+  with_post <- workflows::add_tailor(base, tailor::tailor() |>
+    tailor::adjust_numeric_calibration(method = "linear", smooth = FALSE))
+  testthat::expect_error(calibrated_workflow(with_post, "truth",
+    postprocessing = post), "isotonic_numeric requires a base workflow without a postprocessor")
 })
 
 testthat::test_that("isotonic B, P and C learning roles remain separate", {

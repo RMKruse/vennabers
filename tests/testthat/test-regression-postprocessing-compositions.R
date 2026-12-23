@@ -18,7 +18,7 @@ regression_composition_spec <- function(base, cell, splits = NULL) {
 }
 
 testthat::test_that("16 numeric compositions preserve public postprocessors, VA layers and actual costs", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   audit <- new.env(); audit$fits <- audit$posts <- audit$predictions <- audit$tailor <- 0L
   original_fit <- getS3method("fit", "workflow", envir = asNamespace("generics"))
   original_predict <- getS3method("predict", "workflow", envir = asNamespace("stats"))
@@ -145,7 +145,7 @@ testthat::test_that("16 numeric compositions preserve public postprocessors, VA 
 })
 
 testthat::test_that("full numeric compositions relearn F from C while excluding C from its source learning", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- regression_composition_data(); base <- regression_composition_base(d)
   held <- list(73:96, 1:36, 37:72)
   learned <- function(state) {
@@ -183,7 +183,7 @@ testthat::test_that("full numeric compositions relearn F from C while excluding 
 })
 
 testthat::test_that("isotonic holdouts keep predictor and truth mutations within B P and C roles", {
-  for (pkg in c("workflows", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration()
   d <- regression_composition_data(); base <- regression_composition_base(d)
   for (method in c("inductive", "cross")) {
     va <- function(data) {
@@ -214,7 +214,7 @@ testthat::test_that("isotonic holdouts keep predictor and truth mutations within
 })
 
 testthat::test_that("final numeric postprocessor failures abort after successful sources without fallback", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- regression_composition_data(); base <- regression_composition_base(d)
   linear <- probably::cal_estimate_linear; isotonic <- stats::isoreg
   calls <- 0L; fail <- 0L
@@ -243,8 +243,7 @@ testthat::test_that("final numeric postprocessor failures abort after successful
 })
 
 testthat::test_that("16 numeric compositions restore saved outer states and reproduce on two workers", {
-  for (pkg in c("workflows", "rsample", "tailor", "probably", "recipes", "tune", "yardstick")) testthat::skip_if_not_installed(pkg)
-  testthat::skip_if_not(worker_replay_available())
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick", "future")
   d <- regression_composition_data(); base <- regression_composition_base(d)
   new <- d[1:7, c("x", "z")]
   snapshot <- function(fit, new, schema) lapply(c(0L, 1L, 7L), function(n) {

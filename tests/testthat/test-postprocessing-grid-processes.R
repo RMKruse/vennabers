@@ -1,5 +1,5 @@
 testthat::test_that("tuned postprocessing examples evaluate natively and predict from RDS in fresh R without learning", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "yardstick", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick", "nnet")
   example <- new.env()
   sys.source(system.file("examples", "postprocessing-grid.R", package = "vennabers"), example)
   testthat::expect_named(example$cases, c("binary_sigmoid_ensemble", "pairwise_tailor_joint",
@@ -33,7 +33,7 @@ testthat::test_that("tuned postprocessing examples evaluate natively and predict
 })
 
 testthat::test_that("outer parallel workers reproduce sequential tuned postprocessing", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "yardstick", "future")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick", "future")
   run_vennabers_process(c(
     "Sys.setenv(OMP_NUM_THREADS = '1', OPENBLAS_NUM_THREADS = '1', MKL_NUM_THREADS = '1')",
     "d <- withr::with_seed(8, { x <- stats::rnorm(600, sd = 1.5); data.frame(x = x,",
@@ -61,7 +61,7 @@ testthat::test_that("outer parallel workers reproduce sequential tuned postproce
 })
 
 testthat::test_that("postprocessed Grid ensembles preserve complete searches and costs on outer workers", {
-  for (pkg in c("tune", "yardstick", "future", "withr", "recipes", "rpart", "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "yardstick", "future", "rpart", "tailor", "probably")
   source("helper-helpers.R")
   # Nested joint ensembles need B large enough for a nonconstant tree and
   # full-rank Tailor P; a small constant-tree fixture correctly fails instead.

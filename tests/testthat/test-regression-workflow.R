@@ -1,9 +1,9 @@
-testthat::test_that("regression-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("regression-workflow", {
+  skip_if_no_integration()
   # Fixed before comparison: one outcome unit; multiply s when changing units.
   close <- function(actual, expected, s = 1) {
     assert_conditions(identical(dim(actual), dim(expected)), length(actual) == length(expected),
@@ -31,10 +31,7 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
     stopifnot(identical(actual$prediction, predict(fitted, data, type = "numeric")),
       is.double(actual$prediction$.pred), identical(names(actual$prediction), ".pred"))
   }
-}
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
-               requireNamespace, logical(1), quietly = TRUE))) {
   error <- function(expr, text = "") {
     e <- tryCatch(suppressWarnings(force(expr)), error = identity)
     stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
@@ -212,10 +209,8 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
   stopifnot(counts$fit == before)
   error(generics::fit(calibrated_workflow(make_base(data, "fail"), "truth", seed = 42), data), "Inductive1 base workflow training")
   error(generics::fit(calibrated_workflow(make_base(data, "nonfinite"), "truth", seed = 42), data), "base regression prediction")
-}
 
-if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
   data <- data.frame(x = c(100, NA, sin(3:100)), id = 1:100, truth = 2 + cos(1:100) + sin(1:100))
@@ -305,7 +300,6 @@ if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes"),
   }
   close(yardstick::rmse_vec(c(0, 3), c(0, 1)), sqrt(2))
   close(yardstick::mae_vec(c(0, 3), c(0, 1)), 1)
-}
 
   testthat::expect_true(TRUE)
 })

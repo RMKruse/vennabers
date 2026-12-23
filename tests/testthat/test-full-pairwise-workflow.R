@@ -1,9 +1,9 @@
-testthat::test_that("full-pairwise-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-packages <- c("parsnip", "workflows", "recipes", "rsample", "withr")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("full-pairwise-workflow", {
+  skip_if_no_integration()
   data <- data.frame(x = sin(1:90), truth = factor(rep(c("z", "a", "b"), 30)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -20,9 +20,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
     }
     stopifnot(all(venn_abers_details(fits[[2L]], data)$details$prediction_model == "full"))
   }
-}
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   close <- function(a, b) stopifnot(identical(dim(a), dim(b)), all(is.finite(a)), all(abs(a - b) <= 1e-10))
   error <- function(expr, text = "") {
     e <- tryCatch(suppressWarnings(force(expr)), error = identity)
@@ -279,9 +277,8 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
       close(d$prediction$.pred_event, expected$combined[expected$fold == 1L])
     }
   }
-}
 
-if (exists("full_pair_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("tune", "yardstick")
   checker <- new.env()
   sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), checker)
   check <- checker$check_evaluation
@@ -380,7 +377,6 @@ if (exists("full_pair_fit") && all(vapply(c("tune", "yardstick"), requireNamespa
       stopifnot(nrow(tune::collect_notes(bad)) > 0L, is.null(bad[[".workflow"]]))
     }
   }
-}
 
   testthat::expect_true(TRUE)
 })

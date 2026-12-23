@@ -1,11 +1,9 @@
-testthat::test_that("calibrated-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-integration_packages <- c("parsnip", "workflows", "hardhat", "rsample",
-                          "recipes", "rlang", "tibble", "withr", "generics")
-if (all(vapply(integration_packages, requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("a calibrated GLM workflow matches its manual split, fit and calibrator", {
+  skip_if_no_integration()
   data <- data.frame(x = sin(seq_len(100)),
                      truth = factor(rep(c("yes", "no", "no", "yes"), 25)))
   base <- workflows::workflow() |>
@@ -28,9 +26,12 @@ if (all(vapply(integration_packages, requireNamespace, logical(1), quietly = TRU
       expected$lower)) <= 1e-10, max(abs(actual$details$upper - expected$upper)) <= 1e-10, identical(actual$prediction,
       predict(fitted, data, type = "prob")), identical(state$folds$Inductive1$analysis, train), identical(state$folds$Inductive1$assessment,
       held))
+
+  testthat::expect_true(TRUE)
 })
 
-if (all(vapply(integration_packages, requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("calibrated-workflow", {
+  skip_if_no_integration()
   expect_error <- function(expr, text) {
     error <- tryCatch({ force(expr); NULL }, error = identity)
     if (!inherits(error, "error") || !grepl(text, conditionMessage(error), fixed = TRUE)) {
@@ -209,10 +210,6 @@ if (all(vapply(integration_packages, requireNamespace, logical(1), quietly = TRU
   expect_error(workflows::add_recipe(workflows::workflow(), prepped), "trained")
   tuned <- workflows::update_model(base, parsnip::set_engine(reference, "reference", output = quote(tune())))
   expect_error(calibrated_workflow(tuned, "truth"), "tune")
-  if (requireNamespace("tailor", quietly = TRUE)) {
-    post <- workflows::add_tailor(base, tailor::tailor() |> tailor::adjust_probability_threshold(.5))
-    expect_error(calibrated_workflow(post, "truth"), "postprocessor")
-  }
   for (output in c("missing", "duplicate", "unknown", "nonfinite", "nonnumeric", "range", "sum")) {
     bad <- workflows::update_model(base, parsnip::set_engine(reference, "reference", output = output))
     expect_error(generics::fit(calibrated_workflow(bad, "truth", seed = 42), data), "probabilit")
@@ -260,7 +257,10 @@ if (all(vapply(integration_packages, requireNamespace, logical(1), quietly = TRU
             abs(learned$steps[[1L]]$medians[["id"]] - median(expected)) < 1e-10,
             abs(learned$steps[[2L]]$means[["id"]] - mean(expected)) < 1e-10,
             abs(learned$steps[[2L]]$sds[["id"]] - sd(expected)) < 1e-10)
-}
+
+  skip_if_no_packages("tailor")
+  post <- workflows::add_tailor(base, tailor::tailor() |> tailor::adjust_probability_threshold(.5))
+  expect_error(calibrated_workflow(post, "truth"), "postprocessor")
 
   testthat::expect_true(TRUE)
 })

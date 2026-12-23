@@ -1,9 +1,9 @@
-testthat::test_that("full-multiclass-processes", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-packages <- c("workflows", "parsnip", "recipes", "rsample", "nnet")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+
+testthat::test_that("full-multiclass-processes", {
+  skip_if_no_integration("nnet")
   example <- new.env()
   sys.source(system.file("examples", "full-multiclass-workflow.R", package = "vennabers"), example)
   error <- function(expr) stopifnot(inherits(tryCatch(force(expr), error = identity), "error"))
@@ -17,7 +17,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   })
   saved <- tempfile(fileext = ".rds")
   on.exit(unlink(saved), add = TRUE)
-  workers <- worker_replay_available()
+  workers <- packages_available("tune", "yardstick", "future")
   for (case in example$examples) {
     schema <- case$schema
     fit <- case$fit
@@ -60,7 +60,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
         c("vennabers", "stats", "nnet"), c(workflows = "fit.workflow", recipes = "prep.recipe", vennabers = "venn_abers"))
     ))
   }
-})
 
+  skip_if_no_packages("tune", "yardstick", "future")
   testthat::expect_true(TRUE)
 })

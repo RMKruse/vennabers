@@ -1,10 +1,9 @@
-testthat::test_that("cross-multiclass-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "nnet"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("cross multinomial workflows match the manual cross calibrator", {
+  skip_if_no_integration("nnet")
   data <- iris
   names(data)[5L] <- "truth"
   base <- workflows::workflow() |> workflows::add_formula(truth ~ .) |>
@@ -33,10 +32,12 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "nnet"),
                 setequal(details$details$fold, names(state$models)))
     }
   }
-}
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("cross-multiclass-workflow", {
+  skip_if_no_integration()
   close <- function(actual, expected) {
     stopifnot(identical(dim(actual), dim(expected)), all(is.finite(actual)),
               all(abs(actual - expected) <= 1e-10))
@@ -200,9 +201,7 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes"),
   ids <- rep(empty$id, vapply(held, nrow, 0L))
   stopifnot(identical(message, error(cross_venn_abers(truth, p, ids), "Empty calibration")))
   stopifnot(audit$fits == before)
-}
 
-if (exists("cross_multi_fit")) {
   for (method in c("ovo", "ovr")) {
     before <- audit$fits
     absent <- data[data$truth != classes[1L], ]
@@ -263,9 +262,8 @@ if (exists("cross_multi_fit")) {
       splits = make_plan(tied, list(1L, 2:20, 21:40))), tied)
     stopifnot(nrow(predict(single, tied, type = "prob")) == 40L)
   }
-}
 
-if (exists("cross_multi_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
   check <- example$check_evaluation
@@ -344,7 +342,6 @@ if (exists("cross_multi_fit") && all(vapply(c("tune", "yardstick"), requireNames
     stopifnot(nrow(tune::collect_notes(failed)) == 1L)
     error(check(failed, make_outer(data), classification = method), "")
   }
-}
 
   testthat::expect_true(TRUE)
 })

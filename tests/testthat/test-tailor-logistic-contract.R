@@ -16,7 +16,7 @@ two_class_post <- function(strategy) list(method = "tailor_logistic", strategy =
       rsample::make_splits(list(analysis = setdiff(1:180, p), assessment = p), data)), c("one", "two", "three")))
 
 testthat::test_that("shared two-class Tailor logistic keeps multiclass class and tie rules", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   # Varied B/P rows train both learners; every C row and the new row share x = 0,
   # so held scores tie and balanced C truth gives exactly one half. Without an
   # intercept the base probability at x = 0 is exactly 1/2, which keeps the
@@ -55,7 +55,7 @@ testthat::test_that("shared two-class Tailor logistic keeps multiclass class and
 })
 
 testthat::test_that("shared two-class Tailor logistic plans fail before any learning", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- two_class_data(); base <- two_class_base(d)
   original <- getS3method("fit", "workflow", envir = asNamespace("generics"))
   registerS3method("fit", "workflow", function(object, ...) {
@@ -80,7 +80,7 @@ testthat::test_that("shared two-class Tailor logistic plans fail before any lear
 })
 
 testthat::test_that("shared two-class Tailor logistic refuses failed fits without retry, none or omitted pairs", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- two_class_data(); base <- two_class_base(d)
   original <- probably::cal_estimate_logistic
   for (classification in c("ovo", "ovr")) for (strategy in c("holdout", "ensemble")) {
@@ -147,7 +147,7 @@ testthat::test_that("shared two-class Tailor logistic refuses failed fits withou
 })
 
 testthat::test_that("Tailor's own fallback to no calibration is refused on every logistic path", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   # Without a schema, probably cannot build its formula for the class "a b";
   # Tailor then warns and stores no calibration, which must never be used.
   d <- data.frame(x = sin(1:240), truth = factor(rep(c("a b", "c", "c", "a b"), 60), levels = c("a b", "c")))
@@ -169,7 +169,7 @@ testthat::test_that("Tailor's own fallback to no calibration is refused on every
 })
 
 testthat::test_that("shared two-class Tailor logistic B, P and C mutations keep their learning roles", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- two_class_data(); base <- two_class_base(d)
   for (classification in c("ovo", "ovr")) for (strategy in c("holdout", "ensemble")) {
     spec <- calibrated_workflow(base, "truth", classification = classification, splits = two_class_va,
@@ -200,7 +200,7 @@ testthat::test_that("shared two-class Tailor logistic B, P and C mutations keep 
 })
 
 testthat::test_that("shared two-class full compositions keep F roles and the source C values", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- two_class_data(); base <- two_class_base(d)
   # Positional plans relative to each local Q serve the source Q and F alike.
   relative <- function(strategy) list(method = "tailor_logistic", strategy = strategy, splits = function(data) {
@@ -248,7 +248,7 @@ testthat::test_that("shared two-class full compositions keep F roles and the sou
 })
 
 testthat::test_that("pairwise Tailor logistic refuses a failed class-pair postprocessor without a global result", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:240), truth = factor(rep(c("a", "b", "c", "a"), 60)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))

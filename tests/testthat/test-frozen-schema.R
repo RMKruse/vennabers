@@ -1,10 +1,8 @@
-testthat::test_that("frozen-schema", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 
-packages <- c("parsnip", "workflows", "hardhat", "rsample", "recipes",
-              "rlang", "tibble", "withr", "generics", "tidyselect")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("an encoded frozen workflow calibrates under its schema", {
+  skip_if_no_integration()
   original <- data.frame(x = sin(1:100), z = cos(1:100),
                          y = factor(rep(c("class", "vaL0001", "vaL0001", "class"), 25),
                                     levels = c("class", "vaL0001")))
@@ -42,9 +40,12 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   message <- conditionMessage(tryCatch(calibrate_workflow(frozen, encoded[41:80, 1:2], schema$encoded_outcome, schema = schema),
                                        error = identity))
   assert_conditions(grepl("including the encoded outcome", message), grepl("venn_abers_encode(data, schema)", message, fixed = TRUE))
+
+  testthat::expect_true(TRUE)
 })
 
-if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("encoded frozen fits keep outputs, options and state across modes, processes and workers", {
+  skip_if_no_integration("nnet")
   error <- function(expr, pattern) {
     e <- tryCatch(force(expr), error = identity)
     stopifnot(inherits(e, "error"), grepl(pattern, conditionMessage(e)))
@@ -61,7 +62,7 @@ if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE
         venn_abers_details(fit, new, loss = loss))), recursive = FALSE)
     list(native = native, decoded = lapply(native, venn_abers_decode, schema = fit$schema))
   }
-  post_available <- all(vapply(c("tailor", "probably", "mgcv"), requireNamespace, logical(1), quietly = TRUE))
+  post_available <- packages_available("tailor", "probably", "mgcv")
   guards <- list(c("stats", "glm.fit"), c("stats", "lm.fit"), c("nnet", "multinom"),
                  c("workflows", "fit.workflow"), c("recipes", "prep.recipe"))
   if (post_available) guards <- c(guards, list(c("tailor", "fit.tailor"), c("mgcv", "gam")))
@@ -214,6 +215,7 @@ if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE
   path <- tempfile(fileext = ".rds")
   on.exit(unlink(path), add = TRUE)
   saveRDS(saved, path)
+  workers <- packages_available("future")
   run_vennabers_process(c(paste0("outputs <- ", paste(deparse(outputs), collapse = "\n")),
     # The main process and each worker restore the saved fits under the same learning guards.
     paste0("guard <- function() {", paste(vapply(guards, function(g) paste0("trace(", deparse(g[2L]),
@@ -223,18 +225,20 @@ if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE
     "guard()",
     paste0("saved <- readRDS(", deparse(path), ")"),
     'for (s in saved) stopifnot(identical(s$expected, outputs(s$fit, s$new)), identical(s$empty, outputs(s$fit, s$new[0, ])), identical(s$single, outputs(s$fit, s$new[1, , drop = FALSE])), identical(s$fit$schema, s$schema), identical(s$fit$parameters, s$parameters))',
-    'if (requireNamespace("future", quietly = TRUE)) {',
-    '  future::plan(future::multisession, workers = 2)',
-    '  jobs <- lapply(saved, function(s) future::future({ suppressMessages(guard()); list(pid = Sys.getpid(), expected = outputs(s$fit, s$new), empty = outputs(s$fit, s$new[0, ]), single = outputs(s$fit, s$new[1, , drop = FALSE])) }, globals = list(s = s, outputs = outputs, guard = guard), packages = "vennabers", seed = NULL))',
-    '  found <- lapply(jobs, future::value)',
-    '  future::plan(future::sequential)',
-    '  pids <- vapply(found, function(x) x$pid, 0L)',
-    '  stopifnot(!any(pids == Sys.getpid()), length(unique(pids)) == 2L)',
-    '  for (i in seq_along(saved)) stopifnot(identical(found[[i]][c("expected", "empty", "single")], saved[[i]][c("expected", "empty", "single")]))',
-    '}'))
+    if (workers) c('future::plan(future::multisession, workers = 2)',
+      'jobs <- lapply(saved, function(s) future::future({ suppressMessages(guard()); list(pid = Sys.getpid(), expected = outputs(s$fit, s$new), empty = outputs(s$fit, s$new[0, ]), single = outputs(s$fit, s$new[1, , drop = FALSE])) }, globals = list(s = s, outputs = outputs, guard = guard), packages = "vennabers", seed = NULL))',
+      'found <- lapply(jobs, future::value)',
+      'future::plan(future::sequential)',
+      'pids <- vapply(found, function(x) x$pid, 0L)',
+      'stopifnot(!any(pids == Sys.getpid()), length(unique(pids)) == 2L)',
+      'for (i in seq_along(saved)) stopifnot(identical(found[[i]][c("expected", "empty", "single")], saved[[i]][c("expected", "empty", "single")]))')))
+
+  skip_if_no_packages("tailor", "probably", "mgcv", "future")
+  testthat::expect_true(TRUE)
 })
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("a frozen workflow and its calibration rows must carry the same schema", {
+  skip_if_no_integration()
   error <- function(expr, pattern) {
     e <- tryCatch(force(expr), error = identity)
     stopifnot(inherits(e, "error"), grepl(pattern, conditionMessage(e)))
@@ -278,9 +282,12 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   on.exit(for (name in c("venn_abers", "venn_abers_regression")) untrace(name, where = asNamespace("vennabers")), add = TRUE)
   for (model in models) error(calibrate_workflow(model, encoded[41:80, ], schema$encoded_outcome, schema = schema), "must agree with.*schema")
   error(calibrate_workflow(foreign, encoded[41:80, ], schema$encoded_outcome, schema = schema), "different schema")
+
+  testthat::expect_true(TRUE)
 })
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("a frozen workflow with a reserved class fails without a raw-response fallback", {
+  skip_if_no_integration()
   # A real legacy GLM whose reserved class breaks the public workflow path.
   # A raw GLM response must never become an automatic product fallback.
   d <- data.frame(x = sin(1:100), y = factor(rep(c("class", "other", "other", "class"), 25)))
@@ -292,9 +299,12 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   e <- tryCatch(calibrate_workflow(frozen, d[41:80, ], "y"), error = identity)
   stopifnot(inherits(e, "error"), grepl("Frozen calibration.*class.*x", conditionMessage(e)),
             grepl("probability|unique|duplicat", conditionMessage(e)))
+
+  testthat::expect_true(TRUE)
 })
 
-if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("ordered outcomes keep ordered decisions after frozen calibration", {
+  skip_if_no_integration("nnet")
   # An ordered trained outcome keeps ordered decisions, like the original workflow.
   # Calibration factors are matched by level identity, whatever their order or status.
   set.seed(906)
@@ -329,7 +339,6 @@ if (all(vapply(c(packages, "nnet"), requireNamespace, logical(1), quietly = TRUE
       }
     }
   }
-})
 
   testthat::expect_true(TRUE)
 })

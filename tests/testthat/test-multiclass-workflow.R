@@ -1,10 +1,9 @@
-testthat::test_that("multiclass-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "nnet"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("multinomial workflows match the manual multiclass calibrator", {
+  skip_if_no_integration("nnet")
   # Both explicit multiclass contracts use the same fitted model and holdout.
   data <- iris
   names(data)[5L] <- "truth"
@@ -30,10 +29,12 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "nnet"),
     stopifnot(max(abs(as.matrix(predict(fit, data, type = "prob")) -
                        predict(manual, probabilities(data)))) <= 1e-10)
   }
-}
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("multiclass-workflow", {
+  skip_if_no_integration()
   error <- function(expr, text) {
     result <- tryCatch(force(expr), error = identity)
     stopifnot(inherits(result, "error"), grepl(text, conditionMessage(result), fixed = TRUE))
@@ -214,9 +215,8 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes"),
                 all(predict(fit, tied, type = "class", loss = loss)$.pred_class == "a b"))
     }
   }
-}
 
-if (exists("multi_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
   check <- example$check_evaluation
@@ -321,7 +321,6 @@ if (exists("multi_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, 
               abs(yardstick::brier_class_vec(truth, if (k == 2) p[, 1L] else p) - brier_score(truth, p) / 2) <= 1e-10,
               identical(p, original))
   }
-}
 
   testthat::expect_true(TRUE)
 })

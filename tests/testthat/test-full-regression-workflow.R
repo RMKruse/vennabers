@@ -1,10 +1,9 @@
-testthat::test_that("full-regression-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-packages <- c("parsnip", "workflows", "rsample", "recipes", "withr")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("full-regression-workflow", {
+  skip_if_no_integration()
   # Fixed before comparison: one outcome unit; scale s with any unit change.
   close <- function(actual, expected, s = 1) assert_conditions(
     identical(dim(actual), dim(expected)), length(actual) == length(expected),
@@ -30,9 +29,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
     close(actual$prediction$.pred, expected$prediction)
     stopifnot(all(actual$details$prediction_model == "full"), all(actual$details$model_source == "Full1"))
   }
-}
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   error <- function(expr, text = "") {
     e <- tryCatch(suppressWarnings(force(expr)), error = identity)
     stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
@@ -179,9 +176,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
       stopifnot(identical(actual$prediction, singles), length(audit$fits) == before)
     }
   }
-}
 
-if (exists("transfer_fit")) {
   # Offline Python 1.5.4 components: feed identical held-out and new values
   # through a raw numeric engine. Invalid direct Python cells are excluded;
   # the independent repaired oracle and the exact zero-weight cases remain.
@@ -286,9 +281,8 @@ if (exists("transfer_fit")) {
     stopifnot(!identical(workflows::extract_recipe(a$models$Full1)$steps,
       workflows::extract_recipe(b$models$Full1)$steps))
   }
-}
 
-if (exists("transfer_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
   check <- function(result, outer) example$check_evaluation(result, outer, classification = "regression")
@@ -402,7 +396,6 @@ if (exists("transfer_fit") && all(vapply(c("tune", "yardstick"), requireNamespac
       }
     }
   }
-}
 
   testthat::expect_true(TRUE)
 })

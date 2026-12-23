@@ -1,10 +1,9 @@
-testthat::test_that("pairwise-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-packages <- c("parsnip", "workflows", "recipes", "rsample", "withr", "tune")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("pairwise-workflow", {
+  skip_if_no_integration("tune")
   close <- function(actual, expected) stopifnot(identical(dim(actual), dim(expected)),
     all(is.finite(actual)), all(abs(actual - expected) <= 1e-10))
   error <- function(expr, text = "") {
@@ -62,9 +61,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   }, numeric(nrow(new)))
   close(as.matrix(d$prediction), p / rowSums(p))
   }
-}
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   list2env(pairwise_reference(), environment())
   for (k in 2:4) {
     classes <- c("z", "a b", "a.b", "4")[seq_len(k)]
@@ -230,53 +227,52 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   for (loss in c("log", "brier")) stopifnot(all(predict(tied_fit, tied, type = "prob", loss = loss) == .5),
     all(predict(tied_fit, tied, type = "class", loss = loss)$.pred_class == "z"))
   }
-}
 
-# Minimal and unequal calibration sets on an imbalanced global domain.
-if (exists("pair_fit")) local({
-  data <- data.frame(x = sin(1:24),
-    truth = factor(rep(c("z", "a", "b"), c(6, 8, 10)), levels = c("z", "a", "b")))
-  base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, data)) |>
-    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
-  for (minimum in c(TRUE, FALSE)) {
-    plan <- function(local) {
-      held <- unlist(lapply(levels(local$truth), function(cl) head(which(local$truth == cl),
-        if (minimum) 1L else match(cl, levels(data$truth)))))
-      rsample::make_splits(list(analysis = setdiff(seq_len(nrow(local)), held), assessment = held), local)
-    }
-    for (precision in list(NULL, 0, 2, -1)) {
-      fit <- generics::fit(calibrated_workflow(base, "truth", classification = "ovo",
-        model_training = "pairwise", splits = plan, seed = 10, precision = precision), data)
-      state <- workflows::extract_fit_engine(fit)
-      sizes <- vapply(state$pair_models, function(s) s$folds$Inductive1$calibration_size, 1L)
-      stopifnot(identical(unname(sizes), if (minimum) c(2L, 2L, 2L) else c(3L, 4L, 5L)))
-      for (loss in c("log", "brier")) {
-        actual <- venn_abers_details(fit, data, loss = loss)
-        q <- matrix(0, nrow(data), length(state$pair_models))
-        for (j in seq_along(state$pair_models)) {
-          component <- state$pair_models[[j]]
-          local <- data[component$rows, ]
-          local$truth <- factor(local$truth, levels = component$class_levels)
-          split <- plan(local)
-          reference <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
-            workflows::add_model(parsnip::logistic_reg(engine = "glm"))
-          reference <- generics::fit(reference, rsample::analysis(split))
-          held <- rsample::assessment(split)
-          column <- paste0(".pred_", component$event_class)
-          cal <- venn_abers(held$truth == component$event_class,
-            predict(reference, held, type = "prob")[[column]], precision = precision)
-          expected <- predict(cal, predict(reference, data, type = "prob")[[column]], loss = loss)
-          close(as.matrix(actual$details[actual$details$pair_id == component$pair_id,
-            c("lower", "upper", "probability")]), as.matrix(expected))
-          q[, j] <- expected$probability
+  # Minimal and unequal calibration sets on an imbalanced global domain.
+  local({
+    data <- data.frame(x = sin(1:24),
+      truth = factor(rep(c("z", "a", "b"), c(6, 8, 10)), levels = c("z", "a", "b")))
+    base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, data)) |>
+      workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+    for (minimum in c(TRUE, FALSE)) {
+      plan <- function(local) {
+        held <- unlist(lapply(levels(local$truth), function(cl) head(which(local$truth == cl),
+          if (minimum) 1L else match(cl, levels(data$truth)))))
+        rsample::make_splits(list(analysis = setdiff(seq_len(nrow(local)), held), assessment = held), local)
+      }
+      for (precision in list(NULL, 0, 2, -1)) {
+        fit <- generics::fit(calibrated_workflow(base, "truth", classification = "ovo",
+          model_training = "pairwise", splits = plan, seed = 10, precision = precision), data)
+        state <- workflows::extract_fit_engine(fit)
+        sizes <- vapply(state$pair_models, function(s) s$folds$Inductive1$calibration_size, 1L)
+        stopifnot(identical(unname(sizes), if (minimum) c(2L, 2L, 2L) else c(3L, 4L, 5L)))
+        for (loss in c("log", "brier")) {
+          actual <- venn_abers_details(fit, data, loss = loss)
+          q <- matrix(0, nrow(data), length(state$pair_models))
+          for (j in seq_along(state$pair_models)) {
+            component <- state$pair_models[[j]]
+            local <- data[component$rows, ]
+            local$truth <- factor(local$truth, levels = component$class_levels)
+            split <- plan(local)
+            reference <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
+              workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+            reference <- generics::fit(reference, rsample::analysis(split))
+            held <- rsample::assessment(split)
+            column <- paste0(".pred_", component$event_class)
+            cal <- venn_abers(held$truth == component$event_class,
+              predict(reference, held, type = "prob")[[column]], precision = precision)
+            expected <- predict(cal, predict(reference, data, type = "prob")[[column]], loss = loss)
+            close(as.matrix(actual$details[actual$details$pair_id == component$pair_id,
+              c("lower", "upper", "probability")]), as.matrix(expected))
+            q[, j] <- expected$probability
+          }
+          close(as.matrix(actual$prediction), couple(q, levels(data$truth)))
         }
-        close(as.matrix(actual$prediction), couple(q, levels(data$truth)))
       }
     }
-  }
-})
+  })
 
-if (exists("pair_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("yardstick")
   for (k in 2:4) {
     classes <- c("z", "a b", "a.b", "4")[seq_len(k)]
     data <- data.frame(x = c(NA, sin(2:90), 1000 + 1:30), row_id = 1:120,
@@ -384,7 +380,6 @@ if (exists("pair_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, l
     }
   }
   }
-}
 
   testthat::expect_true(TRUE)
 })

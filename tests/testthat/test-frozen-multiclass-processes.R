@@ -1,10 +1,8 @@
-testthat::test_that("frozen-multiclass-processes", {
 library(vennabers)
 
-packages <- c("workflows", "parsnip", "recipes", "rsample", "hardhat", "rlang", "nnet",
-              "tibble", "withr", "generics", "tidyselect")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
-  post_available <- all(vapply(c("tailor", "probably", "mgcv"), requireNamespace, logical(1), quietly = TRUE))
+testthat::test_that("frozen-multiclass-processes", {
+  skip_if_no_integration("nnet")
+  post_available <- packages_available("tailor", "probably", "mgcv")
   for (method in c("ovo", "ovr", "regression")) for (k in if (method == "regression") 1L else 2:3) {
     for (post in if (post_available) c(FALSE, TRUE) else FALSE) {
       path <- tempfile(fileext = ".rds")
@@ -48,7 +46,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
       unlink(path)
     }
   }
-})
 
+  skip_if_no_packages("tailor", "probably", "mgcv")
   testthat::expect_true(TRUE)
 })

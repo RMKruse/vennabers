@@ -24,6 +24,7 @@ weighted_base <- function(preprocessor = "formula", data = weights_data()) {
 case_weights_error <- "base workflow must not carry case weights"
 
 testthat::test_that("calibrated_workflow() rejects a base workflow with case weights at construction", {
+  skip_if_no_integration()
   for (weights in list(hardhat::importance_weights, hardhat::frequency_weights)) {
     data <- weights_data(weights)
     for (preprocessor in c("formula", "recipe")) {
@@ -37,7 +38,7 @@ testthat::test_that("calibrated_workflow() rejects a base workflow with case wei
 })
 
 testthat::test_that("tuned and saved specifications reject a base workflow with case weights", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- weights_data()
   tuned <- workflows::workflow() |>
     workflows::add_recipe(recipes::recipe(truth ~ ., data) |>
@@ -72,6 +73,7 @@ testthat::test_that("tuned and saved specifications reject a base workflow with 
 })
 
 testthat::test_that("calibrate_workflow() adopts a fitted weighted workflow and learns unweighted", {
+  skip_if_no_integration()
   data <- weights_data()
   earlier <- generics::fit(weighted_base(), data[1:40, ])
   new_data <- data[61:80, c("x", "z")]

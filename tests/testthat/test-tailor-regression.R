@@ -1,5 +1,5 @@
 testthat::test_that("linear Tailor preserves public workflow and IVAR/CVAR parity across scales", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   # Predeclared positive scale s is the unit multiplier, independent of results.
   close <- function(actual, expected, s) {
     testthat::expect_identical(dim(actual), dim(expected))
@@ -84,7 +84,7 @@ testthat::test_that("linear Tailor preserves public workflow and IVAR/CVAR parit
 })
 
 testthat::test_that("numeric zero/one truth stays regression and automatic P plans are unstratified", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:120), truth = rep(c(0, 1), 60))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))
@@ -109,7 +109,7 @@ testthat::test_that("numeric zero/one truth stays regression and automatic P pla
 })
 
 testthat::test_that("linear holdouts separate early plan errors from later failed fits", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:120), truth = 10 + 3 * sin(1:120) + cos(1:120))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))
@@ -213,7 +213,7 @@ testthat::test_that("linear holdouts separate early plan errors from later faile
 })
 
 testthat::test_that("B/P/C mutations obey the regression learning roles", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   d <- data.frame(x = sin(1:120), truth = 10 + 3 * sin(1:120) + cos(1:120))
   base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, d) |> recipes::step_normalize(x)) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))

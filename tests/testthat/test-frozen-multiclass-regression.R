@@ -1,10 +1,8 @@
-testthat::test_that("frozen-multiclass-regression", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 
-packages <- c("parsnip", "workflows", "hardhat", "rsample", "recipes", "nnet",
-              "rlang", "tibble", "withr", "generics", "tidyselect")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("frozen-multiclass-regression", {
+  skip_if_no_integration("nnet")
   error <- function(expr, text) {
     e <- tryCatch(force(expr), error = identity)
     if (!inherits(e, "error") || !grepl(text, conditionMessage(e), fixed = TRUE)) {
@@ -27,7 +25,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   data$truth <- factor(rep(c("third", "first", "second"), 120),
                        levels = c("third", "first", "second"))
   data$x[c(2, 155, 255, 355)] <- NA_real_
-  post_available <- all(vapply(c("tailor", "probably", "mgcv"), requireNamespace, logical(1), quietly = TRUE))
+  post_available <- packages_available("tailor", "probably", "mgcv")
   cases <- list()
   for (k in 2:3) {
     d <- data
@@ -306,18 +304,16 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
     close(as.matrix(actual$details[c("prediction", "lower", "upper")]),
           matrix(s * (c(116 / 33, 4 / 3, 4) + shift), 1), s)
   }
-})
 
+  skip_if_no_packages("tailor", "probably", "mgcv")
   testthat::expect_true(TRUE)
 })
 
-testthat::test_that("fit diagnoses of frozen and trained workflows show their VA calibrators", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 
-packages <- c("parsnip", "workflows", "hardhat", "rsample", "recipes", "nnet",
-              "rlang", "tibble", "withr", "generics", "tidyselect")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+testthat::test_that("fit diagnoses of frozen and trained workflows show their VA calibrators", {
+  skip_if_no_integration("nnet")
   error <- function(expr, text) {
     e <- tryCatch(force(expr), error = identity)
     if (!inherits(e, "error") || !grepl(text, conditionMessage(e), fixed = TRUE)) {
@@ -443,7 +439,6 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   }
   error(plot(structure(list(), class = "vennabers_fit")),
         "`x` must be a fitted calibrated_workflow() or calibrate_workflow().")
-})
 
-testthat::expect_true(TRUE)
+  testthat::expect_true(TRUE)
 })

@@ -1,5 +1,5 @@
 testthat::test_that("binary Bayes selection records strict, reproducible steps", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- data.frame(x = sin(seq_len(100) / 7),
                      truth = factor(rep(c("yes", "no"), 50)))
   base <- workflows::workflow() |>
@@ -27,7 +27,7 @@ testthat::test_that("binary Bayes selection records strict, reproducible steps",
 })
 
 testthat::test_that("Bayes search without control saves predictions and draws its seed under seed=", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   data <- data.frame(x = sin(seq_len(100) / 7),
                      truth = factor(rep(c("yes", "no"), 50)))
   base <- workflows::workflow() |>
@@ -73,7 +73,7 @@ testthat::test_that("Bayes search without control saves predictions and draws it
 })
 
 testthat::test_that("the same seed= gives the same default-control Bayes search in fresh sessions", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   run <- function(global) {
     saved <- tempfile(fileext = ".rds")
     on.exit(unlink(saved), add = TRUE)

@@ -25,7 +25,7 @@ multinomial_composition_spec <- function(base, cell, splits = NULL) {
 }
 
 testthat::test_that("16 shared multinomial compositions equal public Tailor workflows, VA cores and cost formulas", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   d <- multinomial_composition_data(); base <- multinomial_composition_base(d); classes <- levels(d$truth)
   predictors <- c("x", "z", "w")
   canonical <- multinomial_canonical_tailor()
@@ -134,7 +134,7 @@ testthat::test_that("16 shared multinomial compositions equal public Tailor work
 })
 
 testthat::test_that("full multinomial compositions learn F from C but keep that source's Q fit", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   d <- multinomial_composition_data(); base <- multinomial_composition_base(d)
   # The first source holds C = 271:360 in both VA methods; under Cross these rows
   # belong to the Q of the other two sources.
@@ -170,8 +170,7 @@ testthat::test_that("full multinomial compositions learn F from C but keep that 
 })
 
 testthat::test_that("16 shared multinomial compositions restore from RDS without learning and replay on outer workers", {
-  for (pkg in c("workflows", "rsample", "tailor", "probably", "recipes", "nnet")) testthat::skip_if_not_installed(pkg)
-  testthat::skip_if_not(worker_replay_available())
+  skip_if_no_integration("tailor", "probably", "nnet", "tune", "yardstick", "future")
   d <- multinomial_composition_data(); base <- multinomial_composition_base(d)
   new <- d[1:7, c("x", "z", "w")]
   snapshot <- function(fit, new, schema) lapply(c("log", "brier"), function(loss) lapply(c(0L, 1L, 7L), function(n) {
@@ -211,7 +210,7 @@ testthat::test_that("16 shared multinomial compositions restore from RDS without
 })
 
 testthat::test_that("the fixed Tailor multinomial iteration limit fails weakly informative P without fallback", {
-  for (pkg in c("workflows", "tailor", "probably", "rsample", "nnet")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "nnet")
   # Weak signal: B-trained probabilities on P stay within about 0.26-0.42.
   weak <- function(seed, n) withr::with_seed(seed, {
     truth <- factor(rep(c("a", "b", "c"), length.out = n))

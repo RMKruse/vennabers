@@ -1,7 +1,7 @@
-testthat::test_that("seed-rng-kind", {
 library(vennabers)
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "tune", "yardstick", "withr"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("seed-rng-kind", {
+  skip_if_no_integration("tune", "yardstick")
   # Runs `code` under another RNG kind and restores the session's kind after.
   under_kind <- function(kind, code) {
     old <- RNGkind()
@@ -88,6 +88,6 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "tune", "yardstic
     stopifnot(identical(corp_plot(truth, probability, replicates = 99, seed = 3), band),
               identical(.Random.seed, state))
   })
-}
-testthat::succeed()
+
+  testthat::expect_true(TRUE)
 })

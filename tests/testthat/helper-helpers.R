@@ -61,10 +61,6 @@ pairwise_reference <- function(model = "va_pair_reference") {
        make_base = make_base, pair_data = pair_data, couple = couple)
 }
 
-worker_replay_available <- function() {
-  all(vapply(c("tune", "yardstick", "future", "withr"), requireNamespace, logical(1), quietly = TRUE))
-}
-
 # Fresh-process script lines for a script holding `s$replay` and `s$snapshot`:
 # two multisession workers, each a process other than the script's own, must
 # rebuild the saved outer evaluation (or a sequential run of it) and every state.
@@ -88,17 +84,34 @@ worker_replay <- function(metrics, packages, untraced) c(
   '  identical(tune::collect_metrics(parallel), tune::collect_metrics(reference)))',
   'for (i in seq_along(found)) stopifnot(identical(s$snapshot(found[[i]]$workflow, r$new, r$schema), s$snapshot(expected[[i]], r$new, r$schema)))')
 
-# Skips unless every package calibrated_workflow() requires, plus each additional
-# optional package named in `...` (for example "tune" or "nnet"), is installed. Minimum versions come from the tables the
-# package itself checks (R/registration.R), so a partly available or outdated
-# integration skips instead of failing; a complete environment never skips here.
-skip_if_no_integration <- function(...) {
-  integration <- vennabers:::.integration_versions
-  minimums <- c(integration, vennabers:::.tuning_versions, vennabers:::.tailor_versions)
-  for (package in union(names(integration), c(...))) {
-    testthat::skip_if_not_installed(package, minimum_version = if (package %in% names(minimums)) minimums[[package]])
-  }
+# Minimum version DESCRIPTION Suggests declares for an optional package, or NULL.
+declared_minimum <- function(package) {
+  suggests <- trimws(strsplit(utils::packageDescription("vennabers")$Suggests, ",")[[1L]])
+  entry <- suggests[sub("[[:space:]]*[(].*", "", suggests) == package]
+  if (length(entry) && grepl(">=", entry)) sub(".*>=[[:space:]]*([^)[:space:]]+).*", "\\1", entry)
+}
+
+# Skips unless every named optional package is installed at its declared
+# minimum. A missing or outdated package must skip: an `if` would report a pass
+# and hide it from the "any skip fails" gate in tools/verify.R.
+# "tune" also stands for what it imports and a tuning configuration checks.
+skip_if_no_packages <- function(...) {
+  packages <- c(...)
+  if ("tune" %in% packages) packages <- c(packages, "dials", "yardstick", "tailor")
+  for (package in unique(packages)) testthat::skip_if_not_installed(package, minimum_version = declared_minimum(package))
   invisible(NULL)
+}
+
+# As skip_if_no_packages(), for every package calibrated_workflow() requires
+# plus those named in `...` (for example "tune" or "nnet").
+skip_if_no_integration <- function(...) {
+  skip_if_no_packages(names(vennabers:::.integration_versions), ...)
+}
+
+# For a test that still checks something useful without some optional packages.
+# It must end with the matching skip, so that the reduced run is recorded.
+packages_available <- function(...) {
+  tryCatch({ skip_if_no_packages(...); TRUE }, skip = function(condition) FALSE)
 }
 
 # Library holding the vennabers under test. An installed copy (R CMD check,

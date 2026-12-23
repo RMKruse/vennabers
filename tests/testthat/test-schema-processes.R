@@ -1,7 +1,7 @@
-testthat::test_that("schema-processes", {
 library(vennabers)
-if (all(vapply(c("parsnip", "workflows", "recipes", "tune", "yardstick", "future", "rsample"),
-               requireNamespace, logical(1), quietly = TRUE))) local({
+
+testthat::test_that("schema-processes", {
+  skip_if_no_integration("tune", "yardstick", "future")
   saved <- tempfile(fileext = ".rds")
   on.exit(unlink(saved), add = TRUE)
   data <- data.frame(x = sin(1:80), y = factor(rep(c("class", ".pred_yes", ".pred_yes", "class"), 20),
@@ -57,7 +57,6 @@ if (all(vapply(c("parsnip", "workflows", "recipes", "tune", "yardstick", "future
       '  all(vapply(tune::collect_extracts(one)$.extracts, function(x) identical(x$schema, s$schema), logical(1))))'
     ))
   }
-})
 
   testthat::expect_true(TRUE)
 })

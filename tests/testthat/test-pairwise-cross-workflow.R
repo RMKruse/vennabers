@@ -1,10 +1,9 @@
-testthat::test_that("pairwise-cross-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-packages <- c("parsnip", "workflows", "recipes", "rsample", "withr")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("pairwise-cross-workflow", {
+  skip_if_no_integration()
   data <- data.frame(x = sin(1:90), row_id = 1:90,
     truth = factor(rep(c("z", "a", "b"), c(24, 30, 36)), levels = c("z", "a", "b")))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
@@ -14,9 +13,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   state <- workflows::extract_fit_engine(fit)
   stopifnot(sum(vapply(state$pair_models, function(p) length(p$models), 1L)) == 15L,
     nrow(venn_abers_details(fit, data[1:7, ])$details) == 105L)
-}
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   close <- function(actual, expected) stopifnot(identical(dim(actual), dim(expected)),
     all(is.finite(actual)), all(abs(actual - expected) <= 1e-10))
   error <- function(expr, text = "") {
@@ -217,9 +214,8 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   for (loss in c("log", "brier")) stopifnot(all(predict(tied_fit, tied, type = "prob", loss = loss) == .5),
     all(predict(tied_fit, tied, type = "class", loss = loss)$.pred_class == "z"))
   }
-}
 
-if (exists("pair_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
+  skip_if_no_integration("tune", "yardstick")
   for (k in 2:4) {
     classes <- c("z", "a b", "a.b", "4")[seq_len(k)]
     n <- sum(18L + 6L * seq_len(k))
@@ -339,7 +335,6 @@ if (exists("pair_fit") && all(vapply(c("tune", "yardstick"), requireNamespace, l
     }
   }
   }
-}
 
   testthat::expect_true(TRUE)
 })

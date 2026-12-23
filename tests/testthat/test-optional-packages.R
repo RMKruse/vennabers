@@ -1,11 +1,5 @@
 # Optional integration packages are checked at the call that needs them, with
-# the minimum versions declared in DESCRIPTION Suggests.
-declared_minimum <- function(package) {
-  suggests <- trimws(strsplit(utils::packageDescription("vennabers")$Suggests, ",")[[1L]])
-  entry <- suggests[sub("[[:space:]]*[(].*", "", suggests) == package]
-  sub(".*>=[[:space:]]*([^)[:space:]]+).*", "\\1", entry)
-}
-
+# the minimum versions declared in DESCRIPTION Suggests (declared_minimum()).
 integration <- c("parsnip", "workflows", "hardhat", "rsample", "recipes", "rlang",
                  "tibble", "withr", "generics", "tidyselect")
 
@@ -18,7 +12,7 @@ local_outdated <- function(package, env = parent.frame()) {
 }
 
 testthat::test_that("tuning names an outdated tune, dials or yardstick at construction and fit", {
-  for (pkg in c(integration, "tune", "dials", "yardstick")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tune", "dials", "yardstick")
   data <- data.frame(x = rep(seq(-2, 2, length.out = 20), 3),
                      truth = factor(rep(c("yes", "no", "yes"), each = 20)))
   base <- workflows::workflow() |>
@@ -45,7 +39,7 @@ testthat::test_that("tuning names an outdated tune, dials or yardstick at constr
 })
 
 testthat::test_that("workflow entry points name an outdated integration package", {
-  for (pkg in integration) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration()
   data <- data.frame(x = sin(1:80), truth = factor(rep(c("yes", "no", "no", "yes"), 20)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -65,7 +59,7 @@ testthat::test_that("workflow entry points name an outdated integration package"
 })
 
 testthat::test_that("Tailor postprocessing names an outdated tailor or probably; Sigmoid needs neither", {
-  for (pkg in c(integration, "tailor", "probably")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   data <- data.frame(x = sin(seq_len(160)), truth = factor(rep(c("yes", "no", "no", "yes"), 40)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -85,13 +79,36 @@ testthat::test_that("Tailor postprocessing names an outdated tailor or probably;
 })
 
 testthat::test_that("skip_if_no_integration() skips below a declared minimum and runs otherwise", {
-  for (pkg in c(integration, "tune")) testthat::skip_if_not_installed(pkg)
+  for (pkg in c(integration, "tune", "dials", "yardstick", "tailor")) testthat::skip_if_not_installed(pkg, declared_minimum(pkg))
   # In the full environment the shared test guard must not skip.
   testthat::expect_no_condition(skip_if_no_integration("tune"), class = "skip")
-  for (package in c("recipes", "tidyselect", "tune")) local({
+  for (package in c("recipes", "tidyselect", "tune", "dials", "yardstick", "tailor")) local({
     local_outdated(package)
     testthat::expect_condition(skip_if_no_integration("tune"), declared_minimum(package), class = "skip")
   })
   local_outdated("tune")
   testthat::expect_no_condition(skip_if_no_integration(), class = "skip")
+})
+
+testthat::test_that("test guards skip missing and outdated packages by their DESCRIPTION minimum", {
+  testthat::expect_null(declared_minimum("nnet"))
+  testthat::expect_identical(declared_minimum("future"), "1.67.0")
+  testthat::expect_condition(skip_if_no_packages("vennabersAbsent"), "vennabersAbsent", class = "skip")
+  testthat::expect_false(packages_available("vennabersAbsent"))
+  testthat::expect_true(packages_available("stats"))
+  skip_if_no_packages("future")
+  local_outdated("future")
+  testthat::expect_condition(skip_if_no_packages("future"), declared_minimum("future"), class = "skip")
+  testthat::expect_false(packages_available("stats", "future"))
+})
+
+testthat::test_that("tests skip through the shared guards and never on another file's objects", {
+  # requireNamespace() turns a missing package into a pass, a skip without a
+  # minimum turns an outdated one into a failure, and exists() finds globals
+  # that other test files define.
+  files <- setdiff(list.files(testthat::test_path(), "[.]R$"), c("helper-helpers.R", "test-optional-packages.R"))
+  gated <- vapply(files, function(file) {
+    any(grepl("requireNamespace|skip_if_not_installed|\\bexists[(][\"'][^.]", readLines(testthat::test_path(file))))
+  }, logical(1))
+  testthat::expect_identical(files[gated], character())
 })

@@ -22,11 +22,12 @@ testthat::test_that("adapter fits restore in fresh processes and replay on outer
       "for (f in c('venn_abers', 'venn_abers_regression', 'cross_venn_abers', 'cross_venn_abers_regression')) trace(f, where = asNamespace('vennabers'), tracer = quote(guard()), print = FALSE)",
       "trace('prep.recipe', where = asNamespace('recipes'), tracer = quote(guard()), print = FALSE)",
       "stopifnot(identical(s$snapshot(s$fit, s$new), s$expected))"), info = case)
-    if (!worker_replay_available()) next
+    if (!packages_available("future")) next
     # Two multisession workers refit the calibrated adapter workflow per outer fold.
     outer <- withr::with_seed(93, rsample::vfold_cv(e$data, v = 2))
     metrics <- if (case == "regression") "yardstick::metric_set(yardstick::rmse)" else "yardstick::metric_set(yardstick::mn_log_loss)"
     saveRDS(list(snapshot = snapshot, replay = list(model = e$model, outer = outer, new = e$new, schema = NULL)), saved)
     run_guarded_replay(saved, metrics, c("vennabers", "recipes", "nnet"), info = case)
   }
+  skip_if_no_packages("future")
 })

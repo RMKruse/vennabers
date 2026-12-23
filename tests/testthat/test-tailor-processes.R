@@ -1,11 +1,11 @@
 testthat::test_that("Tailor holdouts produce complete native outer results", {
-  for (pkg in c("tailor", "probably", "tune", "yardstick", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick")
   source(system.file("examples", "tailor-holdout.R", package = "vennabers"), local = new.env())
   testthat::expect_true(TRUE)
 })
 
 testthat::test_that("Tailor schemas and full predictive state survive fresh R without learning", {
-  for (pkg in c("workflows", "tailor", "probably", "recipes")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably")
   original <- data.frame(x = sin(1:160), truth = factor(rep(c("a b", "a.b", "a.b", "a b"), 40)))
   names(original) <- c("input value", ".pred_class")
   schema <- venn_abers_schema(original, ".pred_class", event_level = "second")

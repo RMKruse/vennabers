@@ -1,10 +1,9 @@
-testthat::test_that("full-model-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
 
-packages <- c("parsnip", "workflows", "rsample", "recipes", "withr")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
+testthat::test_that("full-model-workflow", {
+  skip_if_no_integration()
   data <- data.frame(x = sin(1:60), truth = factor(rep(c("yes", "no", "no"), 20)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -25,9 +24,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
     expected <- predict(source$calibrator, input)$probability
     stopifnot(max(abs(predict(full, data, type = "prob")[[paste0(".pred_", state$event_class)]] - expected)) <= 1e-10)
   }
-}
 
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   error <- function(expr, text) {
     result <- tryCatch(force(expr), error = identity)
     stopifnot(inherits(result, "error"), grepl(text, conditionMessage(result), fixed = TRUE))
@@ -215,99 +212,97 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   stopifnot(maximum_error <= 1e-10)
   cat("Full-transfer Python component maximum absolute error:", maximum_error, "\n")
 
-  if (all(vapply(c("tune", "yardstick"), requireNamespace, logical(1), quietly = TRUE))) {
-    # Reuse the shipped completeness audit, including repeat/row/configuration keys.
-    example <- new.env()
-    sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
-    check <- example$check_evaluation
-    scoring <- yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)
-    outer <- withr::with_seed(201, rsample::vfold_cv(data, v = 2, repeats = 2))
-    holdout <- rsample::make_splits(list(analysis = 1:32, assessment = 33:40), data)
-    local_plan <- function(data, method) {
-      h <- seq.int(nrow(data) - 3L, nrow(data))
-      split <- rsample::make_splits(list(analysis = setdiff(seq_len(nrow(data)), h), assessment = h), data)
-      if (method == "inductive") split else rsample::manual_rset(list(split,
-        rsample::make_splits(list(analysis = h, assessment = setdiff(seq_len(nrow(data)), h)), data)), c("A", "B"))
+  skip_if_no_packages("tune", "yardstick")
+  # Reuse the shipped completeness audit, including repeat/row/configuration keys.
+  example <- new.env()
+  sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
+  check <- example$check_evaluation
+  scoring <- yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)
+  outer <- withr::with_seed(201, rsample::vfold_cv(data, v = 2, repeats = 2))
+  holdout <- rsample::make_splits(list(analysis = 1:32, assessment = 33:40), data)
+  local_plan <- function(data, method) {
+    h <- seq.int(nrow(data) - 3L, nrow(data))
+    split <- rsample::make_splits(list(analysis = setdiff(seq_len(nrow(data)), h), assessment = h), data)
+    if (method == "inductive") split else rsample::manual_rset(list(split,
+      rsample::make_splits(list(analysis = h, assessment = setdiff(seq_len(nrow(data)), h)), data)), c("A", "B"))
+  }
+  for (method in c("inductive", "cross")) for (event in c("first", "second")) for (loss in c("log", "brier")) {
+    prepared <- lapply(outer$splits, function(s) local_plan(rsample::analysis(s), method))
+    resolver <- local_calibration_splits(prepared, names(data))
+    model <- calibrated_workflow(base, "truth", method = method, splits = resolver,
+      prediction_model = "full", seed = 42, event_level = event, loss = loss)
+    control <- tune::control_resamples(save_pred = TRUE, extract = identity, event_level = event, allow_par = FALSE)
+    before <- counts$fit
+    result <- tune::fit_resamples(model, outer, metrics = scoring, control = control)
+    checked <- check(result, outer, event)
+    stopifnot(counts$fit == before + nrow(outer) * if (method == "cross") 3L else 2L)
+    fits <- tune::collect_extracts(result)$.extracts
+    for (i in seq_along(fits)) {
+      state <- workflows::extract_fit_engine(fits[[i]])
+      local <- rsample::analysis(outer$splits[[i]])
+      held <- rsample::assessment(outer$splits[[i]])
+      engine <- workflows::extract_fit_engine(state$models$Full1)
+      stopifnot(identical(engine$x$id, local$id), !any(engine$x$id %in% held$id),
+                identical(as.vector(engine$y), as.vector(local$truth)), length(state$models) == 1L)
+      rows <- checked$predictions$id == outer$id[i] & checked$predictions$id2 == outer$id2[i]
+      direct <- predict(fits[[i]], held, type = "prob")
+      stopifnot(identical(as.matrix(checked$predictions[rows, names(direct)]), as.matrix(direct)))
     }
-    for (method in c("inductive", "cross")) for (event in c("first", "second")) for (loss in c("log", "brier")) {
-      prepared <- lapply(outer$splits, function(s) local_plan(rsample::analysis(s), method))
-      resolver <- local_calibration_splits(prepared, names(data))
-      model <- calibrated_workflow(base, "truth", method = method, splits = resolver,
-        prediction_model = "full", seed = 42, event_level = event, loss = loss)
-      control <- tune::control_resamples(save_pred = TRUE, extract = identity, event_level = event, allow_par = FALSE)
-      before <- counts$fit
-      result <- tune::fit_resamples(model, outer, metrics = scoring, control = control)
-      checked <- check(result, outer, event)
-      stopifnot(counts$fit == before + nrow(outer) * if (method == "cross") 3L else 2L)
-      fits <- tune::collect_extracts(result)$.extracts
-      for (i in seq_along(fits)) {
-        state <- workflows::extract_fit_engine(fits[[i]])
-        local <- rsample::analysis(outer$splits[[i]])
-        held <- rsample::assessment(outer$splits[[i]])
-        engine <- workflows::extract_fit_engine(state$models$Full1)
-        stopifnot(identical(engine$x$id, local$id), !any(engine$x$id %in% held$id),
-                  identical(as.vector(engine$y), as.vector(local$truth)), length(state$models) == 1L)
-        rows <- checked$predictions$id == outer$id[i] & checked$predictions$id2 == outer$id2[i]
-        direct <- predict(fits[[i]], held, type = "prob")
-        stopifnot(identical(as.matrix(checked$predictions[rows, names(direct)]), as.matrix(direct)))
+    # Assessment targets are inaccessible to either inner model domain.
+    changed <- data
+    changed$truth[33:40] <- rev(changed$truth[33:40])
+    changed$truth[33L] <- if (changed$truth[33L] == "a b") "a.b" else "a b"
+    altered <- rsample::make_splits(list(analysis = 1:32, assessment = 33:40), changed)
+    model <- calibrated_workflow(base, "truth", method = method,
+      splits = function(data) local_plan(data, method), prediction_model = "full", seed = 42,
+      event_level = event, loss = loss)
+    before <- counts$fit
+    final <- tune::last_fit(model, holdout, metrics = scoring,
+      control = tune::control_last_fit(event_level = event))
+    stopifnot(counts$fit == before + if (method == "cross") 3L else 2L)
+    final_p <- tune::collect_predictions(final)
+    final_m <- tune::collect_metrics(final)
+    assert_conditions(nrow(tune::collect_notes(final)) == 0L,
+              identical(final_p$.row, 33:40), !anyDuplicated(final_p$.row),
+              all(final_p$.config == "pre0_mod0_post0"),
+              identical(final_p$truth, data$truth[33:40]),
+              setequal(final_m$.metric, c("brier_class", "mn_log_loss")),
+              nrow(final_m) == 2L, all(is.finite(final_m$.estimate)),
+              all(final_m$.config == "pre0_mod0_post0"))
+    mutated <- tune::last_fit(model, altered, metrics = scoring,
+      control = tune::control_last_fit(event_level = event))
+    state <- workflows::extract_fit_engine(tune::extract_workflow(final))
+    other <- workflows::extract_fit_engine(tune::extract_workflow(mutated))
+    assert_conditions(identical(state$calibration, other$calibration), identical(state$calibrator, other$calibrator),
+              identical(state$folds, other$folds),
+              identical(workflows::extract_fit_engine(state$models$Full1), workflows::extract_fit_engine(other$models$Full1)),
+              identical(workflows::extract_fit_engine(state$models$Full1)$x$id, data$id[1:32]),
+              identical(predict(tune::extract_workflow(final), data, type = "prob"),
+                        predict(tune::extract_workflow(mutated), data, type = "prob")))
+    if (event == "first" && loss == "log") {
+      for (change in c("missing", "duplicate", "config", "metric", "repeat")) {
+        bad <- result
+        if (change == "missing") bad$.predictions[[1L]] <- bad$.predictions[[1L]][-1L, ]
+        if (change == "duplicate") bad$.predictions[[1L]] <- rbind(bad$.predictions[[1L]], bad$.predictions[[1L]][1L, ])
+        if (change == "config") bad$.predictions[[1L]]$.config <- "wrong"
+        if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
+        if (change == "repeat") bad$id2[1L] <- "wrong"
+        error(check(bad, outer, event), "")
       }
-      # Assessment targets are inaccessible to either inner model domain.
-      changed <- data
-      changed$truth[33:40] <- rev(changed$truth[33:40])
-      changed$truth[33L] <- if (changed$truth[33L] == "a b") "a.b" else "a b"
-      altered <- rsample::make_splits(list(analysis = 1:32, assessment = 33:40), changed)
-      model <- calibrated_workflow(base, "truth", method = method,
-        splits = function(data) local_plan(data, method), prediction_model = "full", seed = 42,
-        event_level = event, loss = loss)
-      before <- counts$fit
-      final <- tune::last_fit(model, holdout, metrics = scoring,
-        control = tune::control_last_fit(event_level = event))
-      stopifnot(counts$fit == before + if (method == "cross") 3L else 2L)
-      final_p <- tune::collect_predictions(final)
-      final_m <- tune::collect_metrics(final)
-      assert_conditions(nrow(tune::collect_notes(final)) == 0L,
-                identical(final_p$.row, 33:40), !anyDuplicated(final_p$.row),
-                all(final_p$.config == "pre0_mod0_post0"),
-                identical(final_p$truth, data$truth[33:40]),
-                setequal(final_m$.metric, c("brier_class", "mn_log_loss")),
-                nrow(final_m) == 2L, all(is.finite(final_m$.estimate)),
-                all(final_m$.config == "pre0_mod0_post0"))
-      mutated <- tune::last_fit(model, altered, metrics = scoring,
-        control = tune::control_last_fit(event_level = event))
-      state <- workflows::extract_fit_engine(tune::extract_workflow(final))
-      other <- workflows::extract_fit_engine(tune::extract_workflow(mutated))
-      assert_conditions(identical(state$calibration, other$calibration), identical(state$calibrator, other$calibrator),
-                identical(state$folds, other$folds),
-                identical(workflows::extract_fit_engine(state$models$Full1), workflows::extract_fit_engine(other$models$Full1)),
-                identical(workflows::extract_fit_engine(state$models$Full1)$x$id, data$id[1:32]),
-                identical(predict(tune::extract_workflow(final), data, type = "prob"),
-                          predict(tune::extract_workflow(mutated), data, type = "prob")))
-      if (event == "first" && loss == "log") {
-        for (change in c("missing", "duplicate", "config", "metric", "repeat")) {
-          bad <- result
-          if (change == "missing") bad$.predictions[[1L]] <- bad$.predictions[[1L]][-1L, ]
-          if (change == "duplicate") bad$.predictions[[1L]] <- rbind(bad$.predictions[[1L]], bad$.predictions[[1L]][1L, ])
-          if (change == "config") bad$.predictions[[1L]]$.config <- "wrong"
-          if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
-          if (change == "repeat") bad$id2[1L] <- "wrong"
-          error(check(bad, outer, event), "")
-        }
-        partial_outer <- rsample::manual_rset(list(holdout,
-          rsample::make_splits(list(analysis = 1:20, assessment = 21:40), data)), c("First", "Second"))
-        # Fail only the extra full fit, with every source model still trainable.
-        for (sizes in list(32L, c(20L, 32L))) {
-          bad_base <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail_size = sizes))
-          bad_model <- calibrated_workflow(bad_base, "truth", method = method,
-            splits = function(data) local_plan(data, method), prediction_model = "full")
-          bad <- suppressWarnings(tune::fit_resamples(bad_model, partial_outer, metrics = scoring, control = control))
-          stopifnot(nrow(tune::collect_notes(bad)) == length(sizes))
-          error(check(bad, partial_outer), "")
-          if (length(sizes) == 1L) stopifnot(nrow(tune::collect_predictions(bad)) == 20L)
-        }
+      partial_outer <- rsample::manual_rset(list(holdout,
+        rsample::make_splits(list(analysis = 1:20, assessment = 21:40), data)), c("First", "Second"))
+      # Fail only the extra full fit, with every source model still trainable.
+      for (sizes in list(32L, c(20L, 32L))) {
+        bad_base <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail_size = sizes))
+        bad_model <- calibrated_workflow(bad_base, "truth", method = method,
+          splits = function(data) local_plan(data, method), prediction_model = "full")
+        bad <- suppressWarnings(tune::fit_resamples(bad_model, partial_outer, metrics = scoring, control = control))
+        stopifnot(nrow(tune::collect_notes(bad)) == length(sizes))
+        error(check(bad, partial_outer), "")
+        if (length(sizes) == 1L) stopifnot(nrow(tune::collect_predictions(bad)) == 20L)
       }
     }
   }
-}
 
   testthat::expect_true(TRUE)
 })

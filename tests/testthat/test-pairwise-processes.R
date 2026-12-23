@@ -1,9 +1,9 @@
-testthat::test_that("pairwise-processes", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-packages <- c("workflows", "parsnip", "recipes", "rsample")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) for (example_name in c("pairwise-inductive.R", "pairwise-cross.R")) local({
+
+for (example_name in c("pairwise-inductive.R", "pairwise-cross.R")) testthat::test_that(paste("pairwise-processes", example_name), {
+  skip_if_no_integration()
   example <- new.env()
   sys.source(system.file("examples", example_name, package = "vennabers"), example)
   objects <- as.list(example)
@@ -53,7 +53,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) for (ex
     error(venn_abers_decode(native, attr(wrong, "vennabers_schema")))
     saved <- tempfile(fileext = ".rds")
     on.exit(unlink(saved), add = TRUE)
-    workers <- !is.null(objects$outer) && worker_replay_available()
+    workers <- !is.null(objects$outer) && packages_available("tune", "yardstick", "future")
     saveRDS(list(fit = fit, schema = schema, new = new, snapshot = snapshot,
       expected = snapshot(fit, new, schema), replay = if (workers) list(
         model = objects[[if (mode == "full") "full_model" else "model"]], outer = objects$outer,
@@ -68,7 +68,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) for (ex
         c("vennabers", "stats"), c(workflows = "fit.workflow", recipes = "prep.recipe", vennabers = "venn_abers"))
     ))
   }
-})
 
+  skip_if_no_packages("tune", "yardstick", "future")
   testthat::expect_true(TRUE)
 })

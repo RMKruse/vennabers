@@ -1,9 +1,9 @@
-testthat::test_that("full-regression-processes", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-packages <- c("workflows", "parsnip", "recipes", "rsample")
-if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
+
+testthat::test_that("full-regression-processes", {
+  skip_if_no_integration()
   example <- new.env()
   sys.source(system.file("examples", "full-regression-workflow.R", package = "vennabers"), example)
   error <- function(expr) stopifnot(inherits(tryCatch(force(expr), error = identity), "error"))
@@ -14,7 +14,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
   })
   saved <- tempfile(fileext = ".rds")
   on.exit(unlink(saved), add = TRUE)
-  workers <- worker_replay_available()
+  workers <- packages_available("tune", "yardstick", "future")
   for (method in c("inductive", "cross")) for (outcome in c(".pred", ".row", "id")) {
     case <- example$examples[[method]]
     raw <- example$data; names(raw)[3L] <- outcome
@@ -64,7 +64,7 @@ if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({
         c(workflows = "fit.workflow", recipes = "prep.recipe", vennabers = "venn_abers_regression"))
     ))
   }
-})
 
+  skip_if_no_packages("tune", "yardstick", "future")
   testthat::expect_true(TRUE)
 })

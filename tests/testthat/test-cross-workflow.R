@@ -1,9 +1,9 @@
-testthat::test_that("cross-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("cross-workflow", {
+  skip_if_no_integration()
   data <- data.frame(x = sin(1:80), truth = factor(rep(c("yes", "no", "no", "yes"), 20)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
@@ -39,10 +39,7 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
   resolve <- local_calibration_splits(list(plan, manual_plan), names(data))
   explicit <- generics::fit(calibrated_workflow(base, "truth", method = "cross", splits = resolve), data)
   stopifnot(identical(venn_abers_details(fitted, data), venn_abers_details(explicit, data)))
-}
 
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
-               requireNamespace, logical(1), quietly = TRUE))) {
   error <- function(expr, text = "") {
     result <- tryCatch(suppressWarnings(force(expr)), error = identity)
     stopifnot(inherits(result, "error"), grepl(text, conditionMessage(result), fixed = TRUE))
@@ -270,7 +267,6 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "withr"),
                 all(predict(fit, tied, type = "class", loss = loss)$.pred_class == event))
     }
   }
-}
 
   testthat::expect_true(TRUE)
 })

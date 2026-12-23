@@ -93,7 +93,7 @@ testthat::test_that("a verbose control lets tune's output through", {
 })
 
 testthat::test_that("an inner search restores tune's shared progress state", {
-  testthat::skip_if_not_installed("tune")
+  skip_if_no_integration("tune")
   tune_env <- utils::getFromNamespace("tune_env", "tune")
   outer <- list(progress_env = new.env(), progress_catalog = data.frame(note = "outer"),
                 progress_active = TRUE, progress_started = TRUE)

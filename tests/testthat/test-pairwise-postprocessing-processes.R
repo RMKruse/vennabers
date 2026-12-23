@@ -1,5 +1,5 @@
 testthat::test_that("pairwise postprocessing supports native evaluation and fresh RDS prediction", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "yardstick")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "pairwise-postprocessing.R", package = "vennabers"), example)
   testthat::expect_length(example$cases, 12L)

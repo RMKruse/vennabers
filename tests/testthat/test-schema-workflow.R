@@ -1,9 +1,9 @@
-testthat::test_that("schema-workflow", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "tune", "yardstick"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("schema-workflow", {
+  skip_if_no_integration("tune", "yardstick")
   error <- function(expr, pattern = "") {
     result <- tryCatch(force(expr), error = identity)
     stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result)))
@@ -69,8 +69,7 @@ if (all(vapply(c("parsnip", "workflows", "rsample", "recipes", "tune", "yardstic
   error(calibrated_workflow(regression, outcome, schema = schema), "mode")
   error(venn_abers_decode(prob, foreign), "different schema")
   error(venn_abers_decode(venn_abers_details(fit, data), foreign), "different schema")
-}
-if (exists("model")) {
+
   # A public deterministic engine makes probability swaps and leakage observable.
   fits <- 0L
   schema_fit <- function(x, y) {
@@ -155,7 +154,6 @@ if (exists("model")) {
                 all(venn_abers_decode(predict(fit, tied, type = "class", loss = loss), schema)$class == schema$event_class))
     }
   }
-}
 
   testthat::expect_true(TRUE)
 })

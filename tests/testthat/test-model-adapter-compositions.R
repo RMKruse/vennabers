@@ -25,7 +25,7 @@ adapter_multiclass <- function() {
 }
 
 testthat::test_that("a binary callback carries pairwise OvO on each pair's rows and original levels", {
-  skip_if_no_integration()
+  skip_if_no_integration("tune")
   e <- adapter_factories()
   d <- adapter_multiclass()
   native <- e$base(parsnip::logistic_reg(engine = "glm"), d$train)
@@ -66,7 +66,7 @@ testthat::test_that("a binary callback carries pairwise OvO on each pair's rows 
 })
 
 testthat::test_that("adapter postprocessing keeps its B/P roles and inner ensembles", {
-  skip_if_no_integration("tailor", "probably", "nnet")
+  skip_if_no_integration("tailor", "probably", "nnet", "tune")
   e <- adapter_factories()
   binary <- list(train = e$binary[1:160, ], new = e$binary[161:200, c("x", "z")])
   multi <- adapter_multiclass()
@@ -142,7 +142,7 @@ testthat::test_that("adapter postprocessing keeps its B/P roles and inner ensemb
 })
 
 testthat::test_that("glm_link stays reserved for the native GLM engine", {
-  skip_if_no_integration()
+  skip_if_no_integration("tune")
   e <- adapter_factories()
   binary <- e$binary[1:160, ]
   multi <- adapter_multiclass()$train

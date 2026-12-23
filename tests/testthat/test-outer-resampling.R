@@ -1,9 +1,9 @@
-testthat::test_that("outer-resampling", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
 source("helper-helpers.R")
-if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes"),
-               requireNamespace, logical(1), quietly = TRUE))) {
+
+testthat::test_that("outer-resampling", {
+  skip_if_no_integration("tune", "yardstick")
   # Run the installed example, including its public-collector completeness audit.
   example <- new.env()
   sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
@@ -206,7 +206,6 @@ if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes"),
                     (-log(.Machine$double.eps) - log(.25)) / 2) < 1e-10,
               identical(p, c(0, 1, .25, .75)))
   }
-}
 
   testthat::expect_true(TRUE)
 })

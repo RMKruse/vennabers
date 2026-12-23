@@ -1,5 +1,5 @@
 testthat::test_that("linear Tailor survives native evaluation and fresh R without learning", {
-  for (pkg in c("tailor", "probably", "recipes", "tune", "yardstick")) testthat::skip_if_not_installed(pkg)
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick")
   example <- new.env()
   sys.source(system.file("examples", "tailor-regression-holdout.R", package = "vennabers"), example)
   snapshot <- function(fit, new, schema) lapply(c(0L, 1L, 7L), function(n) {
