@@ -95,10 +95,13 @@ list named by exactly \code{pair_1}, \code{pair_2}, etc. A single global
 multiclass plan is not a pair plan. Automatic holdouts/partitions are generated after filtering.
 Explicit Cross plans may have different fold counts per pair.}
 \item{seed}{NULL uses the caller's RNG stream. A finite whole number in R's integer
-seed range sets a local seed for splitting and base fitting, restoring the caller's
-state and RNG kind afterwards, including on error. The scope includes the plan
-callback and model learning. Seed the outer plan separately. Reproducibility also
-depends on RNG kind, engine, package versions, thread and parallel configuration.}
+seed range sets a local seed for splitting and base fitting under R's default RNG
+kind (Mersenne-Twister, Inversion, Rejection), restoring the caller's state and RNG
+kind afterwards, including on error. The scope includes the plan callback and model
+learning. The caller's RNG kind does not change the result, so a fold fit inside
+\code{tune::fit_resamples()}, and a candidate fit inside a tuning search, equals
+\code{fit()} on the same analysis rows with the same \code{seed}. Seed the outer plan separately. Reproducibility also depends on
+engine, package versions, thread and parallel configuration.}
 \item{precision}{NULL or a finite numeric whole number, including negative numbers.
 Only calibration probabilities are rounded, following \code{venn_abers()}.}
 \item{loss}{Constructor: stored prediction default, exactly \code{"log"} or

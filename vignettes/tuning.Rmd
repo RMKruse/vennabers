@@ -199,7 +199,9 @@ Review notes as well as metrics: a summary over only successful folds is not
 a complete evaluation. Fix failed folds before comparing procedures. For
 parallel outer resampling, make sure workers load `vennabers` and the required
 engine namespaces. Inner search parallelism is disabled. Seed outer plans
-separately from the constructor's local `seed`.
+separately from the constructor's local `seed`. To debug an odd fold, refit its
+analysis rows with `fit()`: with the same `seed`, the fit equals the one inside
+`fit_resamples()`, whatever RNG kind your session or tune uses.
 
 Here we preselect the joint Grid specification for demonstration. In an
 application, compare candidate procedures using the outer results, freeze

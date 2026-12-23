@@ -54,6 +54,14 @@ testthat::test_that("Bayes search without control saves predictions and draws it
   # The draw happens in a local seed scope: the caller's random stream is untouched.
   testthat::expect_identical(first$after, withr::with_seed(1, stats::runif(1)))
   testthat::expect_false(identical(build(1, 8)$control$seed, first$control$seed))
+  # The draw uses R's default RNG kind, whatever kind the caller set, and
+  # restores the caller's kind.
+  kind <- RNGkind()
+  RNGkind("L'Ecuyer-CMRG")
+  lecuyer <- build(1, 7)$control$seed
+  testthat::expect_identical(RNGkind()[[1L]], "L'Ecuyer-CMRG")
+  RNGkind(kind[[1L]], kind[[2L]], kind[[3L]])
+  testthat::expect_identical(lecuyer, first$control$seed)
   # seed = NULL keeps tune's own draw from the caller's random stream.
   testthat::expect_identical(build(1, NULL)$control$seed, build(1, NULL)$control$seed)
   testthat::expect_false(identical(build(1, NULL)$control$seed, build(2, NULL)$control$seed))

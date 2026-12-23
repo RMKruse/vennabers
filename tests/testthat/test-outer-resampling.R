@@ -93,7 +93,7 @@ if (all(vapply(c("tune", "yardstick", "rsample", "workflows", "recipes"),
     prepared <- lapply(repeated$splits, function(split) {
       withr::with_seed(42,
         if (method == "cross") rsample::vfold_cv(rsample::analysis(split), v = 5, strata = truth, pool = 0) else
-        rsample::initial_split(rsample::analysis(split), .8, strata = truth, pool = 0), .rng_kind = "L'Ecuyer-CMRG")
+        rsample::initial_split(rsample::analysis(split), .8, strata = truth, pool = 0))
     })
     resolver <- local_calibration_splits(prepared, names(d))
     planned <- calibrated_workflow(base, "truth", method = method, splits = resolver, seed = 42, loss = "brier")
