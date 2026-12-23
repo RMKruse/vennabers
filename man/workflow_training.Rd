@@ -153,8 +153,11 @@ For Cross, \code{calibrator} is a \code{cross_venn_abers} core with
 \code{folds}. Binary has a correspondingly named \code{calibrators} list;
 multiclass has one binary Cross core per stored pair or class, each retaining
 its fold IDs and corresponding ordered Inductive calibrators.
-Inspect learned recipes with the public workflow extractors; predict with full
-workflows. RDS restoration for pure R engines works in a fresh process after
+Inspect an entry of \code{models} with the hardhat extractors
+\code{extract_recipe()}, \code{extract_fit_parsnip()}, \code{extract_fit_engine()}
+and \code{extract_preprocessor()}. Without postprocessing it is a fitted
+workflow; with postprocessing see \dQuote{Inspecting learned compositions} in
+\code{\link{workflow_postprocessing}}. Predict with full workflows. RDS restoration for pure R engines works in a fresh process after
 loading vennabers, workflows, and required engine packages. External-pointer engines
 may require their own serialization support.
 }

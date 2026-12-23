@@ -187,6 +187,26 @@ one RNG stream; the seed is never restarted for each inner B/P pair. Local plan 
 must be pure functions of their supplied data, not call counters or global row
 positions. Different Q domains may have different inner fold counts.
 }
+\section{Inspecting learned compositions}{
+With postprocessing, each entry of \code{extract_fit_engine(fitted)$models}
+(and of \code{pair_models[[pair_id]]$models}) is a package-owned composition.
+The hardhat extractors \code{extract_fit_engine()}, \code{extract_fit_parsnip()},
+\code{extract_recipe()} and \code{extract_preprocessor()} apply to it as follows.
+A Tailor holdout delegates them to its fitted B workflow in \code{$workflow};
+\code{extract_tailor()} returns the learned Tailor and
+\code{extract_postprocessor()} its unfitted specification.
+A Sigmoid holdout delegates them to its fitted B workflow in \code{$workflow}.
+Its learned P map is not a Tailor, so \code{extract_tailor()} and
+\code{extract_postprocessor()} stop and name \code{$coefficients} (applied after
+\code{$scale}).
+A numeric isotonic holdout delegates them to its fitted B workflow in
+\code{$workflow}; \code{extract_tailor()} and \code{extract_postprocessor()}
+stop and name its knots in \code{$isotonic}.
+An inner ensemble holds one of these compositions per inner pair in
+\code{$models}, named by \code{$inner_folds}. A hardhat extractor returns one
+object, so every extractor stops on the ensemble and names \code{$models[[j]]}
+and \code{$models[[j]]$workflow}; apply the extractors to those.
+}
 \section{Pairwise OvO compositions}{
 For pairwise OvO, restrict the data and outcome levels to each class pair before
 resolving any VA or B/P plan. Each pair supports \code{tailor_logistic} or
