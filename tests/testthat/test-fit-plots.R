@@ -1,3 +1,11 @@
+# The coordinates of every panel: a grid restores the caller's own, so each
+# panel records them through the `panel.first` that `draw` passes on.
+panel_coordinates <- function(draw) {
+  coordinates <- list()
+  draw(as.call(list(function() coordinates[[length(coordinates) + 1L]] <<- graphics::par("usr"))))
+  coordinates
+}
+
 testthat::test_that("fit diagnoses draw binary and Cross calibration maps", {
 library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"))
@@ -31,9 +39,11 @@ assert_conditions(!drawn$visible, is.data.frame(table),
 assert_conditions(identical(graphics::par("usr")[3:4], c(0, 1)))
 gap <- max(table$upper[-1L] - table$lower[-nrow(table)])
 for (which in list("width", c("map", "width"), c("width", "map"))) {
+  coordinates <- panel_coordinates(function(record) plot(fit, which = which, panel.first = record))
   assert_conditions(identical(plot(fit, which = which), table),
                     identical(graphics::par("mfrow"), layout),
-                    isTRUE(all.equal(graphics::par("usr")[3:4], c(0, 1.05 * gap))))
+                    length(coordinates) == length(which),
+                    isTRUE(all.equal(coordinates[[length(which)]][3:4], c(0, 1.05 * gap))))
 }
 brier <- plot(fit, "map", loss = "brier")
 assert_conditions(identical(brier[values], predict(fit, brier$score, loss = "brier")))
@@ -192,8 +202,11 @@ assert_conditions(identical(unique(maps[c("class_1", "class_2")]), data.frame(cl
 
 # Graphical options reach every panel, and failures restore the grid.
 fit <- venn_abers(truth, probability, method = "ovr")
-plot(fit, xlim = c(.2, .8), main = "Own title")
-assert_conditions(identical(graphics::par("usr")[1:2], c(.2, .8)))
+coordinates <- panel_coordinates(function(record) {
+  plot(fit, xlim = c(.2, .8), main = "Own title", panel.first = record)
+})
+assert_conditions(length(coordinates) == 3L,
+                  all(vapply(coordinates, function(usr) identical(usr[1:2], c(.2, .8)), TRUE)))
 error(plot(fit, ylim = "bad"), "ylim")
 assert_conditions(identical(graphics::par("mfrow"), layout))
 
@@ -244,9 +257,11 @@ assert_conditions(!drawn$visible, is.data.frame(table),
 # grid. The width panel, drawn last, reaches 5 % above the widest gap.
 gap <- max(table$upper[-1L] - table$lower[-nrow(table)])
 for (which in list("width", c("map", "width"), c("width", "map"))) {
+  coordinates <- panel_coordinates(function(record) plot(fit, which = which, panel.first = record))
   assert_conditions(identical(plot(fit, which = which), table),
                     identical(graphics::par("mfrow"), layout),
-                    isTRUE(all.equal(graphics::par("usr")[3:4], c(0, 1.05 * gap))))
+                    length(coordinates) == length(which),
+                    isTRUE(all.equal(coordinates[[length(which)]][3:4], c(0, 1.05 * gap))))
 }
 
 # A given `xlim` replaces the range: its ends bound the table, which keeps

@@ -239,6 +239,14 @@ errors").
   previous plot, or stopped with "plot.new has not been called yet" when there
   was none, and the band could be missing while the legend still named it. For
   factor truth, `panel.first = quote(grid())` draws in every panel.
+- Plots with several panels now restore your graphical parameters on exit,
+  also after an error. In 1.0.0 `plot()` of a fit and `regression_plot()`
+  restored only the panel grid, so your `cex` and the plot coordinates were
+  changed afterwards; `calibration_plot()` and `corp_plot()` with factor truth
+  lost `cex` and the margins that depend on it. The next plot always starts a
+  new page, also in your own `par(mfrow = )` grid. To add to a diagram with
+  `points()` or `abline()`, draw it alone, for example with
+  `which = "width"`: a single panel keeps its coordinates, as before.
 
 ## Documentation
 

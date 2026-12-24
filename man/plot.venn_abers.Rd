@@ -84,7 +84,8 @@ not describe the spread of an individual Cross prediction.
 
 Choosing both diagrams draws them in their own grid of panels and restores
 the previous graphical parameters on exit, also after errors. A single
-diagram uses the current layout. Fits without a stored calibration map
+diagram uses the current layout and keeps its coordinates, so only there can
+\code{points()} or \code{abline()} add to it. Fits without a stored calibration map
 (\code{knots}, \code{lower}, \code{upper}) are errors; refit them with
 vennabers 1.0.0.
 }

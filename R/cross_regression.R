@@ -107,11 +107,7 @@ predict.cross_venn_abers_regression <- function(object, newdata, ..., type = "re
   if (!is.matrix(newdata) || !is.numeric(newdata) || any(!is.finite(newdata))) {
     stop("`newdata` must be a numeric matrix of finite values.", call. = FALSE)
   }
-  columns <- colnames(newdata)
-  if (is.null(columns) || anyNA(columns) || any(!nzchar(columns)) ||
-      anyDuplicated(columns) || !setequal(columns, object$folds)) {
-    stop("`newdata` column names must be non-empty, unique, and match the fitted fold IDs.", call. = FALSE)
-  }
+  .validate_fold_columns(newdata, object$folds)
   folds <- lapply(object$folds, function(id) {
     stats::predict(object$calibrators[[id]], newdata[, id])
   })
