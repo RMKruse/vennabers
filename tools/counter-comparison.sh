@@ -3,8 +3,8 @@
 # (inst/PARITY.md, "Counter-comparisons"; tools/RELEASE.md). Not binding and
 # outside the package build and tests. Run from the repository root:
 #   tools/counter-comparison.sh <out> [<library> ...]
-# The libraries are optional and are put before R's site library, for example
-# one holding the package built from this checkout:
+# The libraries are optional and are put before R's site library. The first
+# vennabers found must be built from this checkout, otherwise the run stops:
 #   R CMD INSTALL -l <library> .
 # Needs R, network access to PyPI and either uv or python3.12. Python runs only
 # in a temporary virtual environment from tools/counter-comparison-requirements.txt,

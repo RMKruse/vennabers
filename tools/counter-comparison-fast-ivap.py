@@ -61,10 +61,7 @@ MODULES = {
     "fast_ivap/" + Path(fast_core.__file__).name: fast_core.__file__,
     "venn_abers/venn_abers.py": rva.__file__,
 }
-HASHES = module_hashes(MODULES)
-for name, expected in FAST_IVAP_MODULE_SHA256.items():
-    if HASHES[name] != expected:
-        sys.exit(f"{name} is not the module of the pinned commit {FAST_IVAP_COMMIT}; install fast-ivap==1.1.0.")
+HASHES = module_hashes(MODULES, FAST_IVAP_MODULE_SHA256)
 FAST = f"fast-ivap {fast_ivap.__version__}"
 
 

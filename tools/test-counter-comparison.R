@@ -33,6 +33,20 @@ stopifnot(length(unique(edge_calibration$key)) == 13L, nrow(edge_calibration) ==
   identical(edge[c("key", "row")], read("edge-input-new.csv")[c("key", "row")]),
   all(unhex(edge$lower) <= unhex(edge$upper)))
 
+# A vennabers that is not the package of the checkout stops the script before
+# it writes anything, although the version is the same.
+other <- tempfile("counter-comparison-checkout-")
+on.exit(unlink(other, recursive = TRUE), add = TRUE)
+dir.create(file.path(other, "tools"), recursive = TRUE)
+stopifnot(file.copy(file.path(root, "R"), other, recursive = TRUE),
+  file.copy(file.path(tools, "counter-comparison-inputs.R"), file.path(other, "tools")))
+write("venn_abers <- function(...) NULL", file.path(other, "R", "zzz.R"))
+refused <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"),
+  c("--vanilla", shQuote(file.path(other, "tools", "counter-comparison-inputs.R")), shQuote(file.path(other, "out")),
+    shQuote(libraries)), stdout = TRUE, stderr = TRUE))
+stopifnot(!is.null(attr(refused, "status")), !file.exists(file.path(other, "out")),
+  any(grepl("is not the package of this checkout: 1 objects differ (venn_abers)", refused, fixed = TRUE)))
+
 # The pins agree across the requirements, the Python scripts and PARITY.md; the
 # main reference's module hash is defined once, in the shared module.
 requirements <- readLines(file.path(tools, "counter-comparison-requirements.txt"))
@@ -42,8 +56,17 @@ python <- paste(readLines(file.path(tools, "counter-comparison-mapie-ce.py")), c
 fast_ivap <- paste(readLines(file.path(tools, "counter-comparison-fast-ivap.py")), collapse = "\n")
 common <- paste(readLines(file.path(tools, "counter_comparison_common.py")), collapse = "\n")
 fast_ivap_commit <- sub('.*FAST_IVAP_COMMIT = "([0-9a-f]{40})".*', "\\1", fast_ivap)
-fast_ivap_hashes <- regmatches(fast_ivap, gregexpr('"fast_ivap/[a-z_]+\\.py": "[0-9a-f]{64}"', fast_ivap))[[1]]
-fast_ivap_hashes <- sub('.*"([0-9a-f]{64})"', "\\1", fast_ivap_hashes)
+# Hashes by module: "<file>": "<hash>" in the scripts, `<hash>` (`<file>`) in
+# the counter-comparison section. The scripts enforce every recorded hash.
+hashes <- function(text, pattern, file, hash) {
+  found <- regmatches(text, gregexpr(pattern, text))[[1]]
+  values <- sub(pattern, hash, found)
+  names(values) <- sub(pattern, file, found)
+  values[order(names(values))]
+}
+enforced <- hashes(paste(python, fast_ivap), '"([a-z_/]+\\.py)":\\s+"([0-9a-f]{64})"', "\\1", "\\2")
+section <- sub("\n## .*", "", sub(".*\n## Counter-comparisons\n", "", parity))
+recorded <- hashes(section, "`([0-9a-f]{64})`\\s+\\(`([a-z_/]+\\.py)`\\)", "\\2", "\\1")
 reference_hash <- regmatches(parity, regexpr("numerical module SHA-256\n`[0-9a-f]{64}`", parity))
 reference_hash <- gsub(".*`([0-9a-f]{64})`", "\\1", reference_hash)
 stopifnot(identical(pin("venn-abers"), "1.5.4"),
@@ -53,9 +76,10 @@ stopifnot(identical(pin("venn-abers"), "1.5.4"),
   grepl(paste0('REFERENCE_MODULE_SHA256 = "', reference_hash, '"'), common, fixed = TRUE),
   !grepl("REFERENCE_MODULE_SHA256 =", python, fixed = TRUE), !grepl("REFERENCE_MODULE_SHA256 =", fast_ivap, fixed = TRUE),
   grepl(paste0("- **Version:** fast-ivap ", pin("fast-ivap"), ","), parity, fixed = TRUE),
-  grepl(paste0("install fast-ivap==", pin("fast-ivap"), "."), fast_ivap, fixed = TRUE),
   nchar(fast_ivap_commit) == 40L, grepl(paste0("`", fast_ivap_commit, "`"), parity, fixed = TRUE),
-  length(fast_ivap_hashes) == 3L,
-  all(vapply(fast_ivap_hashes, function(h) grepl(paste0("`", h, "`"), parity, fixed = TRUE), TRUE)))
+  length(enforced) == 6L, identical(enforced, recorded),
+  length(gregexpr("[0-9a-f]{64}", section)[[1]]) == length(recorded),
+  grepl("}, MODULE_SHA256)", python, fixed = TRUE),
+  grepl("module_hashes(MODULES, FAST_IVAP_MODULE_SHA256)", fast_ivap, fixed = TRUE))
 
 cat("Counter-comparison checks passed.\n")

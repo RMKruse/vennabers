@@ -168,7 +168,9 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
 - **Version:** MAPIE 1.6.0, tag `v1.6.0`, commit
   `f1cc3d07460b2d7198f557d40d60cd563c51822b`; module SHA-256
   `ce6872a6d6cf5e830c4ae7a68db0c9d92d2a259fced8f829f165ab556cd13a78`
-  (`mapie/_venn_abers.py`).
+  (`mapie/_venn_abers.py`) and
+  `e14618373eca5f67f39d3b1f40bd2f055a9dd50ed12d5cf8c4279028f8ace060`
+  (`mapie/calibration.py`), identical to the files of that commit.
 - **Compared:** `VennAbersCalibrator(cv = "prefit")`, the private core, the
   Inductive and Cross calibrators over stored per-fold arrays (binary and
   one-vs-one) and the private one-vs-rest function; lower and upper values, Log
@@ -180,7 +182,9 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
   reference added in 1.5.4; MAPIE builds on the code before that fix. Without
   rounding this affects 1,686 of 17,444 binary rows (up to 0.98 in the upper
   value, 0.48 in the Log point), with `precision = -1` 14,450 rows; Cross,
-  Brier, one-vs-one and one-vs-rest inherit it. With that line added, MAPIE
+  Brier, one-vs-one and one-vs-rest inherit it. Binary Cross with
+  `precision = 4`, first compared on 2026-12-24, shows only this difference
+  (1,041 of 2,520 rows). With that line added, MAPIE
   matches vennabers within `1e-10` in every compared path, except one Cross
   one-vs-one row at the R/NumPy rounding boundary 0.575 with `precision = 2`
   (see "Binary Inductive VA endpoints"). All other class differences are
@@ -202,7 +206,8 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
 - **Version:** calibrated-explanations 1.0.2, tag `v1.0.2`, commit
   `609d7b728b76b7bfc1e831a9ca7986689c1b43d1`; module SHA-256
   `830ee7f559567cb6ff59cca7bb2befaa39967594289641db283a9611e30c9e5d`
-  (`calibrated_explanations/calibration/venn_abers.py`).
+  (`calibrated_explanations/calibration/venn_abers.py`). The wheel has
+  Windows line ends; otherwise the module is the file of that commit.
 - **Compared:** `calibration.VennAbers` with stored calibration probabilities
   and a table prediction function, binary and multiclass, Log; against
   vennabers with `precision = 4` only.

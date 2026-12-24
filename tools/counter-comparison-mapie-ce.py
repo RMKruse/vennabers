@@ -41,6 +41,14 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from counter_comparison_common import (REF, TOL, compare, counts, load_sets, module_hashes, num,  # noqa: E402
                                        read, start, two, write_csv, write_environment, write_examples)
 
+# The compared modules as pinned in inst/PARITY.md.
+MODULE_SHA256 = {
+    "mapie/_venn_abers.py": "ce6872a6d6cf5e830c4ae7a68db0c9d92d2a259fced8f829f165ab556cd13a78",
+    "mapie/calibration.py": "e14618373eca5f67f39d3b1f40bd2f055a9dd50ed12d5cf8c4279028f8ace060",
+    "calibrated_explanations/calibration/venn_abers.py":
+        "830ee7f559567cb6ff59cca7bb2befaa39967594289641db283a9611e30c9e5d",
+}
+
 options = start(__doc__, lambda parser: parser.add_argument(
     "--mapie-patched", action="store_true", help="add the reference's upper tail value to MAPIE"))
 SUFFIX = "-mapie-patched" if options.mapie_patched else ""
@@ -49,7 +57,7 @@ HASHES = module_hashes({
     "mapie/_venn_abers.py": mva.__file__,
     "mapie/calibration.py": sys.modules[VennAbersCalibrator.__module__].__file__,
     "calibrated_explanations/calibration/venn_abers.py": ce_module.__file__,
-})
+}, MODULE_SHA256)
 MAPIE = f"MAPIE {mapie.__version__}"
 CE = f"calibrated-explanations {calibrated_explanations.__version__}"
 
@@ -300,7 +308,7 @@ for key in keys_all:
     case, fold = key.split("|")
     if fold != "single":
         case_folds[case].append(fold)
-for setting in ["none", "0", "2", "-1"]:
+for setting in PRECISIONS:
     precision = prec(setting)
     acc = defaultdict(list)
     for case in sorted(case_folds):
@@ -503,6 +511,15 @@ for setting in PRECISIONS:
             record_class(CE, path, "multiclass", "Inductive", "OvR", "4", "log",
                          cat[f"ce_{norm}_c"], cat["ce_vb_c"], cat["ce_keys_row"])
 
+
+# Every path must cover every precision the vennabers results were written for.
+compared = defaultdict(set)
+for r in results:
+    if r["package"] == MAPIE:
+        compared[(r["task"], r["procedure"], r["path"])].add(r["precision"])
+written = {precision for precision, _ in vb_bin}
+skipped = {path: written - precisions for path, precisions in compared.items() if precisions != written}
+assert not skipped, f"precisions not compared: {skipped}"
 
 write_csv(f"summary{SUFFIX}.csv", results)
 write_csv(f"causes{SUFFIX}.csv", causes)

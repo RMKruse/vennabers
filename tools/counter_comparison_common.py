@@ -18,8 +18,6 @@ from pathlib import Path
 
 import numpy as np
 
-from venn_abers import venn_abers as rva
-
 # Module hash of the main reference as pinned in inst/PARITY.md; the control
 # only proves the setup if it runs exactly that code.
 REFERENCE_MODULE_SHA256 = "ea7816e8832eef3f0fa129d2bb80dffae4efcb785f37f083fc087136edb720a5"
@@ -51,11 +49,13 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def module_hashes(modules):
-    """SHA-256 of each module; stops unless the main reference is the pinned module."""
+def module_hashes(modules, pinned):
+    """SHA-256 of each module; stops unless the main reference and every module in `pinned` have the pinned hash."""
     hashes = {name: sha256(path) for name, path in modules.items()}
-    if sha256(rva.__file__) != REFERENCE_MODULE_SHA256:
-        sys.exit("venn_abers/venn_abers.py is not the pinned main reference module; install venn-abers==1.5.4.")
+    for name, expected in {"venn_abers/venn_abers.py": REFERENCE_MODULE_SHA256, **pinned}.items():
+        if hashes[name] != expected:
+            sys.exit(f"{name} is not the module pinned in inst/PARITY.md; "
+                     "install tools/counter-comparison-requirements.txt.")
     return hashes
 
 
