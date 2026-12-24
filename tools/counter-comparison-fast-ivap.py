@@ -14,9 +14,9 @@ counter-comparison.sh:
 The inputs are the 707 binary calibration sets of the stored fixtures with
 their 105 Cross cases, and the 13 constructed edge sets. Writes to <out>:
 - summary-fast-ivap.csv: one row per package, path, inputs, subset, procedure,
-  loss and quantity with the number of compared values, the number not
-  bitwise equal, the largest absolute difference and the count over the
-  tolerance. Subsets split the new rows by the position of the new score
+  loss and quantity with the number of compared values, the number whose
+  binary64 representations differ (0 and -0 do), the largest absolute
+  difference and the count over the tolerance. Subsets split the new rows by the position of the new score
   (equal to a calibration score, below or above all of them, in between) and
   the calibration sets by their labels and ties;
 - examples-fast-ivap.json: up to five differing rows per comparison;
@@ -39,8 +39,9 @@ from venn_abers import venn_abers as rva
 
 sys.dont_write_bytecode = True  # keep tools/ free of __pycache__
 sys.path.append(str(Path(__file__).resolve().parent))
-from counter_comparison_common import (REF, TOL, load_sets, module_hashes, num, read, start, two,  # noqa: E402
-                                       write_csv, write_environment, write_examples)
+from counter_comparison_common import (REF, TOL, compare, counts, load_sets, module_hashes, num,  # noqa: E402
+                                       package_totals, read, start, two, write_csv, write_environment,
+                                       write_examples)
 
 # fast-ivap is pinned to the commit of tag v1.1.0, released on PyPI as 1.1.0
 # (inst/PARITY.md). The wheel's Python modules must be the files of that
@@ -87,19 +88,14 @@ def record(package, path, inputs, procedure, loss, quantity, actual, expected, s
     """One summary row per non-empty subset; examples from all rows."""
     actual = np.asarray(actual, dtype=float).ravel()
     expected = np.asarray(expected, dtype=float).ravel()
-    assert actual.shape == expected.shape, (package, path, quantity, actual.shape, expected.shape)
-    both_nan = np.isnan(actual) & np.isnan(expected)
-    diff = np.where(both_nan, 0.0, np.abs(actual - expected))
-    diff = np.where(np.isnan(diff), np.inf, diff)
-    unequal = ~both_nan & (actual != expected)
+    error, unequal = compare(actual, expected)
     for subset, mask in subsets.items():
         if not mask.any():
             continue
         results.append(dict(package=package, path=path, inputs=inputs, subset=subset, procedure=procedure, loss=loss,
-                            quantity=quantity, n=int(mask.sum()), n_unequal=int(unequal[mask].sum()),
-                            max_abs=float(diff[mask].max()), n_over_tol=int((diff[mask] > TOL).sum())))
+                            quantity=quantity, **counts(error[mask], unequal[mask])))
     tag = (package, path, inputs, procedure, loss, quantity)
-    for i in np.flatnonzero(diff > TOL)[:5]:
+    for i in np.flatnonzero(error > TOL)[:5]:
         examples[tag].append((keys[i], float(actual[i]), float(expected[i])))
 
 
@@ -231,9 +227,6 @@ write_environment("python-environment-fast-ivap.json", ["fast-ivap", "venn-abers
 
 totals = [r for r in results if r["subset"] == "all"]
 for package in [FAST, REF]:
-    rows = [r for r in totals if r["package"] == package]
-    print(f"{package}: {len(rows)} comparisons, largest difference {max(r['max_abs'] for r in rows):.3g}, "
-          f"{sum(r['n_over_tol'] for r in rows)} values over {TOL:g}, "
-          f"{sum(r['n_unequal'] for r in rows)} not bitwise equal")
+    print(package_totals(totals, package))
 for inputs, count in not_comparable.items():
     print(f"{inputs}: {count} calibration sets with one label only skipped by sklearn.VennAbersCalibrator")

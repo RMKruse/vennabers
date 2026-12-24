@@ -10,8 +10,9 @@ explained, never fixed. Normally started by counter-comparison.sh:
 
 Writes to <out>:
 - summary.csv: one row per package, path, procedure, precision, loss and
-  quantity with the number of compared values, the largest absolute
-  difference and the count over the tolerance; class rows split mismatches
+  quantity with the number of compared values, the number whose binary64
+  representations differ (0 and -0 do), the largest absolute difference and
+  the count over the tolerance; class rows split mismatches
   into consequences of a numerical difference, ties and the rest;
 - examples.json: up to five differing rows per comparison;
 - causes.csv: the checks that tie each known difference to its cause;
@@ -37,8 +38,8 @@ from calibrated_explanations.calibration.normalization_strategy import Normaliza
 
 sys.dont_write_bytecode = True  # keep tools/ free of __pycache__
 sys.path.append(str(Path(__file__).resolve().parent))
-from counter_comparison_common import (REF, TOL, load_sets, module_hashes, num, read, start, two,  # noqa: E402
-                                       write_csv, write_environment, write_examples)
+from counter_comparison_common import (REF, TOL, compare, counts, load_sets, module_hashes, num,  # noqa: E402
+                                       read, start, two, write_csv, write_environment, write_examples)
 
 options = start(__doc__, lambda parser: parser.add_argument(
     "--mapie-patched", action="store_true", help="add the reference's upper tail value to MAPIE"))
@@ -106,15 +107,11 @@ causes = []  # rows of causes.csv
 def record(package, path, task, procedure, method, precision, loss, quantity, actual, expected, keys=None):
     actual = np.asarray(actual, dtype=float).ravel()
     expected = np.asarray(expected, dtype=float).ravel()
-    assert actual.shape == expected.shape, (package, path, quantity, actual.shape, expected.shape)
-    both_nan = np.isnan(actual) & np.isnan(expected)
-    diff = np.where(both_nan, 0.0, np.abs(actual - expected))
-    diff = np.where(np.isnan(diff), np.inf, diff)
-    bad = diff > TOL
+    error, unequal = compare(actual, expected)
+    bad = error > TOL
     tag = (package, path, task, procedure, method, precision, loss, quantity)
     results.append(dict(package=package, path=path, task=task, procedure=procedure, method=method,
-                        precision=precision, loss=loss, quantity=quantity, n=int(actual.size),
-                        max_abs=float(diff.max()) if diff.size else 0.0, n_over_tol=int(bad.sum()),
+                        precision=precision, loss=loss, quantity=quantity, **counts(error, unequal),
                         class_numeric="", class_tie="", class_other=""))
     if keys is not None and bad.any():
         for i in np.flatnonzero(bad)[:5]:
@@ -132,7 +129,7 @@ def record_class(package, path, task, procedure, method, precision, loss, actual
     tag = (package, path, task, procedure, method, precision, loss, "class")
     results.append(dict(package=package, path=path, task=task, procedure=procedure, method=method,
                         precision=precision, loss=loss, quantity="class", n=int(actual.size),
-                        max_abs=float(bad.any()), n_over_tol=int(bad.sum()),
+                        n_unequal=int(bad.sum()), max_abs=float(bad.any()), n_over_tol=int(bad.sum()),
                         class_numeric=int((bad & numeric).sum()), class_tie=int((bad & ~numeric & tie).sum()),
                         class_other=int((bad & ~numeric & ~tie).sum())))
     if keys is not None and bad.any():

@@ -278,7 +278,9 @@ Rscript --vanilla tools/corp-parity-reliabilitydiag.R /absolute/path/to/temporar
   the R side is `counter-comparison-inputs.R`, the Python side
   `counter-comparison-mapie-ce.py`. Both Python scripts share
   `counter_comparison_common.py`: arguments, the main reference's module
-  hash, the tolerance, reading the inputs and writing the summaries. The
+  hash, the tolerance, how values are compared, reading the inputs and
+  writing the summaries. `test_counter_comparison_common.py` checks the
+  comparison of values and runs first, in the same environment. The
   output directory receives
   `summary.csv`, `causes.csv`, `examples.json`, their `-mapie-patched`
   variants and both environment records.
@@ -293,9 +295,12 @@ Rscript --vanilla tools/corp-parity-reliabilitydiag.R /absolute/path/to/temporar
   The control's largest difference in `summary.csv` must stay at rounding
   level. The patched run retrofits the main reference's upper tail value into
   MAPIE; with the 1.6.0 defect, only the 0.575 rounding row remains there.
+  In both summaries `n_unequal` counts different binary64 representations (0
+  and -0 differ), separately from the absolute difference and `n_over_tol`.
   In `summary-fast-ivap.csv`, `n_over_tol` must be 0 in every row; with
   fast-ivap 1.1.0, only its Cross Log merge is not bitwise equal to
-  vennabers, by at most `1.67e-16`.
+  vennabers, by at most `1.67e-16` (2,088 values over both backends). The
+  control is not bitwise equal in 8,972 values, 2,489 of them signed zeros.
 - To check newer releases, raise the pins in
   `counter-comparison-requirements.txt` (keep `venn-abers==1.5.4`), rerun, and
   update versions, commits, module hashes, results and dates in
