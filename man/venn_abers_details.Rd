@@ -62,9 +62,9 @@ inner-fold names and sizes in list-columns. See \link{workflow_postprocessing}
 for the complete record layout and method-specific diagnostics.
 }
 \section{Interpreting bounds}{
-Classification bounds are Venn-Abers probability intervals, not confidence
-intervals. Multiclass details describe binary subproblems, not multiclass
-intervals. Regression bounds concern regularized conditional expectations,
+Classification bounds are Venn-Abers probability bounds, not confidence
+intervals. Multiclass details describe binary subproblems, not the final class
+probabilities. Regression bounds concern regularized conditional expectations,
 not individual outcome coverage; Cross aggregate bounds are descriptive.
 }
 \seealso{

@@ -71,6 +71,6 @@ local({
 })
 
 # Cross output is a regularized event probability, with no public aggregate
-# interval. Individual fold diagnostics are available with type = "details".
+# bounds. Individual fold diagnostics are available with type = "details".
 # The combined probability inherits no IVAP perfect-calibration
 # guarantee and makes no confidence-interval coverage claim.

@@ -94,8 +94,8 @@ prove model provenance, training exclusion, absence of leakage, unique
 underlying observations, or semantic row alignment.
 
 Cross output defaults to a regularized probability. Classes and individual
-fold results are available via \code{\link{predict.cross_venn_abers}}. There is
-no aggregate interval. Geometric aggregate endpoints can cross.
+fold results are available via \code{\link{predict.cross_venn_abers}}. No
+aggregate bounds are returned. Geometric aggregate endpoints can cross.
 Neither those endpoints nor the combined point inherit the IVAP
 perfect-calibration guarantee. They are not confidence intervals, and score
 improvement is not guaranteed on every data set.
@@ -225,7 +225,7 @@ local({
 })
 # One shared fold plan serves all pairs/classes. Fold A lacks bird but every
 # OvO pair remains nonempty. Empty pairs fail with the pair and fold identified.
-# Endpoints describe binary subproblems, with no aggregate confidence interval.
+# Endpoints describe binary subproblems; there are no aggregate bounds.
 # Manual Cross multiclass is an R extension; Python has no matching public
 # manual whole-procedure API. Numerical tests reconstruct binary components.
 }

@@ -256,6 +256,10 @@ errors").
   calibration, package-managed training and splits, tidymodels integration or
   plots as unsupported; the package has had them since 1.0.0. The pages now
   name only the limits of the functions themselves.
+- `?predict.venn_abers`, `?venn_abers_details`, `?calibrated_workflow` and
+  `?cross_venn_abers` no longer call the pair of `lower` and `upper` an
+  interval: it has no coverage guarantee. They now say "bounds", as the README
+  and the method guide already did.
 - `PARITY.md` has a new section "Counter-comparisons": the Venn-Abers
   procedures of MAPIE, calibrated-explanations and fast-ivap, and the CORP
   bands of reliabilitydiag, are compared with vennabers on identical arrays,

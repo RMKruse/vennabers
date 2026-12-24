@@ -182,7 +182,7 @@ head(venn_abers_details(pair_fit, iris_test)$details)
 ```
 
 Both paths produce final class probabilities. Diagnostics describe binary
-class pairs or classes against the rest; they are not multiclass intervals.
+class pairs or classes against the rest; there are no multiclass bounds.
 Shared Cross uses a common fold plan; pairwise Cross creates plans within each
 class pair. A global multiclass plan is not a valid pair-specific plan.
 

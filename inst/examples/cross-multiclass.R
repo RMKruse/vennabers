@@ -65,6 +65,6 @@ local({
 })
 # One shared fold plan serves all pairs/classes. Fold A lacks bird but every
 # OvO pair remains nonempty. Empty pairs fail with the pair and fold identified.
-# Endpoints describe binary subproblems, with no aggregate confidence interval.
+# Endpoints describe binary subproblems; there are no aggregate bounds.
 # Manual Cross multiclass is an R extension; Python has no matching public
 # manual whole-procedure API. Numerical tests reconstruct binary components.

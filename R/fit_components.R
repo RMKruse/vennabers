@@ -452,7 +452,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
     result <- list(prediction = tibble::tibble(.pred = as.double(calibrated$prediction)))
     if (!details) return(result)
     result$details <- .fold_details(.va_fold_calibrators(calibrator, names(points)), points)
-    # Only a cross core aggregates several folds into one interval per row.
+    # Only a cross core aggregates several folds into one pair of bounds per row.
     if (!is.null(calibrator$folds)) {
       result$aggregate <- tibble::tibble(row = seq_len(nrow(calibrated)), lower = calibrated$lower,
                                          upper = calibrated$upper)

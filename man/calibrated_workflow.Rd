@@ -244,8 +244,8 @@ Calibration is not an independent evaluation. Cross model parameters must be
 fixed using independent data or selected through the configured local
 \code{tuning} searches inside the allowed training portions.
 The statistical setting assumes IID observations and a predictive procedure fixed
-independently of its calibration data. The bounds are Venn-Abers probability
-intervals, not confidence intervals. Regression bounds concern regularized
+independently of its calibration data. Classification bounds are Venn-Abers
+probability bounds, not confidence intervals. Regression bounds concern regularized
 conditional expectations, not individual outcome coverage; Cross aggregate bounds
 are descriptive. Improved scores on every data set are not
 promised. The engine cannot validate an outer partition it never receives.

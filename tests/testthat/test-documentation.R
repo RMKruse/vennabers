@@ -30,3 +30,13 @@ testthat::test_that("calibrator values name their class and point to their metho
     }
   }
 })
+
+testthat::test_that("no page calls the pair of Venn-Abers bounds an interval", {
+  # Denials such as "not confidence intervals" are allowed.
+  phrase <- "(venn-abers|probability|aggregate|multiclass) intervals?\\b|\\binterval (bounds|endpoints)"
+  for (page in names(pages)) {
+    # Collapse line breaks: the phrase can wrap in the source.
+    text <- gsub("\\s+", " ", paste(unlist(pages[[page]]), collapse = ""))
+    testthat::expect_false(grepl(phrase, text, ignore.case = TRUE), info = page)
+  }
+})

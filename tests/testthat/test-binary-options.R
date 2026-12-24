@@ -52,7 +52,7 @@ stopifnot(identical(
   predict(venn_abers(c(0, 1), round(boundary, 2)), boundary)
 ))
 
-# Independent hand-worked Brier values from intervals (0, 1/2), (0, 1),
+# Independent hand-worked Brier values from pairs (0, 1/2), (0, 1),
 # and (1/2, 1), including the exact event tie.
 fit <- venn_abers(c(0, 1), c(0, 1))
 before <- serialize(fit, NULL)

@@ -128,7 +128,7 @@ head(cross_details$folds)
 
 The input is a **named matrix**, one column per retained fold model. Columns
 match fold IDs by name; rows match by position. The default output contains
-only `probability`. There is no aggregate classification interval.
+only `probability`. There are no aggregate classification bounds.
 
 With log loss, Cross combines geometric means of the fold endpoints, rather
 than averaging fold point probabilities. With `loss = "brier"`, it averages
