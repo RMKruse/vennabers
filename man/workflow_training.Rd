@@ -83,7 +83,8 @@ fitted <- calibrated_workflow(base, outcome = "truth", seed = 42) |>
 With \code{model_training = "shared"}, multiclass uses one trained base workflow per split complement. Its probability columns must
 be exactly \code{.pred_} plus each original class name, unique and complete;
 column order is matched by name. Values must be finite in [0,1], with row sums
-within 1e-8 of one. The existing matrix core normalizes within this tolerance.
+within 1e-8 of one; rows without a base prediction may be \code{NA} (see
+\sQuote{Missing and unusable inputs} in \code{\link{calibrated_workflow}}). The existing matrix core normalizes within this tolerance.
 OvO normalizes each pair and uses a neutral 0.5 score for zero-sum pairs before
 optional native fit rounding (so 0.5 becomes 0 at precision 0). OvR uses all
 calibration observations for each class against the rest. New probabilities
@@ -114,7 +115,7 @@ prediction sources named by the same IDs, or only the full model in full mode;
 see \dQuote{Full-model transfer} for its name \code{Full1};
 learned postprocessing uses package-owned compositions),
 \code{calibrator}, \code{calibration} (for binary: a list named by fold ID, each
-with original local integer \code{row}, logical event \code{truth} and unrounded
+with original local integer \code{row} of the rows used, logical event \code{truth} and unrounded
 double held-out \code{probability}; for multiclass: one list per fold with
 integer \code{row}, factor \code{truth} retaining all levels, and the complete
 unrounded named class matrix \code{probability}; for regression: a data frame per
@@ -222,7 +223,9 @@ procedure's held-out predictions.
 Use \code{save_pred = TRUE} and all public collectors, including
 \code{collect_notes()}, to check complete unsummarized resample, repeat,
 configuration and assessment-row identities and finite metrics. Inner failures,
-metric errors, NA removal or missing rows mean incomplete evaluation. All fits
+metric errors, NA removal or missing rows mean incomplete evaluation. Assessment
+rows without a base prediction are \code{NA} in \code{collect_predictions()}, and
+yardstick leaves them out of its metrics by default. All fits
 failing may make a collector itself error; a mean of surviving fits is insufficient.
 The installed \code{examples/calibrated-resampling.R} shows binary Inductive/Cross
 and multiclass Inductive/Cross OvO/OvR, plus both regression methods with an

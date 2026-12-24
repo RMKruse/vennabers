@@ -87,8 +87,11 @@ scikit-learn's iterative estimate stops within its gradient tolerance and, for
 very small P, can differ from it by more than 1e-7. A line-search stop is kept
 only when its mean gradient per P row is at most 1e-6 in each coefficient, as at
 a machine-precision optimum.
-Nonfinite or incomplete inputs, every other unsuccessful optimization, and incomplete
+Infinite or malformed inputs, every other unsuccessful optimization, and incomplete
 probability outputs fail with method, role and local fold context.
+P rows without a base prediction are dropped with a warning that gives their
+number, in every postprocessing method; the remaining rows must still meet the
+class and size rules of P. \code{P} and \code{P_size} keep the planned rows.
 
 The fitted state retains the complete base workflow, mapping and package
 versions. Details expose B/P/C memberships, \code{input}, \code{sigmoid_class},

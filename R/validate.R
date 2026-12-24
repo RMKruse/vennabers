@@ -56,7 +56,16 @@
                      ": names must be unique, nonmissing and nonempty; rename explicitly.", call. = FALSE)
 }
 
+.reject_missing_outcome <- function(y, outcome) {
+  missing <- which(is.na(y))
+  if (length(missing)) {
+    stop("Outcome ", sQuote(outcome), " must be nonmissing; it has ", length(missing), " missing value",
+         if (length(missing) > 1L) "s", " (", .row_list(missing), "). Remove these rows first.", call. = FALSE)
+  }
+}
+
 .validate_truth <- function(y, outcome, classification, mode) {
+  .reject_missing_outcome(y, outcome)
   if (mode == "regression") {
     .validate_regression_vector(y, paste0(outcome, " regression truth"))
     return(NULL)

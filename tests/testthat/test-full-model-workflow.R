@@ -176,7 +176,7 @@ testthat::test_that("full-model-workflow", {
     }
     bad <- workflows::update_model(base, parsnip::set_engine(spec, "reference", bad_size = 40L))
     error(generics::fit(calibrated_workflow(bad, "truth", method = method, splits = plan,
-      prediction_model = "full"), data), "Full1 base workflow must return finite probabilities")
+      prediction_model = "full"), data), "Full1 base workflow must return a finite prediction")
     tied <- workflows::update_model(base, parsnip::set_engine(spec, "reference", tie = TRUE))
     for (event in c("first", "second")) {
       fit <- generics::fit(calibrated_workflow(tied, "truth", method = method, seed = 42,

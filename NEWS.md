@@ -8,7 +8,9 @@ fits on x86_64 Linux and Windows, and for base workflows with case weights, whic
 are now an error (see "Changed results"), and for `joint` model tuning with a static
 `splits` plan, for frozen workflows whose Tailor adjusts the final output and
 for numeric Cross fold IDs that differ but print alike, which now stop (see
-"New errors").
+"New errors"). Rows without a base prediction, which stopped `predict()` and
+some fits, now come back as `NA` or are dropped from calibration (see "Fewer
+errors").
 
 ## Changed results
 
@@ -103,6 +105,29 @@ for numeric Cross fold IDs that differ but print alike, which now stop (see
 
 ## Fewer errors
 
+- `predict()` and `venn_abers_details()` now return `NA` for rows whose base
+  prediction is missing, as parsnip does, and predict all other rows as usual.
+  Typical causes are a missing predictor or a factor level that did not occur
+  in training, which `glm` turns into `NA`. In 1.0.0 one such row rejected the
+  whole batch with "base workflow must return finite probabilities", which
+  blamed the model and named no row. This holds for binary, multiclass and
+  regression fits, trained or adopted with `calibrate_workflow()`, with and
+  without postprocessing, and for `model_adapter()` callbacks that return `NA`.
+  Code that relied on the error should check the result with `anyNA()`.
+- Fits no longer succeed or fail depending on the split when predictors are
+  missing. In 1.0.0 `glm` silently dropped such rows from the training part,
+  but the fit stopped when one landed in a calibration fold, so the same data
+  could be fitted with one `seed` and not with another. Calibration rows
+  without a base prediction are now dropped with a warning that gives their
+  number, and so are the rows a postprocessor learns from. `calibrate_workflow()`
+  does the same. The remaining rows must meet the usual calibration rules, and
+  regression resolves `epsilon` on them. Tuning scores each candidate on the
+  rows it can predict. To keep the rows, impute the predictors in the recipe.
+- Missing outcomes were and are rejected before any split. The error now says
+  how many values are missing and in which rows. Base predictions that are
+  infinite, outside [0, 1] or do not sum to one remain errors, and the message
+  now names their rows. See "Missing and unusable inputs" in
+  `?calibrated_workflow`.
 - With `postprocessing`, a base engine that did not converge no longer stops
   the fit. In 1.0.0 a glm with `converged = FALSE`, or an nnet engine
   (`parsnip::mlp(engine = "nnet")`, `parsnip::multinom_reg(engine = "nnet")`)

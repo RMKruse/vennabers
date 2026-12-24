@@ -196,7 +196,7 @@ testthat::test_that("regression-workflow", {
   }
   for (truth in list(rep(NA_real_, 30), rep(Inf, 30), rep(TRUE, 30), rep("1", 30), factor(rep(1:2, 15)))) {
     d <- data; d$truth <- truth
-    error(generics::fit(calibrated_workflow(base, "truth"), d), "regression truth")
+    error(generics::fit(calibrated_workflow(base, "truth"), d), if (anyNA(truth)) "must be nonmissing" else "regression truth")
   }
   for (option in list(list(m = 2), list(epsilon = .5 - 1e-12), list(epsilon = .999))) {
     error(generics::fit(do.call(calibrated_workflow,
