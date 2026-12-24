@@ -262,7 +262,10 @@ fix.
 Counter-comparisons check other Venn-Abers software on identical arrays; they
 are not binding and never block a release (`inst/PARITY.md`,
 "Counter-comparisons"). Each one is re-run at the minor checkpoint, from the
-repository root and without building the package archive:
+repository root and without building the package archive. The library must hold
+the package of this checkout: `counter-comparison-inputs.R` compares the R code
+of the loaded vennabers with `R/` and stops when they differ, for example when
+it finds an older release in the site library.
 
 ```sh
 R CMD INSTALL -l /absolute/path/to/temporary-library .
@@ -278,9 +281,10 @@ Rscript --vanilla tools/corp-parity-reliabilitydiag.R /absolute/path/to/temporar
   the R side is `counter-comparison-inputs.R`, the Python side
   `counter-comparison-mapie-ce.py`. Both Python scripts share
   `counter_comparison_common.py`: arguments, the main reference's module
-  hash, the tolerance, how values are compared, reading the inputs and
-  writing the summaries. `test_counter_comparison_common.py` checks the
-  comparison of values and runs first, in the same environment. The
+  hash, the check of the pinned modules, the tolerance, how values are
+  compared, reading the inputs and writing the summaries.
+  `test_counter_comparison_common.py` checks the comparison of values and the
+  module check and runs first, in the same environment. The
   output directory receives
   `summary.csv`, `causes.csv`, `examples.json`, their `-mapie-patched`
   variants and both environment records.
@@ -307,12 +311,17 @@ Rscript --vanilla tools/corp-parity-reliabilitydiag.R /absolute/path/to/temporar
   `inst/PARITY.md`; the main reference's module hash is
   `REFERENCE_MODULE_SHA256` in `counter_comparison_common.py`. A new
   difference is explained there, never hidden by a tolerance; a proven
-  reference defect becomes a D entry. For fast-ivap,
-  also set `FAST_IVAP_COMMIT` and `FAST_IVAP_MODULE_SHA256` in
+  reference defect becomes a D entry. For MAPIE and calibrated-explanations,
+  also set `MODULE_SHA256` in `counter-comparison-mapie-ce.py` to the hashes of
+  the installed modules, after comparing these with the files of the release
+  tag. For fast-ivap, set `FAST_IVAP_COMMIT` and `FAST_IVAP_MODULE_SHA256` in
   `counter-comparison-fast-ivap.py` to the commit of the release tag and the
-  hashes of its files; the script stops when the installed modules differ.
+  hashes of its files. The scripts stop when the installed modules differ. The
+  requirements pin versions without hashes on purpose; the reason is in the
+  file.
   `test-counter-comparison.R` checks that the pins in the requirements, the
-  Python scripts with their shared module and `inst/PARITY.md` agree.
+  Python scripts with their shared module and `inst/PARITY.md` agree, and that
+  the scripts enforce every module hash recorded there.
 - `corp-parity-reliabilitydiag.R` keeps its own throwaway library holding
   reliabilitydiag and its imports (see its header).
 

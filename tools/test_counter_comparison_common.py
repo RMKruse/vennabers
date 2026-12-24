@@ -1,4 +1,4 @@
-"""Checks of how the counter-comparisons compare and count values.
+"""Checks of how the counter-comparisons compare and count values and enforce module pins.
 
 Needs the Python environment of the counter-comparisons;
 counter-comparison.sh runs it before the comparisons:
@@ -12,7 +12,9 @@ import numpy as np
 
 sys.dont_write_bytecode = True  # keep tools/ free of __pycache__
 sys.path.append(str(Path(__file__).resolve().parent))
-from counter_comparison_common import TOL, compare, counts, num, package_totals  # noqa: E402
+from venn_abers import venn_abers as rva  # noqa: E402
+from counter_comparison_common import (REFERENCE_MODULE_SHA256, TOL, compare, counts, module_hashes, num,  # noqa: E402
+                                       package_totals, sha256)
 
 NAN, INF = float("nan"), float("inf")
 
@@ -64,4 +66,18 @@ assert package_totals(rows, "a") == (
 assert package_totals(rows, "b") == (
     "b: 1 comparisons, largest difference 0, 0 values over 1e-10, 0 not bitwise equal")
 
-print("Counter-comparison value checks passed.")
+# A module that is not the pinned one stops the comparison, the main reference included.
+own = sha256(__file__)
+modules = {"venn_abers/venn_abers.py": rva.__file__, "own.py": __file__}
+assert module_hashes(modules, {"own.py": own}) == {
+    "venn_abers/venn_abers.py": REFERENCE_MODULE_SHA256, "own.py": own}
+for paths, pinned, name in [(modules, {"own.py": "0" * 64}, "own.py"),
+                            ({**modules, "venn_abers/venn_abers.py": __file__}, {}, "venn_abers/venn_abers.py")]:
+    try:
+        module_hashes(paths, pinned)
+    except SystemExit as stop:
+        assert str(stop).startswith(f"{name} is not the module pinned in inst/PARITY.md"), stop
+    else:
+        raise AssertionError(f"{name} passed with another hash")
+
+print("Counter-comparison value and pin checks passed.")

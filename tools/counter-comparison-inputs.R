@@ -17,7 +17,8 @@
 #   the vennabers results for precision NULL;
 # - vennabers-environment.txt.
 # Run from anywhere; the libraries are optional and put before the site
-# library, for example one holding the package built from this checkout:
+# library. The first vennabers found must be built from this checkout; the
+# script stops when its R code differs:
 #   Rscript --vanilla tools/counter-comparison-inputs.R <out> [<library> ...]
 args <- commandArgs(trailingOnly = TRUE)
 if (!length(args)) stop("Usage: counter-comparison-inputs.R <out> [<library> ...]")
@@ -25,9 +26,32 @@ out <- args[[1L]]
 libraries <- args[-1L]
 if (length(libraries)) .libPaths(c(normalizePath(libraries, mustWork = TRUE), .libPaths()))
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-extdata <- file.path(dirname(dirname(normalizePath(script))), "tests", "testthat", "extdata")
-dir.create(out, showWarnings = FALSE, recursive = TRUE)
+root <- dirname(dirname(normalizePath(script)))
+extdata <- file.path(root, "tests", "testthat", "extdata")
 suppressPackageStartupMessages(library(vennabers))
+
+# The candidate is the package of this checkout. Its version does not identify
+# it, since every development state of a minor release has the same one, so
+# compare all objects its R files define. Environments are state, not code.
+local({
+  source_code <- new.env(parent = globalenv())
+  for (file in list.files(file.path(root, "R"), "[.][Rr]$", full.names = TRUE))
+    sys.source(file, source_code, keep.source = FALSE)
+  objects <- function(env) {
+    values <- mget(setdiff(ls(env, all.names = TRUE), c(".packageName", ".__NAMESPACE__.", ".__S3MethodsTable__.")), env)
+    lapply(Filter(Negate(is.environment), values), function(x) if (is.function(x)) utils::removeSource(x) else x)
+  }
+  expected <- objects(source_code)
+  loaded <- objects(asNamespace("vennabers"))
+  names <- union(names(expected), names(loaded))
+  same <- vapply(names, function(name) identical(expected[[name]], loaded[[name]], ignore.environment = TRUE), TRUE)
+  if (!all(same))
+    stop("vennabers ", packageVersion("vennabers"), " from ", find.package("vennabers"),
+         " is not the package of this checkout: ", sum(!same), " objects differ (",
+         paste(utils::head(names[!same], 5L), collapse = ", "), if (sum(!same) > 5L) ", ...", "). Install ", root,
+         " into a library and pass that library.", call. = FALSE)
+})
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
 
 fixture <- function(name) read.csv(file.path(extdata, name), comment.char = "#", stringsAsFactors = FALSE)
 hex <- function(x) ifelse(is.na(x), "", sprintf("%a", x))
@@ -203,6 +227,6 @@ write_hex(do.call(rbind, mc_out), "vb-multiclass.csv")
 write_hex(do.call(rbind, mc_parts), "vb-multiclass-parts.csv")
 
 writeLines(c(R.version.string, paste("vennabers", packageVersion("vennabers"), "from", find.package("vennabers")),
-             paste("platform", R.version$platform)), file.path(out, "vennabers-environment.txt"))
+             paste("R code identical to", root), paste("platform", R.version$platform)), file.path(out, "vennabers-environment.txt"))
 cat(sprintf("%d binary calibration sets, %d edge sets, %d multiclass cases written to %s\n", length(sets),
             length(edge_sets), length(mc_inputs_cal), out))
