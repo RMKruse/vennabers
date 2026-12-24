@@ -1,5 +1,14 @@
+# TRUE for a call to tune(), with or without a namespace. Base R, because
+# .validate_moderation() names this and also serves the manual functions.
+.is_tune <- function(x) {
+  if (!is.call(x)) return(FALSE)
+  called <- x[[1L]]
+  if (is.call(called) && identical(called[[1L]], quote(`::`))) called <- called[[3L]]
+  identical(called, quote(tune))
+}
+
 .tune_id <- function(x) {
-  if (!rlang::is_call(x, "tune")) return(NULL)
+  if (!.is_tune(x)) return(NULL)
   if (length(x) != 2L || !is.character(x[[2L]]) || length(x[[2L]]) != 1L ||
       is.na(x[[2L]]) || !nzchar(x[[2L]])) {
     stop("Calibration tune() placeholders need one explicit nonempty ID.", call. = FALSE)

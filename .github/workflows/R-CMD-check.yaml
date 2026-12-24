@@ -152,10 +152,12 @@ jobs:
           path: ${{ runner.temp }}/source
       - name: Record package versions
         run: Rscript --vanilla tools/ci-environment.R "$RUNNER_TEMP/evidence"
-      # The vignettes still evaluate optional packages unconditionally (#46);
-      # the PDF manual is checked on the required matrix.
+      # Rebuilds the vignettes, which must work without the optional packages.
+      # rmarkdown, testthat and rcmdcheck bring rlang and withr, so a call to
+      # them would succeed here; test-optional-packages.R finds unguarded ones
+      # statically. The PDF manual is checked on the required matrix.
       - name: Check source package
-        run: Rscript --vanilla tools/ci-check.R "$RUNNER_TEMP/source" "$RUNNER_TEMP/check" --ignore-vignettes --no-manual
+        run: Rscript --vanilla tools/ci-check.R "$RUNNER_TEMP/source" "$RUNNER_TEMP/check" --no-manual
       - uses: actions/upload-artifact@v4
         if: always()
         with:
