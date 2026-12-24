@@ -114,6 +114,9 @@ errors").
   regression fits, trained or adopted with `calibrate_workflow()`, with and
   without postprocessing, and for `model_adapter()` callbacks that return `NA`.
   Code that relied on the error should check the result with `anyNA()`.
+  One engine is an exception: `parsnip::multinom_reg(engine = "nnet")` still
+  stops with "subscript out of bounds" when every row of the batch has a
+  missing predictor. The error comes from the nnet package.
 - Fits no longer succeed or fail depending on the split when predictors are
   missing. In 1.0.0 `glm` silently dropped such rows from the training part,
   but the fit stopped when one landed in a calibration fold, so the same data

@@ -227,6 +227,13 @@ and class rows that do not sum to one are errors that name the affected rows.}
 \code{NaN} counts as missing. To keep rows with missing predictors, impute them
 in the base workflow's recipe. The same rules hold for
 \code{\link{calibrate_workflow}}.
+
+One engine is an exception: \code{parsnip::multinom_reg(engine = "nnet")} stops
+with \dQuote{subscript out of bounds} when every row passed to it has a missing
+predictor, for example when a single such row is predicted. The error comes from
+\code{nnet::multinom()} predictions (seen up to \pkg{nnet} 7.3-21) and also
+occurs without vennabers. With at least one complete row in the batch, the other
+rows are \code{NA} as described. Imputing the predictors in the recipe avoids it.
 }
 \section{Data roles and limitations}{
 The split isolates new base learning from
