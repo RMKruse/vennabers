@@ -36,7 +36,10 @@ corp_decomposition_plot(truth, probability, ...)
   \item{...}{Base R graphical options passed to \code{plot()} in
   \code{corp_plot()} and to \code{barplot()} in
   \code{corp_decomposition_plot()}, taking precedence over the defaults in
-  every panel.}
+  every panel. In \code{corp_plot()}, \code{panel.first} such as
+  \code{grid()} is drawn under the band and the step. With factor truth,
+  quote it, as in \code{panel.first = quote(grid())}, to draw it in every
+  panel; unquoted, it is drawn in the first panel only.}
 }
 \value{
 \code{corp_plot()} returns invisibly a data frame with one row per unique

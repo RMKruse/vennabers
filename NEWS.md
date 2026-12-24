@@ -234,6 +234,11 @@ errors").
   others; encode it with venn_abers_encode(new_data, schema)". At fit and
   calibration time it says that the encoded outcome is required and names
   `venn_abers_encode(data, schema)`.
+- `corp_plot()` with `panel.first`, such as `panel.first = grid()`, now draws
+  it on the new plot, under the uncertainty band. In 1.0.0 it was drawn on the
+  previous plot, or stopped with "plot.new has not been called yet" when there
+  was none, and the band could be missing while the legend still named it. For
+  factor truth, `panel.first = quote(grid())` draws in every panel.
 
 ## Documentation
 

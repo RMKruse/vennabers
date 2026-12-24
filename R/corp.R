@@ -23,7 +23,7 @@ corp_plot <- function(truth, probability, band = "consistency", level = 0.9,
   draw <- function() {
     .corp_panels(truth, probability, "CORP reliability", function(truth, probability, main, class) {
       table <- .corp_table(truth, probability, controls, class)
-      .corp_draw(table, utils::modifyList(list(main = main), list(...)))
+      .corp_draw(table, list(main = main), ...)
       table
     })
   }
@@ -162,8 +162,10 @@ corp_decomposition_plot <- function(truth, probability, ...) {
   stats::approx(x, limit, xout = x)$y
 }
 
-.corp_draw <- function(table, graphical) {
-  options <- utils::modifyList(list(
+# `panel.first` is a formal so that it stays unevaluated until plot() has set
+# up the region; list(...) would draw it on the previous plot.
+.corp_draw <- function(table, defaults, ..., panel.first = NULL) {
+  options <- utils::modifyList(c(defaults, list(
     type = "s",
     xlim = c(0, 1),
     ylim = c(0, 1),
@@ -171,19 +173,21 @@ corp_decomposition_plot <- function(truth, probability, ...) {
     yaxs = "i",
     xlab = "Predicted probability",
     ylab = "Conditional event probability"
-  ), graphical)
+  )), list(...))
   options$x <- table$probability
   options$y <- table$estimate
   band <- table[!is.na(table$band_lower) & !is.na(table$band_upper), ]
   fill <- grDevices::adjustcolor("grey50", alpha.f = .35)
-  # The band goes under the step: panel.first draws it once the plot region
-  # is set up.
-  if (nrow(band) > 0L && is.null(options$panel.first)) {
-    options$panel.first <- as.call(list(quote(graphics::polygon),
-                                        c(band$probability, rev(band$probability)),
-                                        c(band$band_lower, rev(band$band_upper)),
-                                        col = fill, border = NA))
+  # Under the step go the caller's panel.first, evaluated here if quoted, and
+  # the band over it.
+  underlay <- function() {
+    if (is.call(panel.first)) eval(panel.first)
+    if (nrow(band) > 0L) {
+      graphics::polygon(c(band$probability, rev(band$probability)),
+                        c(band$band_lower, rev(band$band_upper)), col = fill, border = NA)
+    }
   }
+  options$panel.first <- quote(underlay())
   do.call(graphics::plot, options)
   graphics::abline(a = 0, b = 1, lty = 2)
   if (nrow(band) > 0L) {

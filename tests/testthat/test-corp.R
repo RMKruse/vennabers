@@ -251,3 +251,43 @@ assert_conditions(!identical(get(".Random.seed", envir = globalenv()), state),
 
   testthat::expect_true(TRUE)
 })
+
+testthat::test_that("the CORP band and its legend stay together under panel.first", {
+library(vennabers)
+source(system.file("examples", "assertions.R", package = "vennabers"))
+grDevices::pdf(NULL)
+on.exit(grDevices::dev.off())
+grDevices::dev.control("enable")
+# The device's display list names the graphics routines a plot called, in order.
+# Only the legend writes text() here, only the band draws a polygon(), and
+# plot() draws the step with plotXY.
+recorded <- function(expr) {
+  force(expr)
+  calls <- vapply(grDevices::recordPlot()[[1L]], function(call) {
+    routine <- call[[2L]][[1L]]
+    if (is.null(routine$name)) "" else routine$name
+  }, "")
+  calls[calls %in% c("C_plot_new", "C_polygon", "C_abline", "C_plotXY", "C_text")]
+}
+events <- c(0, 0, 1, 0, 1, 1)
+values <- c(.1, .3, .4, .6, .7, .9)
+step <- c("C_plotXY", "C_abline")
+
+# The user's drawing comes first, on the new plot, then the band over it.
+assert_conditions(
+  identical(recorded(corp_plot(events, values, replicates = 20, seed = 1)),
+            c("C_plot_new", "C_polygon", step, "C_text")),
+  identical(recorded(corp_plot(events, values, replicates = 20, seed = 1, panel.first = abline(h = .5))),
+            c("C_plot_new", "C_abline", "C_polygon", step, "C_text")),
+  identical(recorded(corp_plot(events, values, band = "none", panel.first = abline(h = .5))),
+            c("C_plot_new", "C_abline", step)))
+
+# A quoted call is evaluated again in every class panel.
+truth <- factor(c("a", "a", "b", "a", "b", "b"))
+shares <- cbind(a = 1 - values, b = values)
+assert_conditions(
+  identical(recorded(corp_plot(truth, shares, replicates = 20, seed = 1, panel.first = quote(abline(h = .5)))),
+            rep(c("C_plot_new", "C_abline", "C_polygon", step, "C_text"), 2L)))
+
+  testthat::expect_true(TRUE)
+})
