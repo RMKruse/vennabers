@@ -8,6 +8,9 @@ and has no additional R dependencies. Run from a fresh checkout of the
 candidate commit. Disposable archives, installed libraries, logs and RDS
 results belong outside `.scratch`; keep only the Markdown result summary there.
 
+The commands below are those of 1.1.0, with 1.0.0 (tag `v1.0.0`) as the
+previous release. For a later release, replace both versions.
+
 ## One-time setup
 
 Choose a new dependency library and install the packages from `Suggests`:
@@ -44,13 +47,13 @@ and share the specific hashed archive for all checks of the same candidate.
 Install and check that archive, keeping output in a temporary directory:
 
 ```sh
-R CMD INSTALL --install-tests --library=/absolute/path/to/new-lib /absolute/path/to/vennabers_1.0.0.tar.gz
+R CMD INSTALL --install-tests --library=/absolute/path/to/new-lib /absolute/path/to/vennabers_1.1.0.tar.gz
 Rscript --vanilla tools/test-build-candidate.R
 Rscript --vanilla tools/test-verify.R
 Rscript --vanilla tools/test-acceptance-v09-package.R
 Rscript --vanilla tools/test-migration-v09.R
-Rscript --vanilla tools/verify.R 4 /absolute/path/to/vennabers_1.0.0.tar.gz
-Rscript --vanilla tools/acceptance-v09-package.R /absolute/path/to/new-lib /absolute/path/to/deps /absolute/path/to/vennabers_1.0.0.tar.gz /absolute/path/to/package-evidence
+Rscript --vanilla tools/verify.R 4 /absolute/path/to/vennabers_1.1.0.tar.gz
+Rscript --vanilla tools/acceptance-v09-package.R /absolute/path/to/new-lib /absolute/path/to/deps /absolute/path/to/vennabers_1.1.0.tar.gz /absolute/path/to/package-evidence
 ```
 
 Create the installation library before `R CMD INSTALL`. The complete suite
@@ -69,7 +72,7 @@ their full-suite owners. Therefore run it only after the complete suite passes
 with no skips on this archive. All 46 installed files are accounted for across
 suite, core, helpers and standalone examples.
 
-Run `R CMD check --as-cran /absolute/path/to/vennabers_1.0.0.tar.gz` from a
+Run `R CMD check --as-cran /absolute/path/to/vennabers_1.1.0.tar.gz` from a
 temporary working directory. Leave `NOT_CRAN` unset for the short CRAN profile:
 `tests/cran-long-tests.txt` explicitly lists the longer process/worker and
 integration matrix files excluded there, without removing them from the
@@ -98,21 +101,27 @@ All these sources are committed and excluded from the R source package by
 | `benchmark-v09.R` | Postprocessing cases, phase timings, heap peaks, RDS sizes and fit/retention counters |
 | `run-benchmarks-v09.sh` / `summarize-benchmarks-v09.R` | Serial runner of the v0.8/v0.9 cases on both libraries (`previous`/`candidate`), `/usr/bin/time -l` on macOS and `-v` on Linux, exit 1 on a failed case, quick mode `BENCH_QUICK=1`, thread variables from `single-thread.env`; parts shared and v09 of the performance comparison. The historical Markdown summary reads only the old v0.8/candidate layout; preserve the cases' protocol |
 
-These are reusable inputs, not a claim that the later Linux benchmark matrix
-is complete. Tickets 27–29 supply that matrix and Linux RSS measurement with
-the same v0.9.0 baseline commit `8ef60f98804b6bb589cf3c871416f82411b5d5fd`.
-Use a fresh single-threaded process per measured case, one warm-up and three
-measurements; keep preparation/installation outside the measured phases.
+These are reusable inputs, not evidence for a candidate. From 1.1 on, the
+benchmark cases of v0.3 to v0.9 run against the previous release; see
+"Performance comparison (1.x)".
 
 ## Candidate handoff and corrections
 
-Tickets 20–29 must record the full candidate commit, version and archive hash
-from `candidate.dcf`, their commands, environment, results and disposition of
-findings. Use the same archive for platform and benchmark runs. Any later
-product correction creates a new candidate identity: rebuild, list affected
-behaviour/platform/performance evidence, and rerun it before release. Old green
-runs cannot certify changed code. This local build does not complete any of
-the later platform or Linux benchmark gates.
+The release log must record the full candidate commit, version and archive hash
+from `candidate.dcf`, and for every check its commands, environment, results
+and disposition of findings. All evidence must belong to the candidate commit;
+where CI or the Linux machine builds its own archives, the commit ties them to
+it. Any later product correction creates a new candidate identity: rebuild,
+list affected behaviour/platform/performance evidence, and rerun it before
+release. Old green runs cannot certify changed code.
+
+The local checks replace neither the CI matrix nor the Linux reference run of
+the performance comparison. `R-CMD-check` runs by itself only on pushes to
+`main`, so start it by hand on the candidate ref:
+
+```sh
+gh workflow run R-CMD-check.yaml --ref v1.1.0
+```
 
 **Text-only correction.** A new candidate is a text-only correction of the
 previous candidate when the file hashes of both archives (`contents.csv`, or
@@ -339,11 +348,11 @@ Rscript --vanilla tools/archive-comparison.R <previous> /absolute/path/to/vennab
 
 `<previous>` is a CRAN version such as `1.0.0` (CRAN archive, or
 `src/contrib` while it is the current release), a source tarball URL, or a
-local source tarball. While 1.0.0 is not on CRAN, pass the durable candidate
-`vennabers_1.0.0.tar.gz` of commit `71f1041`. The tool installs both versions
-into their own libraries under the output directory; parsnip, workflows,
-hardhat, rsample, tibble and generics come from the caller's libraries. It is
-not part of `R CMD check`.
+local source tarball. While the previous release is not on CRAN, pass its
+durable candidate archive. The tool installs both versions into their own
+libraries under the output directory; parsnip, workflows, hardhat, rsample,
+tibble and generics come from the caller's libraries. It is not part of
+`R CMD check`.
 
 A fresh process per version runs the catalog in
 `archive-comparison-cases.R`: every manual kernel (binary, OvO and OvR, each
@@ -382,14 +391,17 @@ release log and remove the directory afterwards.
 
 On CI, start the `archive-comparison` workflow by hand on the candidate ref
 (it must also exist on `main` to be offered). It runs the eight required
-platform/R combinations and adds each summary to the job summary. Leave
-`previous` at the CRAN version, or set `previous_ref` to build the previous
-release from Git while it is not on CRAN. For 1.1.0 that is the submitted
-1.0.0 commit `71f1041` (there is no `v1.0.0` tag before CRAN accepts it):
+platform/R combinations and adds each summary to the job summary. `previous`
+is the CRAN version of the previous release (default `1.0.0`);
+`previous_ref` builds it from a Git ref instead:
 
 ```sh
-gh workflow run archive-comparison.yaml --ref v1.1.0 -f previous_ref=71f1041
+gh workflow run archive-comparison.yaml --ref v1.1.0                          # 1.0.0 from CRAN
+gh workflow run archive-comparison.yaml --ref v1.1.0 -f previous_ref=v1.0.0   # 1.0.0 from its tag
 ```
+
+A release gets its tag `v<version>` on the submitted commit once CRAN has
+accepted it. Until then, set `previous_ref` to that commit.
 
 The CI job builds both packages without vignettes or manual; only R code and
 data enter the comparison. Each combination uploads an
@@ -779,7 +791,7 @@ script's header.
 
 The reference run happens on the maintainer's machine: Ubuntu 24.04 under
 WSL2, x86_64, 24 cores, 30 GB RAM. Build both source packages there without
-vignettes or manual (the previous one from `git archive <previous_ref>`), run
+vignettes or manual (the previous one from `git archive v1.0.0`), run
 `tools/test-performance-comparison.R`, then a smoke run with `--quick`, then
 one run of all parts at measurement size, as above. Its headline must read
 `Reference run – maintainer's machine (WSL2)`; any other headline makes it a
@@ -797,7 +809,7 @@ comparison, it is started by hand on the candidate ref and must also exist on
 `main` to be offered:
 
 ```sh
-gh workflow run performance-comparison.yaml --ref v1.1.0 -f previous_ref=71f1041 [-f quick=true]
+gh workflow run performance-comparison.yaml --ref v1.1.0 [-f previous_ref=v1.0.0] [-f quick=true]
 ```
 
 `previous` (a CRAN version or tarball URL, default `1.0.0`) and `previous_ref`

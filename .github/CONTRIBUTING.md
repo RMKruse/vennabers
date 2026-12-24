@@ -6,13 +6,13 @@ minimal reproducible example and the output of `sessionInfo()` help most.
 
 ## Running the tests
 
-Install the packages listed under `Suggests` in `DESCRIPTION`, plus `rpart`.
-Then run from the repository root:
+Install the packages listed under `Suggests` in `DESCRIPTION`. Then run from
+the repository root:
 
 ```sh
 Rscript --vanilla tools/verify.R
 # Verify a specific built archive, using four local test processes:
-Rscript --vanilla tools/verify.R 4 /absolute/path/vennabers_1.0.0.tar.gz
+Rscript --vanilla tools/verify.R 4 /absolute/path/vennabers_1.1.0.tar.gz
 ```
 
 This installs the package and its tests in a temporary library and runs every
@@ -39,7 +39,8 @@ This runs the complete suite (`NOT_CRAN=true`) against an instrumented
 installation, again across four processes. It prints the total line coverage
 and every R file below 80 %, and writes `cobertura.xml` and `coverage.csv` to
 the given directory. The `test-coverage` workflow runs the same script on
-pushes and pull requests to `main` and uploads the result to Codecov.
+every push to `main` or when started by hand, not on pull requests, and
+uploads the result to Codecov.
 
 ## Building the documentation website
 
@@ -53,8 +54,9 @@ Open `_site/index.html`. The homepage source is `pkgdown/index.md`. The build
 runs the reference examples and guide code against a temporary package
 installation. Generated HTML is excluded from Git and the source package.
 
-The `pkgdown` workflow runs the same script on every push to `main` and
-publishes the result at <https://rmkruse.github.io/vennabers/>.
+The `pkgdown` workflow runs the same script on every push to `main`, when a
+GitHub release is published or when started by hand, and publishes the result
+at <https://rmkruse.github.io/vennabers/>.
 
 ## Updating the README
 

@@ -1,8 +1,8 @@
 # Release-Roadmap für vennabers: 1.1 bis 1.5
 
-Stand: 26. Oktober 2026. Dieses Dokument fasst die bestätigten Entscheidungen
-der Planungskarte [Roadmap für vennabers nach 1.0][map] zu fünf additiven
-1.x-Releases zusammen.
+Stand: Planung vom 26. Oktober 2026, Produktstatus vom 24. Dezember 2026.
+Dieses Dokument fasst die bestätigten Entscheidungen der Planungskarte
+[Roadmap für vennabers nach 1.0][map] zu fünf additiven 1.x-Releases zusammen.
 
 **Planungsstatus:** Abgeschlossen. Zuschnitt, Reihenfolge, Abhängigkeiten,
 berührte Wege, Abnahme, Prüfpunkte und die 2.0-Kandidatenliste sind im
@@ -11,9 +11,18 @@ festhalten][synthesis]). Die fachlichen Verträge stehen in den verlinkten
 Entscheidungstickets und ADRs. Diese Datei ordnet sie Releases zu und
 wiederholt sie nur so weit, wie die Abnahme es verlangt.
 
-**Produktstatus:** Ausgangspunkt ist vennabers 1.0.0. Alle hier genannten
-Fähigkeiten sind geplant, nicht umgesetzt. Die Datei behauptet weder
-Implementierung noch bestandene Abnahmen oder Veröffentlichungen.
+**Produktstatus:** Ausgangspunkt ist vennabers 1.0.0, seit dem 7. November
+2026 auf CRAN.
+
+- **1.1** (Abschnitt 4): noch nicht veröffentlicht. Auf dem Branch `v1.1.0`
+  umgesetzt sind Leistungspaket, Releasetreue-Werkzeuge,
+  Paritätsdokumentation und die meisten Fehlerbehebungen. Offen sind die
+  restlichen Tickets des GitHub-Milestones `v1.1.0` und danach die Abnahme
+  eines neuen Kandidaten (#79).
+- **1.2 bis 1.5** (Abschnitte 5 bis 8): geplant, nicht umgesetzt.
+
+Die Datei behauptet keine bestandenen Abnahmen; diese belegt das
+Release-Prüfprotokoll.
 
 **Quellen:** Die Karte, ihre Tickets und die ADRs liegen lokal unter
 `.scratch/post-1.0-roadmap/` bzw. `docs/adr/`, die Recherchen unter
