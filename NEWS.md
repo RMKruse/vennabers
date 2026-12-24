@@ -247,6 +247,10 @@ errors").
   linearly with the distinct calibration probabilities, and `precision`
   reduces them at the cost of changing the calibration itself. The regression
   calibrators refer to it.
+- `?cross_venn_abers` and `?venn_abers_regression` no longer list regression
+  calibration, package-managed training and splits, tidymodels integration or
+  plots as unsupported; the package has had them since 1.0.0. The pages now
+  name only the limits of the functions themselves.
 - `PARITY.md` has a new section "Counter-comparisons": the Venn-Abers
   procedures of MAPIE, calibrated-explanations and fast-ivap, and the CORP
   bands of reliabilitydiag, are compared with vennabers on identical arrays,
