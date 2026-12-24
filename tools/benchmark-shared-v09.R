@@ -5,7 +5,8 @@
 # without notes (saved predictions), an unchanged-code IVAP 100,000/100,000 case,
 # shared OvO/OvR fixed cases, printed fit/retention counts and sessionInfo.
 # Run from the repository root with R_LIBS pointing at one installed artifact:
-# Rscript tools/benchmark-shared-v09.R binary fixed <temporary-dir>/binary-fixed.rds
+# Rscript --vanilla tools/benchmark-shared-v09.R binary fixed <temporary-dir>/binary-fixed.rds
+# The RDS records the vennabers version and the directory it was loaded from.
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 3L, args[[1L]] %in% c("binary", "pairwise", "ovo", "ovr", "regression", "ivap"),
           args[[2L]] %in% c("fixed", "grid", "bayes"))
@@ -33,7 +34,8 @@ if (family == "ivap") {
   invisible(measure())
   results <- replicate(reps, measure(), simplify = FALSE)
   saveRDS(list(family = family, search = search, rows = 2e5, repetitions = results, R = R.version.string,
-               session = utils::sessionInfo(), package = as.character(utils::packageVersion("vennabers"))),
+               session = utils::sessionInfo(), package = as.character(utils::packageVersion("vennabers")),
+               library = find.package("vennabers")),
           args[[3L]], version = 3L)
   quit(save = "no")
 }
@@ -151,5 +153,6 @@ measure <- function() {
 invisible(measure()) # warm-up
 results <- replicate(reps, measure(), simplify = FALSE)
 saveRDS(list(family = family, search = search, rows = n, repetitions = results,
-             R = R.version.string, session = utils::sessionInfo(), package = as.character(utils::packageVersion("vennabers"))),
+             R = R.version.string, session = utils::sessionInfo(), package = as.character(utils::packageVersion("vennabers")),
+             library = find.package("vennabers")),
         args[[3L]], version = 3L)

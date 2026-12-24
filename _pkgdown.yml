@@ -9,8 +9,9 @@ template:
 figures:
   fig.asp: 0.8
 
+# The site is built from main, the release branch.
 development:
-  mode: unreleased
+  mode: release
 
 home:
   title: Venn-Abers calibration for R

@@ -1,8 +1,8 @@
 # Release-Roadmap für vennabers: 1.1 bis 1.5
 
-Stand: 26. Oktober 2026. Dieses Dokument fasst die bestätigten Entscheidungen
-der Planungskarte [Roadmap für vennabers nach 1.0][map] zu fünf additiven
-1.x-Releases zusammen.
+Stand: Planung vom 26. Oktober 2026, Produktstatus vom 24. Dezember 2026.
+Dieses Dokument fasst die bestätigten Entscheidungen der Planungskarte
+[Roadmap für vennabers nach 1.0][map] zu fünf additiven 1.x-Releases zusammen.
 
 **Planungsstatus:** Abgeschlossen. Zuschnitt, Reihenfolge, Abhängigkeiten,
 berührte Wege, Abnahme, Prüfpunkte und die 2.0-Kandidatenliste sind im
@@ -11,9 +11,18 @@ festhalten][synthesis]). Die fachlichen Verträge stehen in den verlinkten
 Entscheidungstickets und ADRs. Diese Datei ordnet sie Releases zu und
 wiederholt sie nur so weit, wie die Abnahme es verlangt.
 
-**Produktstatus:** Ausgangspunkt ist vennabers 1.0.0. Alle hier genannten
-Fähigkeiten sind geplant, nicht umgesetzt. Die Datei behauptet weder
-Implementierung noch bestandene Abnahmen oder Veröffentlichungen.
+**Produktstatus:** Ausgangspunkt ist vennabers 1.0.0, seit dem 7. November
+2026 auf CRAN.
+
+- **1.1** (Abschnitt 4): noch nicht veröffentlicht. Auf dem Branch `v1.1.0`
+  umgesetzt sind Leistungspaket, Releasetreue-Werkzeuge,
+  Paritätsdokumentation und die meisten Fehlerbehebungen. Offen sind die
+  restlichen Tickets des GitHub-Milestones `v1.1.0`, der Minor-Prüfpunkt und
+  die Abnahme eines neuen Kandidaten (#79).
+- **1.2 bis 1.5** (Abschnitte 5 bis 8): geplant, nicht umgesetzt.
+
+Die Datei behauptet keine bestandenen Abnahmen; diese belegt das
+Release-Prüfprotokoll.
 
 **Quellen:** Die Karte, ihre Tickets und die ADRs liegen lokal unter
 `.scratch/post-1.0-roadmap/` bzw. `docs/adr/`, die Recherchen unter
@@ -80,7 +89,7 @@ Handrechnungstests. Gegenvergleiche sind dokumentiert und nicht bindend
 | VA-Abstention | 1.3 | keine, Orakel | – | keine |
 | VA-Schwellenwahrscheinlichkeit | 1.3 | Hauptreferenz auf dem abgeleiteten Binärproblem | calibrated-explanations 1.0.2 | IVAP-Aussage je Schwelle, nur Inductive |
 | Reelle Scores im binären Kern (K04) | 1.3 | Hauptreferenz nach ordnungserhaltender Abbildung | – | IVAP-Aussage (Vovk et al. 2015) |
-| Beschränkter IVAR | 1.4 | binäre Komponente der Hauptreferenz, falls die Vorabprüfung sie belegt; sonst nur Orakel | – | Preprint: Petej/Vovk 2026, Thm. 2, nur Inductive |
+| Beschränkter IVAR | 1.4 | binäre Komponente der Hauptreferenz, falls die Vorabprüfung sie belegt; sonst nur Orakel | – | Petej/Vovk 2026 (COPA, PMLR 329), Thm. 2, nur Inductive |
 | SC-CP-Vorhersageintervall | 1.4 | keine, Orakel | SelfCalibratingConformal @ `fa2a1eb` | van der Laan/Alaa 2024 (NeurIPS 37), Thm. 4.2 |
 | VA-Quantilkalibrierung | 1.5 | keine, Orakel | SelfCalibratingConformal @ `fa2a1eb` | van der Laan/Alaa 2025 (ICML, PMLR 267), Thm. 4.1; geschlossene Form eigene Ableitung |
 | Venn-Multikalibrierung | 1.5 | keine, Orakel gegen `lm()` | – (VennCalibration nur beschrieben) | van der Laan/Alaa 2025, Kor. 3.6 |
@@ -155,6 +164,15 @@ Es gilt die Messregel aus RELEASE-ROADMAP §3.5: Linux-x86_64-Referenzmaschine,
 ein Aufwärmlauf, drei Messläufe, Median, Prozessspitze und RDS-Größe, der
 Vorgänger frisch auf derselben Maschine gemessen.
 
+Referenzmaschine ist die WSL2-Maschine des Maintainers (Ubuntu 24.04,
+x86_64). Ist sie nicht verfügbar, gilt als Ausweichweg ein vollständiger Lauf
+des Workflows `performance-comparison.yaml` auf GitHub-Runnern (Linux x86_64):
+alle Teile, Messgröße, jeder Teil und jede nötige Nachmessung vollständig.
+Jeder Job misst Vorgänger und Kandidat selbst, die Verhältnisse mischen also
+keine Maschinen. Das Release-Protokoll vermerkt den Ausweichweg und seinen
+Grund. Schnellläufe, Teilläufe, andere Maschinen und unvollständige Läufe sind
+Generalproben. Die Kurzfassung nennt die Maschine (`tools/RELEASE.md`).
+
 - **1.1** führt die ganze Benchmark-Suite v0.3–v0.9 gegen 1.0.0 aus, weil das
   Leistungspaket alle Kerne berührt. Dazu kommen die Fälle aus Ticket 07.
 - **Ab 1.2** laufen nur die bestehenden Fälle der berührten Wege gegen den
@@ -173,13 +191,18 @@ aus 3.2).
 ### Ziel und Umfang
 
 Das erste Release nach CRAN ändert keine öffentliche Funktion, kein Argument
-und keine Ausgabe. Es macht die Kerne in reinem R schneller, legt die
-Prüfwerkzeuge für die Releasetreue an und baut die Paritätsdokumentation um.
+und keine Ausgabe außer durch Defektberichtigungen (siehe Release-Grenze). Es
+macht die Kerne in reinem R schneller, legt die Prüfwerkzeuge für die
+Releasetreue an, baut die Paritätsdokumentation um und behebt alle bekannten
+Fehler.
 
 1. **Leistungspaket** (ADR 0002):
    - `.cross()` inline in `.upper_scan()` (Scans 3,8–3,9× schneller);
-   - `rowsum()` nur für die binären 0/1-Summen. Die Regression behält
-     `vapply(sum)`, weil `sum()` auf x86_64 mit 80 Bit summiert;
+   - Differenzen kumulierter Summen nur für die binären 0/1-Summen (exakt,
+     weil alle Teilsummen ganze Zahlen sind; `rowsum()` brachte im Fit
+     nichts, v1.1-Ticket 04). Die Regression behält `vapply(sum)`, weil
+     kumulierte Summen dort jede Teilsumme runden und `sum()` auf x86_64 mit
+     80 Bit summiert;
    - vektorisierte CVAR-Mittelung (`.regression_mean_rows()`) für
      `predict.cross_venn_abers_regression()` und die Mittelung der inneren
      Regressionsensembles in `R/postprocessing.R`. Nicht endliche Zeilen
@@ -200,10 +223,44 @@ Prüfwerkzeuge für die Releasetreue an und baut die Paritätsdokumentation um.
    - Abgleichskripte aus `research/va-software-abgleich/` versioniert unter
      `tools/`, außerhalb des Paket-Builds, Python nur in einer temporären
      venv.
+4. **Fehlerbehebungen** (Maintainer-Entscheidung vom 22.12.2026): Jeder
+   bekannte Fehler wird in 1.1 behoben und nicht auf ein späteres Minor
+   verschoben, auch wenn er thematisch dorthin passt. Dazu zählen falsche
+   oder fehlende Eingabeprüfungen, irreführende Fehlermeldungen, falsche
+   Aussagen in Hilfeseiten, README, Vignetten und `inst/PARITY.md` sowie
+   Lücken in Prüfwerkzeugen, CI und Tests. Maßgeblich ist der GitHub-Milestone
+   `v1.1.0`.
 
 ### Release-Grenze
 
-Keine neue API und keine geänderten Ausgaben. Die Prozessspitze der
+Keine neue Funktion und kein neues Argument. Methoden bestehender Generics
+für bestehende Klassen, die eine dokumentierte Zusage erst einlösen (etwa die
+hardhat-Extraktoren für Sigmoid- und isotone Kompositionen, #144), gelten als
+Fehlerbehebung, nicht als neue API.
+
+Ausgaben und Verhalten ändern sich nur durch Berichtigungen belegter Defekte
+nach §3.2. Jede steht in NEWS unter „Geänderte Ergebnisse“ („Changed
+results“), der Defekt in `inst/PARITY.md`, soweit er dort eine Aussage
+berührt, und ein betroffener Archivfall wird mit Begründung angepasst.
+Bereits umgesetzt sind Vollmodell-Fits mit einem Cross-Fold namens `Full1`
+(#104) und Basis-Workflows mit eigenen Fallgewichten, die
+`calibrated_workflow()` jetzt mit einem Fehler ablehnt, statt sie still an die
+Quellmodelle zu geben (#113, ADR 0005). Ebenfalls umgesetzt sind aus dem
+Milestone `v1.1.0` unter anderem:
+
+- Werte: Paarscores und Normierung ohne `rowSums()` (#124), festgelegte
+  RNG-Art im lokalen Seed-Bereich, sodass Fits in `fit_resamples()` gleich
+  `fit()` sind (#142);
+- Verhalten bei Eingaben: NA-Basisvorhersagen als NA-Zeilen, NA-Ergebnisse
+  vorab abgelehnt (#134); kollidierende numerische Fold-IDs abgelehnt (#125);
+  `prediction_model = "full"` mit statischem Postprocessing-Split vorab
+  abgelehnt (#143); Ausgabe-Adjustments des tailor in `calibrate_workflow()`
+  abgelehnt (#135);
+- gelockerte Fehler: Bayes-Suche ohne `control` (#127); die Konvergenz von B
+  wird nicht mehr geprüft, Warnungen der Engine bleiben (#136).
+
+Ein neuer Kandidat nach der letzten Fehlerbehebung ersetzt den bisherigen;
+alle Abnahmeläufe beziehen sich auf ihn. Die Prozessspitze der
 CVAR-Vorhersage steigt bei 1e6 Zeilen um etwa 31 %; NEWS nennt das. Kein
 kompilierter Code.
 
@@ -211,11 +268,14 @@ kompilierter Code.
 
 1. Archivvergleich gegen 1.0.0 und Fallkatalog anlegen.
 2. Testorakel der alten Kerne einziehen.
-3. `.cross()` inline, dann `rowsum()` binär, dann die vektorisierte
+3. `.cross()` inline, dann kumulierte Summen binär, dann die vektorisierte
    CVAR-Mittelung, jeweils mit Orakel.
 4. Hilfeabschnitt zu großen Kalibrierungsbeständen.
 5. PARITY-Umbau, Skripte nach `tools/`, `ptocca`-Abgleich.
-6. Erster Minor-Prüfpunkt (Abschnitt 9.1), Benchmarks, Abnahme.
+6. Fehlerbehebungen des Milestones `v1.1.0`, jede mit Test; ausgabeändernde
+   als Defektberichtigung nach §3.2.
+7. Erster Minor-Prüfpunkt (Abschnitt 9.1), neuer Kandidat, Benchmarks,
+   Abnahme.
 
 ### Berührte Wege
 
@@ -225,13 +285,16 @@ Mittelung der inneren Regressionsensembles (P); indirekt alle Wege.
 ### Überprüfbare Abnahme
 
 - Testorakel bitgleich in der ganzen CI-Matrix, inkl. Linux x86_64.
-- Archivvergleich gegen 1.0.0 ohne Abweichung auf allen Plattformen.
+- Archivvergleich gegen 1.0.0 ohne Abweichung auf allen Plattformen, außer
+  den nach §3.2 begründeten Defektberichtigungen.
+- Alle Tickets des Milestones `v1.1.0` erledigt; jede Defektberichtigung in
+  NEWS unter „Geänderte Ergebnisse“.
 - Paritäts-Fixtures unverändert.
 - Leistungsfälle gegen 1.0.0:
   - IVAP und IVAR mit 1e6 und 1e7 stetigen Knoten;
   - CVAP und CVAR mit 1e6;
   - CVAR-Vorhersage mit 1e5 und 1e6 Zeilen, mit Prozessspitze;
-  - ein Bindungsfall, damit `rowsum()` dort nicht spürbar verliert;
+  - ein Bindungsfall, damit die binären Summen dort nicht spürbar verlieren;
   - die ganze Suite v0.3–v0.9.
 - Gegenvergleiche ausgeführt und dokumentiert, Skripte unter `tools/`
   lauffähig ohne Paket-Build.
@@ -246,7 +309,8 @@ Quellen: [Über kompilierten Code für die VA-Kerne entscheiden][compiled],
 ### Ziel und Umfang
 
 1. **Fallgewichte im Quellmodell-Fit** (ADR 0005, Begriff **Fallgewicht**):
-   - Angabe nur über `add_case_weights()` am äußeren Workflow;
+   - Angabe nur über `add_case_weights()` am äußeren Workflow; ein
+     Basis-Workflow mit eigenen Fallgewichten ist seit 1.1 ein Fehler (#113);
      `importance_weights()` und `frequency_weights()` gehen unverändert an die
      Engines.
    - `vennabers` schneidet sie für jeden Fit von Vorverarbeitung und
@@ -659,9 +723,10 @@ Release-Prüfprotokoll; die Checkliste steht auch in `tools/RELEASE.md`.
    calibrated-explanations, reliabilitydiag, `ptocca/VennABERS` und ab 1.4
    SelfCalibratingConformal, gegen die aktuellen Releases bzw. Commits;
    notfalls „zuletzt geprüft mit Version X“.
-3. **Preprint-Aussagen nachprüfen** (nicht blockierend): derzeit Petej/Vovk
-   2026, Thm. 2 (beschränkter IVAR). Bei Begutachtung wird die Kennzeichnung
-   in Hilfe und PARITY angepasst.
+3. **Preprint-Aussagen nachprüfen** (nicht blockierend): derzeit keine.
+   Petej/Vovk 2026, Thm. 2 (beschränkter IVAR), ist seit 1.1 begutachtet
+   (COPA 2026, PMLR 329). Bei Begutachtung wird die Kennzeichnung in Hilfe
+   und PARITY angepasst.
 4. **tidymodels-`main`-Lauf auswerten** (ab 1.2, nicht blockierend): Brüche
    der abgegrenzten Interna als Ticket festhalten.
 
@@ -740,8 +805,8 @@ CRAN-Prüfpunkt hinzu.
 
 ## 13. Übergabe an die Umsetzung
 
-Jetzt wird nur 1.1 mit `/to-issues` in Umsetzungstickets geschnitten. Jedes
-weitere Minor wird geschnitten, sobald sein Vorgänger bei CRAN eingereicht
+1.1 ist mit `/to-issues` in Umsetzungstickets geschnitten. Jedes weitere
+Minor wird geschnitten, sobald sein Vorgänger bei CRAN eingereicht
 ist. Bis dahin darf der CRAN-Prüfpunkt die Reihenfolge noch ändern. Die
 Tickets erhalten die geordnete Umsetzung, die Quellenverträge und die
 Abnahme ihres Kapitels. Weicht eine Umsetzung von einem Vertrag ab, wird
@@ -790,7 +855,7 @@ Prüfungen sind Umsetzungsnachweise. Sie werden nicht vorweggenommen.
 - Johansson, U. et al. (2021). Calibrating multi-class models. *PMLR 152*
   (COPA).
 - Petej, I., Vovk, V. (2026). Inductive Venn–Abers and related regressors.
-  arXiv:2605.06646. Preprint.
+  *Proc. COPA 2026*, PMLR 329, 28–61. arXiv:2605.06646.
 - van der Laan, L., Alaa, A. M. (2024). Self-calibrating conformal
   prediction. *NeurIPS 37*. arXiv:2402.07307.
 - van der Laan, L., Alaa, A. (2025). Generalized Venn and Venn-Abers
