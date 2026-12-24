@@ -9,7 +9,10 @@ candidate commit. Disposable archives, installed libraries, logs and RDS
 results belong outside `.scratch`; keep only the Markdown result summary there.
 
 The commands below are those of 1.1.0, with 1.0.0 (tag `v1.0.0`) as the
-previous release. For a later release, replace both versions.
+previous release; `--ref v1.1.0` is the release branch, whose tip must be the
+candidate commit. For a later release, use its versions in the commands. The
+`archive-comparison` and `performance-comparison` workflows compare with 1.0.0
+by default, so a later release must also pass `-f previous=<version>`.
 
 ## One-time setup
 
@@ -101,19 +104,21 @@ All these sources are committed and excluded from the R source package by
 | `benchmark-v09.R` | Postprocessing cases, phase timings, heap peaks, RDS sizes and fit/retention counters |
 | `run-benchmarks-v09.sh` / `summarize-benchmarks-v09.R` | Serial runner of the v0.8/v0.9 cases on both libraries (`previous`/`candidate`), `/usr/bin/time -l` on macOS and `-v` on Linux, exit 1 on a failed case, quick mode `BENCH_QUICK=1`, thread variables from `single-thread.env`; parts shared and v09 of the performance comparison. The historical Markdown summary reads only the old v0.8/candidate layout; preserve the cases' protocol |
 
-These are reusable inputs, not evidence for a candidate. From 1.1 on, the
-benchmark cases of v0.3 to v0.9 run against the previous release; see
-"Performance comparison (1.x)".
+These are reusable inputs, not evidence for a candidate. For 1.1 all benchmark
+cases of v0.3 to v0.9 run against the previous release, from 1.2 on those of
+the affected paths (`RELEASE-ROADMAP-1.x.md` §3.4); see "Performance
+comparison (1.x)".
 
 ## Candidate handoff and corrections
 
 The release log must record the full candidate commit, version and archive hash
 from `candidate.dcf`, and for every check its commands, environment, results
-and disposition of findings. All evidence must belong to the candidate commit;
-where CI or the Linux machine builds its own archives, the commit ties them to
-it. Any later product correction creates a new candidate identity: rebuild,
-list affected behaviour/platform/performance evidence, and rerun it before
-release. Old green runs cannot certify changed code.
+and disposition of findings. Use the same archive for all local checks. CI and
+the Linux reference machine build their own archives from the candidate commit;
+record their hashes too. Any later product correction creates a new candidate
+identity: rebuild, list affected behaviour/platform/performance evidence, and
+rerun it before release. Old green runs cannot certify changed code; the only
+exception is the text-only correction below.
 
 The local checks replace neither the CI matrix nor the Linux reference run of
 the performance comparison. `R-CMD-check` runs by itself only on pushes to
