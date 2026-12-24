@@ -433,7 +433,7 @@ testthat::test_that("ensemble pairs align named outputs and reject failed postpr
       if (inherits(workflows::extract_spec_parsnip(object), "vennabers")) return(p)
       calls <<- calls + 1L
       if (calls %% 2L == 0L) {
-        if (broken) { if (type == "raw") p[1] <- Inf else p[[1]][1] <- NaN }
+        if (broken) { if (type == "raw") p[1] <- Inf else p[[1]][1] <- Inf }
         if (type == "prob") p <- p[rev(names(p))]
       }
       p

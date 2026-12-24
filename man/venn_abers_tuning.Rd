@@ -132,7 +132,9 @@ VA folds and F may choose different settings; none are averaged or copied.
 settings (no nested search). The first \code{two_stage} step scores the raw
 engine/recipe without postprocessor or VA; calibration options are then chosen
 on S as before, and S never returns to final B/P fits. A candidate is eligible
-only with valid finite main scores on every expected resample, inner pair and row;
+only with valid finite main scores on every expected resample and inner pair.
+Every assessment row must be returned; rows without a base prediction are
+\code{NA} and left out of the score, as in yardstick;
 a failed final composition fit aborts without a fallback candidate.
 
 A static \code{postprocessing$splits} plan cannot bind to candidate data, so

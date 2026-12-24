@@ -150,6 +150,7 @@ testthat::test_that("linear holdouts separate early plan errors from later faile
   })
   original_predict <- getS3method("predict", "model_fit", envir = asNamespace("parsnip"))
   for (value in c(Inf, NA_real_, NaN)) local({
+    lost <- is.na(value)
     corrupt <- function(object, new_data, type = NULL, opts = list(), ...) {
       p <- original_predict(object, new_data, type = type, opts = opts, ...)
       if (".pred" %in% names(p) && !inherits(object$spec, "vennabers")) p$.pred[1L] <- value
@@ -158,8 +159,13 @@ testthat::test_that("linear holdouts separate early plan errors from later faile
     testthat::local_mocked_bindings(predict.model_fit = corrupt, .package = "parsnip")
     registerS3method("predict", "model_fit", corrupt, envir = asNamespace("stats"))
     on.exit(registerS3method("predict", "model_fit", original_predict, envir = asNamespace("stats")), add = TRUE)
-    testthat::expect_error(generics::fit(spec, d), "Tailor numeric input")
-    testthat::expect_error(predict(fit, d), "Tailor numeric input")
+    if (lost) {
+      testthat::expect_identical(which(is.na(predict(fit, d)$.pred)), 1L)
+      testthat::expect_match(testthat::capture_warnings(generics::fit(spec, d)), "Dropped 1 of [0-9]+ (P|calibration) rows")
+    } else {
+      testthat::expect_error(generics::fit(spec, d), "Tailor numeric input")
+      testthat::expect_error(predict(fit, d), "Tailor numeric input")
+    }
   })
   # Invalid plans must fail before the external workflow training boundary.
   calls <- new.env(); calls$n <- 0L
@@ -193,7 +199,7 @@ testthat::test_that("linear holdouts separate early plan errors from later faile
   }
   for (value in c(Inf, NA_real_, NaN)) {
     bad <- d; bad$truth[80L] <- value
-    testthat::expect_error(generics::fit(spec, bad), "regression truth")
+    testthat::expect_error(generics::fit(spec, bad), if (is.na(value)) "nonmissing.*row 80" else "regression truth")
   }
   testthat::expect_identical(calls$n, 0L)
   # Even a bad last B/P plan in Cross prevents the first B fit.

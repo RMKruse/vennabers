@@ -36,7 +36,8 @@ yourself and adopt it with \code{\link{calibrate_workflow}}.}
 when a schema is supplied. Fit requires a nonmissing factor
 with exactly two levels for binary or at least two for OvO/OvR. All stored levels
 must be represented in the development data. Regression requires finite numeric
-truth; numeric 0/1 outcomes remain regression.}
+truth; numeric 0/1 outcomes remain regression. Missing outcomes stop the fit
+before any split, with an error naming their rows.}
 \item{...}{Must be empty. Unknown, irrelevant and partially matched names are errors.}
 \item{predictors}{Optional character vector of raw predictor names, excluding
 outcome. NULL selects all other supplied columns. Their stored order is canonical;
@@ -158,7 +159,9 @@ complete configuration.}
 dispatched by \code{predict()} on that workflow.}
 \item{new_data}{A data frame with required raw predictors. Normal workflow blueprint
 and \code{hardhat::forge()} checks apply equally to prediction and details. Novel
-factor levels reach the inner workflow, whose recipe/engine handles them or errors.}
+factor levels reach the inner workflow, whose recipe/engine handles them, returns
+\code{NA} (as \code{glm} does) or errors. Rows without a base prediction come
+back as \code{NA}; see \sQuote{Missing and unusable inputs}.}
 \item{type}{Classification: \code{"prob"} or \code{"class"}, default class. Regression:
 \code{"numeric"}, also the default, returns double \code{.pred} in outcome units.
 Neither \code{"conf_int"} nor \code{"pred_int"} is registered.}
@@ -201,6 +204,29 @@ data, local searches and diagnostics.}
 B/P/C data roles, holdouts, ensembles and full compositions.}
 }
 For a model that is already fitted, use \code{\link{calibrate_workflow}}.
+}
+\section{Missing and unusable inputs}{
+A base workflow returns a missing prediction for a row it cannot use, usually
+because a predictor is missing or a factor level did not occur in training.
+Missing predictors are not rejected up front, because a recipe may impute them.
+\describe{
+\item{Prediction}{Such a row is \code{NA} in every column of \code{predict()} and
+in all values of \code{\link{venn_abers_details}}. All other rows are predicted
+as if it were absent. One source model without a prediction is enough: a Cross
+row missing from one fold has no aggregate either.}
+\item{Fit}{Missing outcomes are an error before any split. Calibration rows
+without a base prediction are dropped with a warning that gives their number,
+as engines such as \code{glm} silently do in the training part. Whether a fit
+succeeds therefore does not depend on the part in which a row with missing
+predictors lands. The remaining rows must still meet the calibration rules, and
+regression resolves \code{m} and \code{epsilon} on them. \code{folds} in the
+fitted engine keeps the planned rows, \code{calibration} the rows used.}
+\item{Other invalid values}{Infinite predictions, probabilities outside [0, 1]
+and class rows that do not sum to one are errors that name the affected rows.}
+}
+\code{NaN} counts as missing. To keep rows with missing predictors, impute them
+in the base workflow's recipe. The same rules hold for
+\code{\link{calibrate_workflow}}.
 }
 \section{Data roles and limitations}{
 The split isolates new base learning from

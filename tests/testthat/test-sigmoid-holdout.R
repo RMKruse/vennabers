@@ -146,7 +146,7 @@ testthat::test_that("sigmoid rejects incompatible workflows and invalid local le
       p <- original(object, new_data, type = type, ...)
       if (inherits(workflows::extract_spec_parsnip(object), "vennabers")) return(p)
       if (fault == "missing") return(if (type == "raw") p[-1L] else p[-1L, ])
-      if (type == "raw") p[1] <- Inf else p[[1]][1] <- NaN
+      if (type == "raw") p[1] <- Inf else p[[1]][1] <- Inf
       p
     }
     registerS3method("predict", "workflow", corrupt, envir = asNamespace("stats"))

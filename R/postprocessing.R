@@ -78,15 +78,9 @@
         if (!numeric) for (role in c("analysis", "assessment")) {
           rows <- pair[[role]]
           label <- if (role == "analysis") "B" else "P"
-          if (any(tabulate(local[[domain$outcome]][rows], nbins = length(domain$classes)) == 0L)) {
-            stop(label, " (", length(rows), " rows) must contain all model classes: ", paste(domain$classes, collapse = ", "), ".", call. = FALSE)
-          }
+          .validate_role_classes(local[[domain$outcome]][rows], label, domain$classes)
         }
-        minimum <- if (post$method %in% c("sigmoid", "isotonic_numeric")) 1L else k
-        if (length(pair$assessment) <= minimum) {
-          stop("P has ", length(pair$assessment), " rows; requires at least ", minimum + 1L,
-            if (!post$method %in% c("sigmoid", "isotonic_numeric")) paste0(" (more than design rank ", k, ")"), ".", call. = FALSE)
-        }
+        .validate_P_size(length(pair$assessment), post$method, k)
         pairs[[inner_id]] <- list(Q = Q, B = Q[pair$analysis], P = Q[pair$assessment],
           analysis = pair$analysis, assessment = pair$assessment)
       }
@@ -95,6 +89,31 @@
     }, error = function(e) stop(.domain_label(domain, id), " / ", inner_id, " ", post$method, " B/P plan: ", conditionMessage(e), call. = FALSE))
   }
   folds
+}
+
+.validate_role_classes <- function(truth, label, classes) {
+  if (any(tabulate(truth, nbins = length(classes)) == 0L)) {
+    stop(label, " (", length(truth), " rows) must contain all model classes: ", paste(classes, collapse = ", "), ".", call. = FALSE)
+  }
+}
+
+.validate_P_size <- function(size, method, k) {
+  ranked <- !method %in% c("sigmoid", "isotonic_numeric")
+  minimum <- if (ranked) k else 1L
+  if (size <= minimum) {
+    stop("P has ", size, " rows; requires at least ", minimum + 1L,
+      if (ranked) paste0(" (more than design rank ", k, ")"), ".", call. = FALSE)
+  }
+}
+
+# The P rows with a base prediction, after repeating the plan's P checks on them.
+.usable_P <- function(prediction, data, domain, method) {
+  usable <- .usable_rows(prediction, "P", "P")
+  if (all(usable)) return(usable)
+  .warn_dropped(row.names(data)[!usable], length(usable), "P")
+  if (!is.null(domain$classes)) .validate_role_classes(data[[domain$outcome]][usable], "P", domain$classes)
+  .validate_P_size(sum(usable), method, if (is.null(domain$classes)) 2L else length(domain$classes))
+  usable
 }
 
 .fit_postprocessing <- function(workflow, data, fold, domain, settings, role, id, tuning_plan = NULL) {
@@ -143,7 +162,9 @@
     if (method == "isotonic_numeric") {
       base <- generics::fit(workflow, data[plan$B, , drop = FALSE])
       prediction <- .base_numeric(base, data[plan$P, , drop = FALSE], context)
-      truth <- data[[domain$outcome]][plan$P]
+      usable <- .usable_P(prediction, data[plan$P, , drop = FALSE], domain, "isotonic_numeric")
+      prediction <- prediction[usable]
+      truth <- data[[domain$outcome]][plan$P][usable]
       iso <- stats::isoreg(prediction, truth)
       sorted_rows <- order(prediction)
       distinct_support <- !duplicated(prediction[sorted_rows])
@@ -180,7 +201,7 @@ predict.vennabers_isotonic_workflow <- function(object, newdata, type = "numeric
   if (!nrow(newdata)) return(tibble::tibble(.pred = numeric()))
   prediction <- .base_numeric(object$workflow, newdata, "isotonic_numeric")
   knots <- object$isotonic
-  adjusted <- if (length(knots$x) == 1L) rep(knots$y, length(prediction)) else
+  adjusted <- if (length(knots$x) == 1L) ifelse(is.na(prediction), NA_real_, knots$y) else
     stats::approx(knots$x, knots$y, xout = prediction, rule = 2)$y
   tibble::tibble(.pred = adjusted)
 }
@@ -206,7 +227,10 @@ predict.vennabers_ensemble <- function(object, newdata, type = if (is.null(objec
       .base_numeric(object$models[[j]], newdata, paste(object$context, "/", j))
     })
     values <- do.call(cbind, predictions)
-    return(tibble::tibble(.pred = .regression_mean_rows(values)))
+    usable <- !.missing_rows(values)
+    averaged <- rep(NA_real_, nrow(values))
+    averaged[usable] <- .regression_mean_rows(values[usable, , drop = FALSE])
+    return(tibble::tibble(.pred = averaged))
   }
   probabilities <- lapply(object$inner_folds, function(j) {
     .base_probability(object$models[[j]], newdata, object$classes, NULL, paste(object$context, "/", j))

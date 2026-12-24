@@ -60,7 +60,7 @@ testthat::test_that("cross-workflow", {
     if (object$output == "missing") return(result[1L])
     if (object$output == "unknown") names(result)[1L] <- ".pred_unknown"
     if (object$output == "duplicate") names(result)[1L] <- names(result)[2L]
-    if (object$output == "nonfinite") result[[1L]][1L] <- NA_real_
+    if (object$output == "nonfinite") result[[1L]][1L] <- Inf
     result[2:1]
   }
   register_reference_engine("cross_reference", "classification", "cross_fit", "cross_prob", "prob")

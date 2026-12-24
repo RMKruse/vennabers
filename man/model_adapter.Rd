@@ -22,7 +22,8 @@ preprocessing applied. For classification, return a numeric matrix with one
 column per level of \code{y}, named by the original class names. Binary
 classification also needs both columns. Rows must keep the input order. Values
 must be finite, in [0, 1] and sum to one within 1e-8 in every row. For
-regression, return a plain numeric vector with one finite value per row.}
+regression, return a plain numeric vector with one finite value per row.
+Return \code{NA} for a row that the model cannot predict.}
 }
 \value{An unfitted \code{parsnip} model specification of class
 \code{vennabers_adapter} with engine \code{"callbacks"}. Add it to a workflow
@@ -72,8 +73,10 @@ apply their own class rules. Regression returns \code{.pred}. Empty
 
 Malformed output is an error, never repaired: a non-matrix or unnamed result,
 missing, duplicate or unknown class columns, a wrong row count, or invalid
-probabilities. For regression, a matrix, a wrong length or non-finite values
-are errors. Errors from your functions start with
+probabilities. For regression, a matrix, a wrong length or infinite values
+are errors. Invalid values name their rows. Rows with \code{NA} are missing
+predictions, handled as in \sQuote{Missing and unusable inputs} of
+\code{\link{calibrated_workflow}}. Errors from your functions start with
 \code{model_adapter() `fit` callback:} or
 \code{model_adapter() `predict` callback:}. Calibrated workflows add the fold
 or refit, for example \code{Inductive1}, \code{Fold2} or \code{Full1}, and the

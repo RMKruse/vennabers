@@ -114,8 +114,10 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   task <- .task_for(settings)
   result <- .fit_domains(list(domain), task, settings, tuning_plan)
   if (regression) {
-    parameters$effective$m <- vapply(result$plans[[1L]], function(f) f$moderation$m, 0)
-    parameters$effective$epsilon <- vapply(result$plans[[1L]], function(f) f$moderation$epsilon, 0)
+    # The fitted folds, not the plans: dropped calibration rows change epsilon.
+    moderation <- lapply(result$fitted[[1L]]$folds, `[[`, "moderation")
+    parameters$effective$m <- vapply(moderation, `[[`, 0, "m")
+    parameters$effective$epsilon <- vapply(moderation, `[[`, 0, "epsilon")
   }
   if (.inductive_sized(settings)) {
     parameters$effective[c("training_size", "calibration_size", "unassigned_size")] <-
@@ -156,7 +158,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   fitted <- lapply(fitted, .calibrate_component, task = task, settings = settings)
   if (identical(settings$prediction_model, "full")) {
     fitted <- lapply(seq_along(domains), function(i) .use_full_model(fitted[[i]],
-      .fit_component_full(domains[[i]], task, settings, tuning_plan, names(fitted[[i]]$folds))))
+      .fit_component_full(domains[[i]], task, settings, tuning_plan, fitted[[i]])))
   }
   list(plans = plans, fitted = fitted)
 }
@@ -222,7 +224,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   classes <- domain$classes
   event <- domain$event
   y <- domain$y
-  models <- calibration_predictions <- truths <- vector("list", length(folds))
+  models <- calibration_predictions <- truths <- held <- vector("list", length(folds))
   model_selection <- vector("list", length(folds))
   postprocessing <- if (!is.null(settings$postprocessing)) vector("list", length(folds))
   names(models) <- names(folds)
@@ -244,11 +246,19 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
       model_selection[id] <- list(fitted$selection)
     }
     k <- match(id, names(folds))
-    calibration_predictions[[k]] <- task$pred(models[[id]], local[assessment, , drop = FALSE], .domain_label(domain, id), classes, event)
+    prediction <- task$pred(models[[id]], local[assessment, , drop = FALSE], .domain_label(domain, id), classes, event)
+    usable <- .usable_rows(prediction, .domain_label(domain, id))
+    if (!all(usable)) {
+      assessment <- assessment[usable]
+      prediction <- if (is.matrix(prediction)) prediction[usable, , drop = FALSE] else prediction[usable]
+    }
+    held[[k]] <- assessment
+    calibration_predictions[[k]] <- prediction
     truths[[k]] <- task$truth(y, assessment, classes, event)
   }
+  folds <- .drop_calibration_rows(folds, held, domain, task, settings)
   calibration <- stats::setNames(lapply(seq_along(folds), function(k) {
-    task$record(folds[[k]]$assessment, truths[[k]], calibration_predictions[[k]])
+    task$record(held[[k]], truths[[k]], calibration_predictions[[k]])
   }), names(folds))
   # `sources` maps every fold slot to the model that predicts it: itself when
   # matched, the shared full refit when full. `calibration` holds the held-out
@@ -258,17 +268,37 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
     if (!is.null(postprocessing)) list(postprocessing = postprocessing))
 }
 
+# `held` lists the calibration rows with a base prediction. When rows are
+# missing, warn once and repeat the plan's checks on what is left; only the
+# regression moderation, which depends on the calibration size, is replaced.
+# The folds keep the planned rows, the calibration records the used ones.
+.drop_calibration_rows <- function(folds, held, domain, task, settings) {
+  planned <- unlist(lapply(folds, `[[`, "assessment"), use.names = FALSE)
+  dropped <- sort(setdiff(planned, unlist(held)))
+  if (!length(dropped)) return(folds)
+  .warn_dropped(row.names(domain$data)[dropped], length(planned), label = domain$pair_id)
+  used <- Map(function(fold, rows) { fold$assessment <- rows; fold }, folds, held)
+  tryCatch({
+    if (!is.null(domain$pair_id) && settings$method != "cross") .pair_fold_classes(used, domain$y)
+    used <- task$folds(used, domain$y, settings)
+  }, error = function(e) stop(paste0(domain$pair_id, if (!is.null(domain$pair_id)) ": "),
+    "After dropping ", length(dropped), " calibration rows with a missing base prediction: ",
+    conditionMessage(e), call. = FALSE))
+  for (id in names(folds)) folds[[id]]$moderation <- used[[id]]$moderation
+  folds
+}
+
 .calibrate_component <- function(component, task, settings) {
-  component$calibrator <- task$calibrate(component$calibration, .va_fold(component$folds, settings), settings)
+  component$calibrator <- task$calibrate(component$calibration, .va_fold(component$calibration, settings), settings)
   component
 }
 
 # The full refit on all local rows; it reads no calibration settings. Its ID is
-# Full1, or the next free Full1.1, Full1.2, ... beside the caller's `fold_ids`,
-# so its model and records never replace those of a fold.
-.fit_component_full <- function(domain, task, settings, tuning_plan, fold_ids) {
+# Full1, or the next free Full1.1, Full1.2, ... beside the folds of the fitted
+# `sources`, so its model and records never replace those of a fold.
+.fit_component_full <- function(domain, task, settings, tuning_plan, sources) {
   local <- domain$data
-  id <- utils::tail(make.unique(c(fold_ids, "Full1")), 1L)
+  id <- utils::tail(make.unique(c(names(sources$folds), "Full1")), 1L)
   diagnostics <- NULL
   if (is.null(settings$postprocessing)) {
     selected <- .choose_model(domain$workflow, local, domain, settings, tuning_plan, role = "full", id)
@@ -283,8 +313,14 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
     selection <- fitted$selection
     diagnostics <- fitted$diagnostics
   }
-  # Check the prediction contract without using full-model values for calibration.
-  task$pred(model, local[1L, , drop = FALSE], .domain_label(domain, id), domain$classes, domain$event)
+  # Check the prediction contract without using full-model values for calibration,
+  # on a row that a held-out model could predict.
+  row <- min(unlist(lapply(sources$calibration, `[[`, "row")))
+  checked <- task$pred(model, local[row, , drop = FALSE], .domain_label(domain, id), domain$classes, domain$event)
+  if (anyNA(checked)) {
+    stop(.domain_label(domain, id), " base workflow must return a finite prediction for row ", row.names(local)[row],
+         ", which its held-out model could predict.", call. = FALSE)
+  }
   list(id = id, model = model, selection = selection, diagnostics = diagnostics)
 }
 
@@ -309,8 +345,8 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
 
 # Fold IDs of the pooled held-out rows for a cross core; NULL selects the
 # inductive core in .va().
-.va_fold <- function(folds, settings) {
-  if (settings$method == "cross") rep(names(folds), lengths(lapply(folds, `[[`, "assessment")))
+.va_fold <- function(calibration, settings) {
+  if (settings$method == "cross") rep(names(calibration), lengths(lapply(calibration, `[[`, "row")))
 }
 
 .va <- function(truth, p, fold = NULL, ..., inductive = venn_abers, cross = cross_venn_abers) {

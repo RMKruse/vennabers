@@ -111,7 +111,7 @@ testthat::test_that("shared ensembles count complete fits and predictions and al
     if (inherits(workflows::extract_spec_parsnip(object), "vennabers")) return(p)
     audit$predictions <- audit$predictions + 1L
     if (audit$predictions %% 3L == 2L) {
-      if (audit$broken) p[[1]][1] <- NaN
+      if (audit$broken) p[[1]][1] <- Inf
       p <- p[rev(names(p))]
     }
     p

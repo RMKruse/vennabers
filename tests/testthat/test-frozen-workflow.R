@@ -144,7 +144,7 @@ testthat::test_that("frozen-workflow", {
                     factor(rep(NA_character_, nrow(calibration)), levels = levels(training$truth)))) {
     bad <- calibration
     bad$truth <- truth
-    expect_error(calibrate_workflow(frozen, bad, "truth"), "nonmissing factor with trained classes")
+    expect_error(calibrate_workflow(frozen, bad, "truth"), if (anyNA(truth)) "must be nonmissing" else "nonmissing factor with trained classes")
   }
   bad <- calibration
   names(bad)[2L] <- "x"
@@ -177,7 +177,7 @@ testthat::test_that("frozen-workflow", {
     if (output == "additional") p$.pred_unknown <- 0
     if (output == "unknown") names(p)[1L] <- ".pred_unknown"
     if (output == "duplicate") names(p)[2L] <- names(p)[1L]
-    if (output == "nonfinite") p[[1L]][1L] <- NA_real_
+    if (output == "lost_row") p[[1L]][1L] <- NA_real_
     if (output == "infinite") p[[1L]][1L] <- Inf
     if (output == "range") p[[1L]][1L] <- 2
     if (output == "negative") p[[1L]][1L] <- -.1
@@ -199,12 +199,16 @@ testthat::test_that("frozen-workflow", {
   for (type in c("prob", "class")) predict(reference_fit, new[0, ], type = type)
   venn_abers_details(reference_fit, new[0, ])
   stopifnot(calls == before)
-  for (output in c("missing", "additional", "unknown", "duplicate", "nonfinite", "infinite", "range",
+  for (output in c("missing", "additional", "unknown", "duplicate", "infinite", "range",
                    "negative", "sum", "string", "rows", "class", "error")) {
     expect_error(calibrate_workflow(reference, calibration, "truth"), "Frozen calibration")
     expect_error(predict(reference_fit, new), "base")
     expect_error(venn_abers_details(reference_fit, new), "base")
   }
+  # A missing prediction is no contract violation: the row is dropped or NA.
+  output <- "lost_row"
+  stopifnot(identical(which(is.na(predict(reference_fit, new)[[1L]])), 1L),
+            suppressWarnings(calibrate_workflow(reference, calibration, "truth"))$calibration_size == nrow(calibration) - 1L)
   output <- "tie"
   for (event in c("first", "second")) {
     balanced <- calibration[1:2, ]

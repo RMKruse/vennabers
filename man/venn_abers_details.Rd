@@ -48,6 +48,10 @@ Regression returns the native \code{.pred} table as \code{prediction}, and
 separate equal-weight means of fold bounds. Trainable regression aggregates also
 contain character \code{prediction_model} and a \code{model_source} list column:
 each row lists all contributing source model IDs (only the full-model ID in full mode).
+A new row without a base prediction from any one source model has \code{NA} in
+\code{prediction}, in the point and bounds of all its \code{details} rows (for
+pairwise training, those of the affected pair) and in \code{aggregate}; its
+identity columns stay complete.
 Zero/one rows retain these schemas. Frozen regression outputs retain their existing schema.
 }
 \section{Postprocessing diagnostics}{

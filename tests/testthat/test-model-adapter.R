@@ -128,7 +128,8 @@ testthat::test_that("prediction contract violations fail concretely with fold an
   fails(function(object, new_data) probs(c("yes", "No"), nrow(new_data)), "returned column for unknown class .No.")
   fails(function(object, new_data) probs(object, nrow(new_data) + 1L), "returned 25 rows for 24 input rows")
   fails(function(object, new_data) probs(object, nrow(new_data), p = 1.2), "must return finite probabilities in \\[0, 1\\] that sum to 1")
-  fails(function(object, new_data) probs(object, nrow(new_data), p = NA), "finite probabilities")
+  fails(function(object, new_data) probs(object, nrow(new_data), p = Inf), "finite probabilities.*invalid in rows 1, 2, 3, 4, 5 and 19 more")
+  fails(function(object, new_data) probs(object, nrow(new_data), p = NA), "missing prediction for all 24 calibration rows")
   fails(function(object, new_data) probs(object, nrow(new_data)) * .99, "sum to 1 in every row")
   fails(function(object, new_data) stop("no model"), "Inductive1 base workflow probability prediction.*model_adapter\\(\\) `predict` callback: no model")
   fails(function(object, new_data) probs(object, nrow(new_data)), "Inductive1 base workflow training: model_adapter\\(\\) `fit` callback: bad start",

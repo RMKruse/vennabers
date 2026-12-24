@@ -206,7 +206,7 @@ testthat::test_that("frozen-multiclass-regression", {
   for (truth in list(factor(rep("a", 120)), rep(NA_real_, 120), rep(Inf, 120), as.character(calibration$truth))) {
     bad <- calibration
     bad$truth <- truth
-    error(calibrate_workflow(model, bad, "truth"), "regression truth")
+    error(calibrate_workflow(model, bad, "truth"), if (anyNA(truth)) "must be nonmissing" else "regression truth")
   }
 
   # Inject outputs at the original workflow's public predict boundary. This also
@@ -255,12 +255,15 @@ testthat::test_that("frozen-multiclass-regression", {
     for (type in c("prob", "class")) predict(fit, new[0, ], type = type)
     venn_abers_details(fit, new[0, ])
     stopifnot(calls == before)
-    for (output in c("rows", "missing", "extra", "unknown", "duplicate", "nan", "inf", "string",
+    for (output in c("rows", "missing", "extra", "unknown", "duplicate", "inf", "string",
                      "negative", "range", "sum", "error")) {
       error(calibrate_workflow(reference, cal, "truth", classification = method), "Frozen calibration")
       error(predict(fit, new), "base")
       error(venn_abers_details(fit, new), "base")
     }
+    output <- "nan"
+    stopifnot(identical(which(rowSums(is.na(predict(fit, new))) == length(fit$class_levels)), 1L),
+              suppressWarnings(calibrate_workflow(reference, cal, "truth", classification = method))$calibration_size == nrow(cal) - 1L)
     for (output in c("zero_pair", "tie", "tolerance")) for (precision in list(NULL, 0, 2, -1)) {
       # One observation per class exercises minimal nonempty subproblems.
       small <- cal[match(levels(cal$truth), cal$truth), ]
@@ -285,11 +288,17 @@ testthat::test_that("frozen-multiclass-regression", {
   predict(fit, new[0, ])
   venn_abers_details(fit, new[0, ])
   stopifnot(calls == before)
-  for (output in c("rows", "missing", "extra", "unknown", "duplicate", "nan", "inf", "string", "error")) {
+  for (output in c("rows", "missing", "extra", "unknown", "duplicate", "inf", "string", "error")) {
     error(calibrate_workflow(reference, calibration, "truth"), "Frozen calibration")
     error(predict(fit, new), "base")
     error(venn_abers_details(fit, new), "base")
   }
+  output <- "nan"
+  # This lm workflow does not impute, so rows with a missing x are lost as well.
+  lost <- function(data) union(1L, which(is.na(data$x)))
+  stopifnot(identical(which(is.na(predict(fit, new)$.pred)), lost(new)),
+            suppressWarnings(calibrate_workflow(reference, calibration, "truth"))$calibration_size ==
+              nrow(calibration) - length(lost(calibration)))
   output <- "scores"
   # Nonconstant truth with both merger weights zero, plus scaled/tied scores.
   cal <- data.frame(x = 1:3, z = 0, truth = c(-1e16, -3, -3))

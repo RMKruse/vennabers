@@ -230,7 +230,7 @@ venn_abers_decode <- function(x, schema) {
   result <- list(outcome = schema$outcome)
   if (regression) {
     if (".pred" %in% names(x)) {
-      .validate_regression_vector(x$.pred, "prediction")
+      .validate_base_numeric(x$.pred, "prediction")
       result$prediction <- x$.pred
     }
     if (schema$encoded_outcome %in% names(x)) {
@@ -239,7 +239,7 @@ venn_abers_decode <- function(x, schema) {
     }
   }
   if (length(probabilities)) {
-    if (!all(vapply(x[expected], .valid_probability, logical(1))) || any(abs(rowSums(x[expected]) - 1) > 1e-8)) {
+    if (!all(vapply(x[expected], is.numeric, logical(1))) || any(.invalid_probability_rows(x[expected]))) {
       stop("Invalid class probabilities.", call. = FALSE)
     }
     result$probability <- as.matrix(x[expected])

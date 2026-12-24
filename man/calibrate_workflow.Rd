@@ -37,10 +37,12 @@ would be lost; such a workflow is an error naming the adjustment. Remove it and
 apply any threshold or range to the calibrated predictions.
 \code{\link{calibrated_workflow}} likewise rejects these postprocessors.}
 \item{data_calibration}{A nonempty data frame in the original learned input
-format, including the outcome. Do not pre-bake the data. Missing predictor
-values are allowed only if the stored prediction path handles them.}
+format, including the outcome. Do not pre-bake the data. Rows for which the
+stored workflow returns a missing prediction, usually because of missing
+predictor values, are dropped with a warning that gives their number.}
 \item{outcome}{One column name matching the trained outcome. Calibration truth
-must be a nonmissing factor with exactly the trained class universe. Factor
+must be a nonmissing factor with exactly the trained class universe; missing
+values stop with an error naming their rows. Factor
 levels may be reordered; the stored workflow fixes the output class order.
 Binary calibration may observe only one class. OvO/OvR must observe every
 stored class globally. Regression truth must be a finite numeric vector,
@@ -63,7 +65,7 @@ options, including explicit defaults or NULL.}
 supply exactly one non-NULL value: a whole number with
 1 <= m <= floor((k-1)/2), or 0 < epsilon < 1 giving
 m = floor(epsilon*(k+1)/2) within that same range, where k is the calibration
-size. At least three observations are needed. Requested values and effective
+size after dropping rows without a base prediction. At least three observations are needed. Requested values and effective
 m and epsilon = 2*m/(k+1) are retained. Classification rejects these options.}
 \item{schema}{NULL for an originally named workflow, or the fixed
 \code{\link{venn_abers_schema}} used to encode the original training data.
@@ -74,7 +76,8 @@ options must agree. The workflow mode, input columns, class order and ordered
 factor status must match. A schema does not rename an existing workflow.}
 \item{object, x}{A fitted predictor returned by \code{calibrate_workflow()}.}
 \item{new_data}{A data frame in the learned input format. The outcome is not
-needed and, if present, is removed before the original workflow predicts.}
+needed and, if present, is removed before the original workflow predicts. Rows
+without a base prediction come back as \code{NA}; all others are unaffected.}
 \item{type}{NULL selects \code{"prob"} for classification and \code{"numeric"} for
 regression. Classification also accepts \code{"class"}. Regression returns
 only numeric points; \code{"conf_int"} and \code{"pred_int"} are unsupported.}
@@ -107,11 +110,13 @@ number of calibration rows and the Inductive fold-to-model mapping.
 Calibration uses the complete public workflow \code{predict(type = "prob")}
 or \code{predict(type = "numeric")} path, including its existing postprocessor
 exactly once. Missing, extra,
-duplicate or unknown class columns, nonfinite/out-of-range probabilities,
-invalid row sums and changed row counts cause errors. Multiclass matrices
+duplicate or unknown class columns, infinite/out-of-range probabilities,
+invalid row sums and changed row counts cause errors; invalid values name their
+rows. Missing predictions follow \sQuote{Missing and unusable inputs} in
+\code{\link{calibrated_workflow}}. Multiclass matrices
 are normalized only within the existing 1e-8 row-sum tolerance, by the manual
 core. OvO zero pair sums, coupling, OvR normalization and calibration-only
-rounding use those same cores. Regression requires finite final numeric values. Failures retain original
+rounding use those same cores. Regression rejects infinite final numeric values. Failures retain original
 class/input names and prediction-stage context. No learned state is renamed,
 refitted or bypassed through an extracted engine or a raw fallback.
 
