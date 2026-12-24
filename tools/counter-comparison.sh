@@ -36,6 +36,7 @@ else
   "$work/venv/bin/python" -m pip freeze > "$out/python-freeze.txt"
 fi
 
+"$work/venv/bin/python" -I "$tools/test_counter_comparison_common.py"
 Rscript --vanilla "$tools/counter-comparison-inputs.R" "$work/data" "$@"
 cp "$work/data/vennabers-environment.txt" "$out/"
 "$work/venv/bin/python" -I "$tools/counter-comparison-mapie-ce.py" "$work/data" "$out"

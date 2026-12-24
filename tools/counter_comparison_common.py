@@ -1,7 +1,8 @@
 """Shared part of the Python counter-comparisons (counter-comparison-mapie-ce.py,
 counter-comparison-fast-ivap.py): arguments and output directory, the pinned
-main reference, the tolerance, reading the inputs of counter-comparison-inputs.R
-and writing the summaries. The scripts run with python -I, which leaves their
+main reference, the tolerance and how values are compared, reading the inputs of
+counter-comparison-inputs.R and writing the summaries.
+test_counter_comparison_common.py checks the comparison. The scripts run with python -I, which leaves their
 directory off sys.path; each appends it before importing this module.
 """
 import argparse
@@ -65,6 +66,41 @@ def num(value):
 def read(name):
     with open(DATA / name) as handle:
         return list(csv.DictReader(handle))
+
+
+def compare(actual, expected):
+    """Absolute error and bitwise inequality of two arrays, elementwise as binary64.
+
+    The two are separate statements. Bitwise compares the binary64
+    representations, so 0 and -0 differ although their absolute error is 0.
+    Missing values are NaN here (the inputs write them as empty fields), and all
+    NaN count as the same value whatever their payload: two NaN are bitwise
+    equal with error 0, NaN against a number differs with infinite error.
+    Equal infinities have error 0, any other pair with an infinity an infinite
+    error, which is over every tolerance.
+    """
+    actual = np.asarray(actual, dtype=np.float64).ravel()
+    expected = np.asarray(expected, dtype=np.float64).ravel()
+    assert actual.shape == expected.shape, (actual.shape, expected.shape)
+    both_nan = np.isnan(actual) & np.isnan(expected)
+    unequal = ~both_nan & (actual.view(np.uint64) != expected.view(np.uint64))
+    with np.errstate(invalid="ignore"):
+        error = np.where(both_nan | (actual == expected), 0.0, np.abs(actual - expected))
+    return np.where(np.isnan(error), np.inf, error), unequal
+
+
+def counts(error, unequal):
+    """The summary columns of compared values: bitwise, absolute error and tolerance."""
+    return dict(n=int(error.size), n_unequal=int(unequal.sum()),
+                max_abs=float(error.max()) if error.size else 0.0, n_over_tol=int((error > TOL).sum()))
+
+
+def package_totals(rows, package):
+    """The console line of one package: the totals of its summary rows."""
+    rows = [r for r in rows if r["package"] == package]
+    return (f"{package}: {len(rows)} comparisons, largest difference {max(r['max_abs'] for r in rows):.3g}, "
+            f"{sum(r['n_over_tol'] for r in rows)} values over {TOL:g}, "
+            f"{sum(r['n_unequal'] for r in rows)} not bitwise equal")
 
 
 def two(p):

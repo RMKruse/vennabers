@@ -145,7 +145,9 @@ re-run against current releases at each minor release; each entry names the
 versions it was last checked with. The scripts live in `tools/` of the source
 repository, outside the package build and tests, and Python runs only in a
 temporary virtual environment (`tools/counter-comparison.sh`, instructions in
-`tools/RELEASE.md`).
+`tools/RELEASE.md`). "Bitwise" below means equal binary64 representations, so 0
+and -0 differ although their absolute difference is 0; tolerance statements
+use the absolute difference only.
 
 MAPIE and calibrated-explanations are compared by
 `tools/counter-comparison-mapie-ce.py` on the stored classification fixtures:
@@ -206,14 +208,15 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
   vennabers with `precision = 4` only.
 - **Result:** It calls the main reference's kernels but always rounds the
   calibration scores to four decimals; its public interface offers no
-  unrounded calibration. Against `precision = 4` it matches exactly, with two
+  unrounded calibration. Against `precision = 4` it matches within rounding (at
+  most `2.22e-16`; not bitwise, like the main reference below), with two
   explained differences. A calibration set holding only label 1 is recoded to
   label 0 and calibrated as all negative (a defect; 98 of 707 sets, 2,387 rows,
   up to 0.99). Classes come from `np.round()`, so a point of 0.5 gives class 0
   (a rule difference; 647 rows). Multiclass is one-vs-rest with Log:
-  `normalization = "simplex"` matches `method = "ovr"` exactly in points,
-  bounds and classes. The default `"scale"` also divides the bounds by the row
-  sum of the points, so its bounds are not Venn-Abers values.
+  `normalization = "simplex"` matches `method = "ovr"` in classes and, within
+  `1.67e-16`, in points and bounds. The default `"scale"` also divides the
+  bounds by the row sum of the points, so its bounds are not Venn-Abers values.
 - **Not comparable:** Brier, Cross, one-vs-one and unrounded calibration;
   Mondrian categories, difficulty scaling and probabilistic regression
   `P(y <= t)`, which vennabers does not offer.
@@ -269,7 +272,12 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
   `plogis(mean(log(upper)) - mean(log1p(-lower)))`; the values per fold are
   bitwise equal. Maximum absolute difference `1.67e-16` at tolerance `1e-10`.
   As a control, the main reference matches vennabers on the same arrays,
-  including the constructed sets, within `2.22e-16`.
+  including the constructed sets, within `2.22e-16`. It is not bitwise equal:
+  the upper values are, but 7,250 of 18,760 lower values and 1,722 Log points
+  differ in their representation. Of the lower values, 2,489 are signed zeros,
+  -0 in the main reference and 0 in vennabers. fast-ivap returns 0 there too.
+  These counts are from 2026-12-24; earlier runs compared numerically and
+  missed the signed zeros. The fast-ivap results did not change.
 - **Not comparable:** `precision`, since fast-ivap does not round; the
   calibrator on sets with one label only, which it rejects (`IVAP` accepts
   them); Brier class decisions, for which fast-ivap has no rule; Venn
