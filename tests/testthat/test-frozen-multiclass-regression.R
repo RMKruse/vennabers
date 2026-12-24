@@ -1,5 +1,5 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 
 testthat::test_that("frozen-multiclass-regression", {
   skip_if_no_integration("nnet")
@@ -319,7 +319,7 @@ testthat::test_that("frozen-multiclass-regression", {
 })
 
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 
 testthat::test_that("fit diagnoses of frozen and trained workflows show their VA calibrators", {
   skip_if_no_integration("nnet")

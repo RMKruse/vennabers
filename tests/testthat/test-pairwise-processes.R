@@ -1,6 +1,6 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
 for (example_name in c("pairwise-inductive.R", "pairwise-cross.R")) testthat::test_that(paste("pairwise-processes", example_name), {
   skip_if_no_integration()

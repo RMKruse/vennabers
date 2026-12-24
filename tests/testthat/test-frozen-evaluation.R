@@ -1,5 +1,5 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 
 testthat::test_that("frozen-evaluation", {
   skip_if_no_integration("nnet", "tune", "yardstick")

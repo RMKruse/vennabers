@@ -1,6 +1,6 @@
 testthat::test_that("CORP reliability diagrams and Brier score decompositions", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 error <- function(expr, pattern) {
   result <- tryCatch({force(expr); NULL}, error = identity)
   stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result), fixed = TRUE))
@@ -229,11 +229,10 @@ first <- corp_plot(events, values, replicates = 199, seed = 4)
 assert_conditions(identical(get(".Random.seed", envir = globalenv()), state), identical(RNGkind(), kind),
                   identical(corp_plot(events, values, replicates = 199, seed = 4), first),
                   !identical(corp_plot(events, values, replicates = 199, seed = 5)[bands], first[bands]))
-saved <- get(".Random.seed", envir = globalenv())
 rm(".Random.seed", envir = globalenv())
 corp_plot(events, values, replicates = 199, seed = 4)
 absent <- !exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-assign(".Random.seed", saved, envir = globalenv())
+set.seed(99)
 assert_conditions(absent)
 curves <- corp_plot(truth, probability, replicates = 199, seed = 4)
 own <- curves[curves$class == "a", columns]
@@ -254,7 +253,7 @@ assert_conditions(!identical(get(".Random.seed", envir = globalenv()), state),
 
 testthat::test_that("the CORP band and its legend stay together under panel.first", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 grDevices::pdf(NULL)
 on.exit(grDevices::dev.off())
 grDevices::dev.control("enable")

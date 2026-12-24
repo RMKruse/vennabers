@@ -1,6 +1,6 @@
 testthat::test_that("multiclass-binary64", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 
 # Multiclass pair scores, one-vs-rest normalization and one-vs-one coupling add
 # binary64 values from left to right, as the reference's NumPy row sums do for

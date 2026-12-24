@@ -1,6 +1,6 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
 testthat::test_that("a calibrated GLM workflow matches its manual split, fit and calibrator", {
   skip_if_no_integration()
@@ -42,11 +42,11 @@ testthat::test_that("calibrated-workflow", {
   # accepts a one-class training subset, and exposes its actual training input.
   counts <- new.env()
   counts$fit <- counts$predict <- 0L
-  reference_fit <- function(x, y, output = "reverse") {
+  binary_reference_fit <- function(x, y, output = "reverse") {
     counts$fit <- counts$fit + 1L
     structure(list(x = x, y = y, levels = levels(y), output = output), class = "va_reference")
   }
-  reference_prob <- function(object, new_data) {
+  binary_reference_prob <- function(object, new_data) {
     counts$predict <- counts$predict + 1L
     stopifnot(nrow(new_data) > 0L)
     p <- if ("p" %in% names(new_data)) new_data$p else rep(.5, nrow(new_data))
@@ -60,7 +60,7 @@ testthat::test_that("calibrated-workflow", {
     if (object$output == "sum") result[[1L]] <- result[[2L]] <- rep(.2, nrow(new_data))
     result[2:1]
   }
-  register_reference_engine("va_reference", "classification", "reference_fit", "reference_prob", "prob")
+  register_reference_engine("va_reference", "classification", binary_reference_fit, binary_reference_prob, "prob")
   reference <- parsnip::new_model_spec("va_reference", args = list(), eng_args = NULL,
                                       mode = "classification", method = NULL, engine = "reference")
   data <- data.frame(p = seq(.013, .987, length.out = 40),

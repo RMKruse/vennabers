@@ -1,6 +1,6 @@
 testthat::test_that("inductive-multiclass", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 
 expect_error <- function(expr, message) {
   error <- tryCatch({ force(expr); NULL }, error = identity)

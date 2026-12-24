@@ -1,5 +1,5 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 error <- function(expr, pattern) {
   result <- tryCatch({force(expr); NULL}, error = identity)
   stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result), fixed = TRUE))

@@ -1,6 +1,6 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
 testthat::test_that("multinomial workflows match the manual multiclass calibrator", {
   skip_if_no_integration("nnet")
@@ -67,7 +67,7 @@ testthat::test_that("multiclass-workflow", {
     if (object$output == "tolerance") p <- p * (1 + 5e-9)
     p[rev(seq_along(p))]
   }
-  register_reference_engine("va_multi", "classification", "multi_fit", "multi_prob", "prob")
+  register_reference_engine("va_multi", "classification", multi_fit, multi_prob, "prob")
   spec <- parsnip::new_model_spec("va_multi", args = list(), eng_args = NULL,
                                   mode = "classification", method = NULL, engine = "reference")
   probabilities <- function(model, data) {

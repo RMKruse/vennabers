@@ -1,17 +1,17 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
-testthat::test_that("outer-resampling", {
-  skip_if_no_integration("tune", "yardstick")
+error <- function(expr, pattern = "") {
+  result <- tryCatch(suppressWarnings(force(expr)), error = identity)
+  stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result)))
+}
+
+# A reference engine that records its fits, with the outer resamples of its data.
+outer_audit_case <- function() {
   # Run the installed example, including its public-collector completeness audit.
-  example <- new.env()
-  sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
+  example <- shipped_example("calibrated-resampling.R")
   check <- example$check_evaluation
-  error <- function(expr, pattern = "") {
-    result <- tryCatch(suppressWarnings(force(expr)), error = identity)
-    stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result)))
-  }
   audit <- new.env()
   audit$fits <- 0L
   audit_fit <- function(x, y, fail_id = NULL) {
@@ -23,7 +23,7 @@ testthat::test_that("outer-resampling", {
     p <- plogis(new_data$x)
     stats::setNames(data.frame(p, 1 - p), paste0(".pred_", object$levels))
   }
-  register_reference_engine("va_audit", "classification", "audit_fit", "audit_prob", "prob", "audit")
+  register_reference_engine("va_audit", "classification", audit_fit, audit_prob, "prob", "audit")
   spec <- parsnip::new_model_spec("va_audit", args = list(), eng_args = NULL,
                                  mode = "classification", method = NULL, engine = "audit")
   d <- data.frame(x = sin(1:120), id = 1:120, truth = factor(rep(c("yes", "no", "no", "yes"), 30)))
@@ -37,10 +37,16 @@ testthat::test_that("outer-resampling", {
   run <- function(model, outer, event = "first", metrics = scoring, extract = workflows::extract_fit_engine) {
     withr::with_seed(201, tune::fit_resamples(model, outer, metrics = metrics, control = control(event, extract)))
   }
+  ordinary <- withr::with_seed(200, rsample::vfold_cv(d, v = 5))
+  repeated <- withr::with_seed(200, rsample::vfold_cv(d, v = 3, repeats = 2))
+  holdout <- rsample::manual_rset(list(rsample::make_splits(list(analysis = 1:80, assessment = 81:120), d)), "Test")
+  as.list(environment())
+}
+
+testthat::test_that("collected predictions match the manual cores of every outer fit", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(outer_audit_case(), environment())
   for (method in c("inductive", "cross")) {
-    ordinary <- withr::with_seed(200, rsample::vfold_cv(d, v = 5))
-    repeated <- withr::with_seed(200, rsample::vfold_cv(d, v = 3, repeats = 2))
-    holdout <- rsample::manual_rset(list(rsample::make_splits(list(analysis = 1:80, assessment = 81:120), d)), "Test")
     for (outer in list(ordinary, repeated, holdout)) {
       for (event in c("first", "second")) for (loss in c("log", "brier")) {
         before <- audit$fits
@@ -89,6 +95,16 @@ testthat::test_that("outer-resampling", {
         }
       }
     }
+  }
+  # Without nnet the installed example leaves out its multinomial section.
+  skip_if_no_packages("nnet")
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("automatic and prepared local plans give the same complete results", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(outer_audit_case(), environment())
+  for (method in c("inductive", "cross")) {
     # Automatic plans and identical prepared plans give the same complete results.
     prepared <- lapply(repeated$splits, function(split) {
       withr::with_seed(42,
@@ -106,8 +122,14 @@ testthat::test_that("outer-resampling", {
     callback <- function(data) { seen[[length(seen) + 1L]] <<- data$id; resolver(data) }
     run(calibrated_workflow(base, "truth", method = method, splits = callback, seed = 42), repeated)
     stopifnot(identical(seen, lapply(repeated$splits, function(s) rsample::analysis(s)$id)))
+  }
+  testthat::expect_true(TRUE)
+})
 
-    # Changing only outer truth leaves all fitted state and predictions unchanged.
+testthat::test_that("outer assessment truth cannot reach a fitted model", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(outer_audit_case(), environment())
+  for (method in c("inductive", "cross")) {
     changed <- d
     changed$truth[81:120] <- factor(rep("yes", 40), levels = levels(d$truth))
     changed_outer <- rsample::manual_rset(list(rsample::make_splits(list(analysis = 1:80, assessment = 81:120), changed)), "Test")
@@ -131,8 +153,15 @@ testthat::test_that("outer-resampling", {
     stopifnot(inherits(full_fit, "workflow"), identical(predict(full_fit, d, type = "prob"), venn_abers_details(full_fit, d)$prediction))
     compact <- run(model, holdout, extract = function(w) workflows::extract_fit_engine(w)$folds)
     stopifnot(identical(tune::collect_extracts(compact)$.extracts[[1]], s1$folds))
+  }
+  testthat::expect_true(TRUE)
+})
 
-    # An invalid global binding or reserved name fails before any base fit.
+testthat::test_that("an invalid plan or a reserved name fails before any base fit", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(outer_audit_case(), environment())
+  for (method in c("inductive", "cross")) {
+    model <- calibrated_workflow(base, "truth", method = method, seed = 42, loss = "brier")
     before_count <- audit$fits
     global <- if (method == "cross") rsample::vfold_cv(d, v = 5) else rsample::initial_split(d)
     bad <- suppressWarnings(run(calibrated_workflow(base, "truth", method = method, splits = global), ordinary))
@@ -143,7 +172,16 @@ testthat::test_that("outer-resampling", {
     bad_outer <- rsample::manual_rset(list(rsample::make_splits(list(analysis = 1:80, assessment = 81:120), bad_names)), "Names")
     error(run(model, bad_outer), "reserved")
     stopifnot(audit$fits == before_count)
+  }
+  testthat::expect_true(TRUE)
+})
 
+testthat::test_that("incomplete outer evaluations never pass the completeness audit", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(outer_audit_case(), environment())
+  for (method in c("inductive", "cross")) {
+    model <- calibrated_workflow(base, "truth", method = method, seed = 42, loss = "brier")
+    before <- run(model, holdout)
     # One inner failure, a metric-only error, silent NA removal, and total failure
     # must never pass the completeness audit just because a collector returns data.
     fail_base <- workflows::update_model(base, parsnip::set_engine(spec, "audit", fail_id = 1L))
@@ -192,9 +230,12 @@ testthat::test_that("outer-resampling", {
     }
     overlap <- rsample::manual_rset(list(rsample::make_splits(list(analysis = 1:80, assessment = 80:120), d)), "Overlap")
     error(example$check_outer_splits(overlap))
-
   }
+  testthat::expect_true(TRUE)
+})
 
+testthat::test_that("the scores follow both event conventions and accept extreme probabilities", {
+  skip_if_no_packages("yardstick")
   # Hand calculations for both event conventions and 0/1 extremes. Yardstick
   # clips only when scoring; the supplied probabilities stay exactly 0 and 1.
   truth <- factor(c("yes", "no", "yes", "no"), levels = c("yes", "no"))
@@ -206,8 +247,5 @@ testthat::test_that("outer-resampling", {
                     (-log(.Machine$double.eps) - log(.25)) / 2) < 1e-10,
               identical(p, c(0, 1, .25, .75)))
   }
-
-  # Without nnet the installed example leaves out its multinomial section.
-  skip_if_no_packages("nnet")
   testthat::expect_true(TRUE)
 })

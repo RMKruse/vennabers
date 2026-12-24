@@ -179,11 +179,11 @@ testthat::test_that("shared Bayes rejects a search with no complete initial matr
 testthat::test_that("shared Bayes excludes incomplete fold and row candidates", {
   skip_if_no_integration("tune", "dials")
   data <- data.frame(x = seq_len(90), truth = factor(rep(c("a", "b", "c"), 30)))
-  multi_fit <- function(x, y, variant) {
+  incomplete_fit <- function(x, y, variant) {
     if (variant == 1L && nrow(x) < 30L) stop("planned fold failure")
     list(classes = levels(y), variant = variant)
   }
-  multi_prob <- function(object, new_data) {
+  incomplete_prob <- function(object, new_data) {
     raw <- vapply(seq_along(object$classes), function(i)
       exp(i * new_data$x / 100 + i * object$variant / 20), numeric(nrow(new_data)))
     out <- as.data.frame(raw / rowSums(raw))
@@ -192,8 +192,8 @@ testthat::test_that("shared Bayes excludes incomplete fold and row candidates", 
     if (object$variant == 3L && nrow(new_data) < 30L) out <- rbind(out, out[1L, ])
     out
   }
-  register_reference_engine("multinom_reg", "classification", "multi_fit",
-    "multi_prob", "prob", engine = "bayes_reference", new_model = FALSE)
+  register_reference_engine("multinom_reg", "classification", incomplete_fit,
+    incomplete_prob, "prob", engine = "bayes_reference")
   spec <- parsnip::multinom_reg() |>
     parsnip::set_engine("bayes_reference", variant = tune::tune("variant"))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>

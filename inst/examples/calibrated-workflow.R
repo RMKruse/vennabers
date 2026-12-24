@@ -1,5 +1,5 @@
 # Installed example: optional integration; failures propagate when available.
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 packages <- c("parsnip", "workflows", "recipes", "rsample", "hardhat", "generics",
               "rlang", "tibble", "tidyselect", "withr")
 if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) local({

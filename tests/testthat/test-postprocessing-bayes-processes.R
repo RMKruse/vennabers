@@ -68,7 +68,7 @@ testthat::test_that("outer parallel workers reproduce sequential Bayes postproce
 
 testthat::test_that("postprocessed Bayes ensembles replay search, failure and cost histories on outer workers", {
   skip_if_no_integration("tune", "dials", "yardstick", "future", "rpart", "tailor", "probably")
-  source("helper-helpers.R")
+  source("helper-helpers.R", local = TRUE)
   # z has four distinct values, so step_poly(z) fails for degree 4 in every B.
   # The space-filling initial points 1/1, 2/2, 3/1 and 4/2 (degree/depth)
   # leave the three complete points the GP needs; proposal 4/1 fails as well.

@@ -1,31 +1,16 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
-testthat::test_that("full-pairwise-workflow", {
-  skip_if_no_integration()
-  data <- data.frame(x = sin(1:90), truth = factor(rep(c("z", "a", "b"), 30)))
-  base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
-    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
-  for (method in c("inductive", "cross")) {
-    fits <- lapply(c("matched", "full"), function(mode) generics::fit(calibrated_workflow(
-      base, "truth", classification = "ovo", model_training = "pairwise",
-      method = method, prediction_model = mode, seed = 42), data))
-    states <- lapply(fits, workflows::extract_fit_engine)
-    for (id in names(states[[1L]]$pair_models)) {
-      source <- states[[1L]]$pair_models[[id]]
-      full <- states[[2L]]$pair_models[[id]]
-      stopifnot(identical(source$calibration, full$calibration),
-        identical(source$calibrator, full$calibrator), identical(names(full$models), "Full1"))
-    }
-    stopifnot(all(venn_abers_details(fits[[2L]], data)$details$prediction_model == "full"))
-  }
+close <- function(a, b) stopifnot(identical(dim(a), dim(b)), all(is.finite(a)), all(abs(a - b) <= 1e-10))
 
-  close <- function(a, b) stopifnot(identical(dim(a), dim(b)), all(is.finite(a)), all(abs(a - b) <= 1e-10))
-  error <- function(expr, text = "") {
-    e <- tryCatch(suppressWarnings(force(expr)), error = identity)
-    stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
-  }
+error <- function(expr, text = "") {
+  e <- tryCatch(suppressWarnings(force(expr)), error = identity)
+  stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
+}
+
+# A pairwise reference engine that counts its fits and predictions, with its plans.
+full_pair_transfer_case <- function() {
   audit <- new.env()
   audit$fits <- list()
   audit$predict <- 0L
@@ -42,7 +27,7 @@ testthat::test_that("full-pairwise-workflow", {
     # Reverse columns to verify named event selection, not positional selection.
     setNames(data.frame(p, 1 - p), paste0(".pred_", rev(object$levels)))
   }
-  register_reference_engine("va_full_pair", "classification", "full_pair_fit", "full_pair_prob", "prob")
+  register_reference_engine("va_full_pair", "classification", full_pair_fit, full_pair_prob, "prob")
   spec <- parsnip::new_model_spec("va_full_pair", args = list(), eng_args = NULL,
     mode = "classification", method = NULL, engine = "reference")
   make_base <- function(data, model = spec) workflows::workflow() |> workflows::add_recipe(
@@ -73,18 +58,50 @@ testthat::test_that("full-pairwise-workflow", {
     p <- matrix(p, nrow(q), length(classes))
     p / rowSums(p)
   }
+  as.list(environment())
+}
+
+full_pair_class_case <- function(k, method, make_base, pair_data, plan) {
+  classes <- c("z", "a b", "a.b", "4")[seq_len(k)]
+  n <- 24L * k
+  data <- data.frame(p = seq(-8, 0, length.out = n), row_id = seq_len(n),
+    x = c(NA, sin(2:(n - 8L)), 10000 + 1:8),
+    truth = factor(rep(classes, 24), levels = classes, ordered = k == 2L))
+  base <- make_base(data)
+  locals <- pair_data(data)
+  plans <- setNames(lapply(seq_along(locals), function(j) plan(locals[[j]], method, 2L + j %% 4L)), names(locals))
+  cost <- if (method == "inductive") length(plans) else sum(vapply(plans, nrow, 1L))
+  new <- data[c(1:7, n), ]
+  new$p <- seq(-3, 1, length.out = nrow(new))
+  as.list(environment())
+}
+
+testthat::test_that("full pairwise workflows keep the matched pair calibrators", {
+  skip_if_no_integration()
+  data <- data.frame(x = sin(1:90), truth = factor(rep(c("z", "a", "b"), 30)))
+  base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+  for (method in c("inductive", "cross")) {
+    fits <- lapply(c("matched", "full"), function(mode) generics::fit(calibrated_workflow(
+      base, "truth", classification = "ovo", model_training = "pairwise",
+      method = method, prediction_model = mode, seed = 42), data))
+    states <- lapply(fits, workflows::extract_fit_engine)
+    for (id in names(states[[1L]]$pair_models)) {
+      source <- states[[1L]]$pair_models[[id]]
+      full <- states[[2L]]$pair_models[[id]]
+      stopifnot(identical(source$calibration, full$calibration),
+        identical(source$calibrator, full$calibrator), identical(names(full$models), "Full1"))
+    }
+    stopifnot(all(venn_abers_details(fits[[2L]], data)$details$prediction_model == "full"))
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("full pairwise transfer couples independently computed pair components", {
+  skip_if_no_integration()
+  list2env(full_pair_transfer_case(), environment())
   for (k in 2:4) for (method in c("inductive", "cross")) {
-    classes <- c("z", "a b", "a.b", "4")[seq_len(k)]
-    n <- 24L * k
-    data <- data.frame(p = seq(-8, 0, length.out = n), row_id = seq_len(n),
-      x = c(NA, sin(2:(n - 8L)), 10000 + 1:8),
-      truth = factor(rep(classes, 24), levels = classes, ordered = k == 2L))
-    base <- make_base(data)
-    locals <- pair_data(data)
-    plans <- setNames(lapply(seq_along(locals), function(j) plan(locals[[j]], method, 2L + j %% 4L)), names(locals))
-    cost <- if (method == "inductive") length(plans) else sum(vapply(plans, nrow, 1L))
-    new <- data[c(1:7, n), ]
-    new$p <- seq(-3, 1, length.out = nrow(new))
+    list2env(full_pair_class_case(k, method, make_base, pair_data, plan), environment())
     for (precision in list(NULL, 0, 2, -1)) {
       fits <- states <- list()
       for (mode in c("matched", "full")) {
@@ -173,6 +190,15 @@ testthat::test_that("full-pairwise-workflow", {
           as.matrix(predict(fits$matched, new, type = "prob", loss = loss)))) > 1e-5)
       }
     }
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("foreign classes and held truth reach only the parts of a pair they may", {
+  skip_if_no_integration()
+  list2env(full_pair_transfer_case(), environment())
+  for (k in 2:4) for (method in c("inductive", "cross")) {
+    list2env(full_pair_class_case(k, method, make_base, pair_data, plan), environment())
     # Foreign-class rows never reach a pair. Held pair truth reaches its calibrator
     # and Full1, but not the retained source predictions used as calibration values.
     fit_full <- function(d) workflows::extract_fit_engine(generics::fit(calibrated_workflow(base, "truth",
@@ -206,6 +232,15 @@ testthat::test_that("full-pairwise-workflow", {
       !identical(a$calibration[[1L]]$truth, b$calibration[[1L]]$truth), !identical(a$calibrator, b$calibrator),
       identical(engine$x, source$x), identical(as.character(engine$y), as.character(moved$truth[a$rows])),
       !identical(engine$y, source$y))
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("automatic pairwise plans stay unchanged for random engines and replay exactly", {
+  skip_if_no_integration()
+  list2env(full_pair_transfer_case(), environment())
+  for (k in 2:4) for (method in c("inductive", "cross")) {
+    list2env(full_pair_class_case(k, method, make_base, pair_data, plan), environment())
     # Automatic plans and source predictions also stay unchanged for random engines.
     random_base <- make_base(data, parsnip::set_engine(spec, "reference", random = TRUE))
     for (strata in list(NULL, FALSE)) {
@@ -228,6 +263,20 @@ testthat::test_that("full-pairwise-workflow", {
         splits = local_calibration_splits(prepared, names(data))), data)
       stopifnot(identical(venn_abers_details(auto[[2L]], new), venn_abers_details(replay, new)))
     }
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("invalid full pairwise requests, plans, engines and pair models are rejected", {
+  skip_if_no_integration()
+  list2env(full_pair_transfer_case(), environment())
+  for (k in 2:4) for (method in c("inductive", "cross")) {
+    list2env(full_pair_class_case(k, method, make_base, pair_data, plan), environment())
+    fits <- lapply(c(matched = "matched", full = "full"), function(mode) generics::fit(calibrated_workflow(
+      base, "truth", classification = "ovo", model_training = "pairwise", prediction_model = mode,
+      method = method, splits = plans), data))
+    states <- lapply(fits, workflows::extract_fit_engine)
+    state <- states$full
     error(predict(fits$full, new, prediction_model = "matched"), "prediction_model")
     error(venn_abers_details(fits$full, new, prediction_model = "matched"), "prediction_model")
     stopifnot(any(grepl("full-model transfer", capture.output(print(state)), fixed = TRUE)),
@@ -256,6 +305,12 @@ testthat::test_that("full-pairwise-workflow", {
       error(predict(bad, new, type = "prob"), "mapping")
     }
   }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("full pairwise transfer reproduces the Python parity fixtures", {
+  skip_if_no_integration()
+  list2env(full_pair_transfer_case(), environment())
   # Identical inputs to the pinned Python full-transfer component fixtures.
   reference <- read.csv(file.path("extdata", "full-model-reference.csv"))
   data <- data.frame(p = seq(-3, 3, length.out = 40), x = sin(1:40), row_id = 1:40,
@@ -277,11 +332,11 @@ testthat::test_that("full-pairwise-workflow", {
       close(d$prediction$.pred_event, expected$combined[expected$fold == 1L])
     }
   }
+  testthat::expect_true(TRUE)
+})
 
-  skip_if_no_integration("tune", "yardstick")
-  checker <- new.env()
-  sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), checker)
-  check <- checker$check_evaluation
+full_pair_outer_case <- function(make_base) {
+  check <- shipped_example("calibrated-resampling.R")$check_evaluation
   scoring <- yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)
   control <- tune::control_resamples(save_pred = TRUE, extract = identity, allow_par = FALSE)
   data <- data.frame(p = sin(1:120), x = cos(1:120), row_id = 1:120,
@@ -289,6 +344,13 @@ testthat::test_that("full-pairwise-workflow", {
   base <- make_base(data)
   outer <- withr::with_seed(201, rsample::vfold_cv(data, v = 2, repeats = 2, strata = truth))
   holdout <- rsample::make_splits(list(analysis = 1:90, assessment = 91:120), data)
+  as.list(environment())
+}
+
+testthat::test_that("outer full pairwise fits learn from their analysis rows only", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(full_pair_transfer_case(), environment())
+  list2env(full_pair_outer_case(make_base), environment())
   for (method in c("inductive", "cross")) for (loss in c("log", "brier")) {
     model <- calibrated_workflow(base, "truth", classification = "ovo", model_training = "pairwise",
       prediction_model = "full", method = method, seed = 42, loss = loss)
@@ -323,6 +385,18 @@ testthat::test_that("full-pairwise-workflow", {
     check(replay, outer, classification = "ovo")
     stopifnot(identical(tune::collect_predictions(result), tune::collect_predictions(replay)),
       identical(tune::collect_metrics(result), tune::collect_metrics(replay)))
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("outer pairwise truth cannot reach a full pairwise fit", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(full_pair_transfer_case(), environment())
+  list2env(full_pair_outer_case(make_base), environment())
+  for (method in c("inductive", "cross")) for (loss in c("log", "brier")) {
+    model <- calibrated_workflow(base, "truth", classification = "ovo", model_training = "pairwise",
+      prediction_model = "full", method = method, seed = 42, loss = loss)
+    cost <- if (method == "cross") 18L else 6L
     for (resampling in c(FALSE, TRUE)) {
       split <- if (resampling) outer$splits[[1L]] else holdout
       changed <- data
@@ -354,29 +428,38 @@ testthat::test_that("full-pairwise-workflow", {
       }
       stopifnot(identical(venn_abers_details(one, data), venn_abers_details(two, data)))
     }
-    if (loss == "log") {
-      for (change in c("missing", "duplicate", "config", "metric", "repeat", "truth")) {
-        bad <- result
-        if (change == "missing") bad$.predictions[[1L]] <- bad$.predictions[[1L]][-1L, ]
-        if (change == "duplicate") bad$.predictions[[1L]] <- rbind(bad$.predictions[[1L]], bad$.predictions[[1L]][1L, ])
-        if (change == "config") bad$.predictions[[1L]]$.config <- "wrong"
-        if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
-        if (change == "repeat") bad$id2[1L] <- "wrong"
-        if (change == "truth") bad$.predictions[[1L]]$truth[1L] <- NA
-        error(check(bad, outer, classification = "ovo"))
-      }
-      # Full-model failure invalidates an entire outer fit, without a source fallback.
-      size <- nrow(pair_data(rsample::analysis(outer$splits[[1L]]))[[1L]])
-      broken <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail_size = size))
-      bad_model <- calibrated_workflow(broken, "truth", classification = "ovo", method = method,
-        model_training = "pairwise", prediction_model = "full", seed = 42)
-      bad <- suppressWarnings(tune::fit_resamples(bad_model, outer, metrics = scoring, control = control))
-      stopifnot(nrow(tune::collect_notes(bad)) > 0L)
-      error(check(bad, outer, classification = "ovo"))
-      bad <- suppressWarnings(tune::last_fit(bad_model, outer$splits[[1L]], metrics = scoring))
-      stopifnot(nrow(tune::collect_notes(bad)) > 0L, is.null(bad[[".workflow"]]))
-    }
   }
+  testthat::expect_true(TRUE)
+})
 
+testthat::test_that("incomplete outer full pairwise evaluations never pass the completeness audit", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(full_pair_transfer_case(), environment())
+  list2env(full_pair_outer_case(make_base), environment())
+  for (method in c("inductive", "cross")) {
+    model <- calibrated_workflow(base, "truth", classification = "ovo", model_training = "pairwise",
+      prediction_model = "full", method = method, seed = 42, loss = "log")
+    result <- tune::fit_resamples(model, outer, metrics = scoring, control = control)
+    for (change in c("missing", "duplicate", "config", "metric", "repeat", "truth")) {
+      bad <- result
+      if (change == "missing") bad$.predictions[[1L]] <- bad$.predictions[[1L]][-1L, ]
+      if (change == "duplicate") bad$.predictions[[1L]] <- rbind(bad$.predictions[[1L]], bad$.predictions[[1L]][1L, ])
+      if (change == "config") bad$.predictions[[1L]]$.config <- "wrong"
+      if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
+      if (change == "repeat") bad$id2[1L] <- "wrong"
+      if (change == "truth") bad$.predictions[[1L]]$truth[1L] <- NA
+      error(check(bad, outer, classification = "ovo"))
+    }
+    # Full-model failure invalidates an entire outer fit, without a source fallback.
+    size <- nrow(pair_data(rsample::analysis(outer$splits[[1L]]))[[1L]])
+    broken <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail_size = size))
+    bad_model <- calibrated_workflow(broken, "truth", classification = "ovo", method = method,
+      model_training = "pairwise", prediction_model = "full", seed = 42)
+    bad <- suppressWarnings(tune::fit_resamples(bad_model, outer, metrics = scoring, control = control))
+    stopifnot(nrow(tune::collect_notes(bad)) > 0L)
+    error(check(bad, outer, classification = "ovo"))
+    bad <- suppressWarnings(tune::last_fit(bad_model, outer$splits[[1L]], metrics = scoring))
+    stopifnot(nrow(tune::collect_notes(bad)) > 0L, is.null(bad[[".workflow"]]))
+  }
   testthat::expect_true(TRUE)
 })

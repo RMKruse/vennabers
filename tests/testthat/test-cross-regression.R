@@ -1,6 +1,6 @@
 testthat::test_that("cross-regression", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 
 close_regression <- function(actual, expected, scale = 1) {
   stopifnot(identical(dim(actual), dim(expected)),

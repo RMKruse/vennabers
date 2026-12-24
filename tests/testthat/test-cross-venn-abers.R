@@ -1,6 +1,6 @@
 testthat::test_that("cross-venn-abers", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 
 # Unequal folds with distinct model columns, from the pinned Python reference.
 truth <- c(0, 1, 0, 0, 1, 0, 1, 1)

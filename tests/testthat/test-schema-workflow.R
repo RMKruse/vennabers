@@ -1,13 +1,14 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
-testthat::test_that("schema-workflow", {
-  skip_if_no_integration("tune", "yardstick")
-  error <- function(expr, pattern = "") {
-    result <- tryCatch(force(expr), error = identity)
-    stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result)))
-  }
+error <- function(expr, pattern = "") {
+  result <- tryCatch(force(expr), error = identity)
+  stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result)))
+}
+
+# A logistic workflow on encoded binary data whose original names need the schema.
+schema_logistic_case <- function() {
   original <- data.frame(x = sin(1:80), y = factor(rep(c("class", ".pred_yes", ".pred_yes", "class"), 20),
                                                  levels = c("class", ".pred_yes")))
   names(original) <- c("vaV0001", ".pred_class")
@@ -19,8 +20,14 @@ testthat::test_that("schema-workflow", {
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
   model <- calibrated_workflow(base, outcome, schema = schema, seed = 42)
   fit <- generics::fit(model, data)
-  state <- workflows::extract_fit_engine(fit)
   prob <- predict(fit, data, type = "prob")
+  as.list(environment())
+}
+
+testthat::test_that("an encoded schema is kept by the fit and decodes its predictions", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(schema_logistic_case(), environment())
+  state <- workflows::extract_fit_engine(fit)
   decoded <- venn_abers_decode(prob, schema)
   assert_conditions(identical(state$schema, schema), identical(state$event_class, unname(schema$classes[[schema$event_class]])),
             identical(state$class_levels, unname(schema$classes)),
@@ -32,27 +39,17 @@ testthat::test_that("schema-workflow", {
     assert_conditions(grepl("encoded predictor columns", message), grepl("venn_abers_encode(new_data, schema)", message, fixed = TRUE),
               !grepl("fit", message))
   }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("data, plans and requests that conflict with the schema are rejected", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(schema_logistic_case(), environment())
   error(calibrated_workflow(base, outcome, schema = schema, event_level = "first"), "schema")
   error(calibrated_workflow(base, outcome, schema = schema, classification = "ovo"), "schema")
   error(calibrated_workflow(base, ".pred_class", schema = schema), "schema")
   bad <- data; bad[[outcome]] <- factor(bad[[outcome]], levels = rev(levels(bad[[outcome]])))
   error(generics::fit(model, bad), "schema")
-  # The encoded target must retain both factor type and the schema's ordered status.
-  for (ordered_target in c(FALSE, TRUE)) {
-    contract_data <- original
-    contract_data[[schema$outcome]] <- factor(contract_data[[schema$outcome]], ordered = ordered_target)
-    contract_schema <- venn_abers_schema(contract_data, schema$outcome)
-    contract_data <- venn_abers_encode(contract_data, contract_schema)
-    contract_model <- calibrated_workflow(base, outcome, schema = contract_schema, seed = 42)
-    contract_fit <- generics::fit(contract_model, contract_data)
-    trained <- workflows::extract_fit_engine(contract_fit)$models[[1L]]
-    stopifnot(identical(is.ordered(workflows::extract_mold(trained)$outcomes[[1L]]), ordered_target))
-    bad <- contract_data
-    bad[[outcome]] <- factor(bad[[outcome]], ordered = !ordered_target)
-    error(generics::fit(contract_model, bad), "schema")
-    error(predict(contract_fit, bad, type = "prob"), "schema")
-    error(venn_abers_details(contract_fit, bad), "schema")
-  }
   bad <- data; bad[[outcome]] <- unclass(bad[[outcome]])
   error(predict(fit, bad, type = "prob"), "schema")
   error(generics::fit(model, data[1]), "truth|outcome|column")
@@ -69,7 +66,33 @@ testthat::test_that("schema-workflow", {
   error(calibrated_workflow(regression, outcome, schema = schema), "mode")
   error(venn_abers_decode(prob, foreign), "different schema")
   error(venn_abers_decode(venn_abers_details(fit, data), foreign), "different schema")
+  testthat::expect_true(TRUE)
+})
 
+testthat::test_that("an encoded target keeps its ordered status", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(schema_logistic_case(), environment())
+  # The encoded target must retain both factor type and the schema's ordered status.
+  for (ordered_target in c(FALSE, TRUE)) {
+    contract_data <- original
+    contract_data[[schema$outcome]] <- factor(contract_data[[schema$outcome]], ordered = ordered_target)
+    contract_schema <- venn_abers_schema(contract_data, schema$outcome)
+    contract_data <- venn_abers_encode(contract_data, contract_schema)
+    contract_model <- calibrated_workflow(base, outcome, schema = contract_schema, seed = 42)
+    contract_fit <- generics::fit(contract_model, contract_data)
+    trained <- workflows::extract_fit_engine(contract_fit)$models[[1L]]
+    stopifnot(identical(is.ordered(workflows::extract_mold(trained)$outcomes[[1L]]), ordered_target))
+    bad <- contract_data
+    bad[[outcome]] <- factor(bad[[outcome]], ordered = !ordered_target)
+    error(generics::fit(contract_model, bad), "schema")
+    error(predict(contract_fit, bad, type = "prob"), "schema")
+    error(venn_abers_details(contract_fit, bad), "schema")
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("encoded binary workflows match the manual cores for every class name", {
+  skip_if_no_integration("tune", "yardstick")
   # A public deterministic engine makes probability swaps and leakage observable.
   fits <- 0L
   schema_fit <- function(x, y) {
@@ -80,7 +103,7 @@ testthat::test_that("schema-workflow", {
     p <- new_data[[1L]]
     stats::setNames(data.frame(p, 1 - p), paste0(".pred_", object$levels))[2:1]
   }
-  register_reference_engine("va_schema_reference", "classification", "schema_fit", "schema_prob", "prob")
+  register_reference_engine("va_schema_reference", "classification", schema_fit, schema_prob, "prob")
   reference <- parsnip::new_model_spec("va_schema_reference", args = list(), eng_args = NULL,
                                       mode = "classification", method = NULL, engine = "reference")
   class_names <- c("class", ".pred_yes", "a b", "a-b", "a.b", "1yes", "ümlaut", "vaL0001")
@@ -154,6 +177,5 @@ testthat::test_that("schema-workflow", {
                 all(venn_abers_decode(predict(fit, tied, type = "class", loss = loss), schema)$class == schema$event_class))
     }
   }
-
   testthat::expect_true(TRUE)
 })

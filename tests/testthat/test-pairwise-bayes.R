@@ -220,8 +220,8 @@ testthat::test_that("one partial pair candidate cannot win a complete coupled se
     names(out) <- paste0(".pred_", object$classes)
     out
   }
-  register_reference_engine("logistic_reg", "classification", "pair_bayes_fit",
-    "pair_bayes_prob", "prob", engine = "pair_bayes_reference", new_model = FALSE)
+  register_reference_engine("logistic_reg", "classification", pair_bayes_fit,
+    pair_bayes_prob, "prob", engine = "pair_bayes_reference")
   data <- iris[c("Sepal.Length", "Species")]
   names(data)[2L] <- "truth"
   base <- workflows::workflow() |>

@@ -1,15 +1,55 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
-testthat::test_that("regression-workflow", {
-  skip_if_no_integration()
-  # Fixed before comparison: one outcome unit; multiply s when changing units.
-  close <- function(actual, expected, s = 1) {
-    assert_conditions(identical(dim(actual), dim(expected)), length(actual) == length(expected),
-              all(is.finite(actual)), all(is.finite(expected)),
-              all(abs(actual - expected) <= 1e-10 * s + 1e-10 * abs(expected)))
+# Fixed before comparison: one outcome unit; multiply s when changing units.
+close <- function(actual, expected, s = 1) {
+  assert_conditions(identical(dim(actual), dim(expected)), length(actual) == length(expected),
+            all(is.finite(actual)), all(is.finite(expected)),
+            all(abs(actual - expected) <= 1e-10 * s + 1e-10 * abs(expected)))
+}
+
+error <- function(expr, text = "") {
+  e <- tryCatch(suppressWarnings(force(expr)), error = identity)
+  stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
+}
+
+# A reference engine that counts its fits and predictions, with its workflow and plans.
+regression_reference_case <- function() {
+  counts <- new.env()
+  counts$fit <- counts$predict <- 0L
+  regression_fit <- function(x, y, output = "normal") {
+    counts$fit <- counts$fit + 1L
+    if (output == "fail") stop("instrumented training failure")
+    structure(list(x = x, y = y, output = output, offset = mean(y), scale = sd(y)),
+              class = "regression_reference")
   }
+  regression_predict <- function(object, new_data) {
+    counts$predict <- counts$predict + 1L
+    stopifnot(nrow(new_data) > 0L)
+    p <- if (object$output == "raw") new_data$id else object$offset + object$scale * new_data$x
+    if (object$output == "nonfinite") p[1L] <- Inf
+    p
+  }
+  register_reference_engine("regression_reference", "regression", regression_fit, regression_predict, "numeric")
+  spec <- parsnip::new_model_spec("regression_reference", args = list(), eng_args = NULL,
+                                 mode = "regression", method = NULL, engine = "reference")
+  make_base <- function(data, output = "normal") workflows::workflow() |>
+    workflows::add_recipe(recipes::recipe(truth ~ x + id, data) |>
+      recipes::step_impute_median(x) |> recipes::step_normalize(x)) |>
+    workflows::add_model(parsnip::set_engine(spec, "reference", output = output))
+  make_plan <- function(data, held = list(1:3, 4:11, 12:30)) {
+    rsample::manual_rset(lapply(held, function(h) rsample::make_splits(
+      list(analysis = setdiff(seq_len(nrow(data)), h), assessment = h), data)),
+      paste0("fold", seq_along(held)))
+  }
+  # Unit scale is fixed at s=1 for the reference truth, then scaled explicitly.
+  original <- data.frame(x = c(100, NA, sin(3:30)), id = 1:30, truth = 2 + cos(1:30) + sin(1:30))
+  as.list(environment())
+}
+
+testthat::test_that("a linear workflow matches the manual regression calibrator", {
+  skip_if_no_integration()
   data <- data.frame(x = sin(1:80), truth = 10 + cos(1:80) + 3 * sin(1:80))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))
@@ -31,40 +71,12 @@ testthat::test_that("regression-workflow", {
     stopifnot(identical(actual$prediction, predict(fitted, data, type = "numeric")),
       is.double(actual$prediction$.pred), identical(names(actual$prediction), ".pred"))
   }
+  testthat::expect_true(TRUE)
+})
 
-  error <- function(expr, text = "") {
-    e <- tryCatch(suppressWarnings(force(expr)), error = identity)
-    stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
-  }
-  counts <- new.env()
-  counts$fit <- counts$predict <- 0L
-  regression_fit <- function(x, y, output = "normal") {
-    counts$fit <- counts$fit + 1L
-    if (output == "fail") stop("instrumented training failure")
-    structure(list(x = x, y = y, output = output, offset = mean(y), scale = sd(y)),
-              class = "regression_reference")
-  }
-  regression_predict <- function(object, new_data) {
-    counts$predict <- counts$predict + 1L
-    stopifnot(nrow(new_data) > 0L)
-    p <- if (object$output == "raw") new_data$id else object$offset + object$scale * new_data$x
-    if (object$output == "nonfinite") p[1L] <- Inf
-    p
-  }
-  register_reference_engine("regression_reference", "regression", "regression_fit", "regression_predict", "numeric")
-  spec <- parsnip::new_model_spec("regression_reference", args = list(), eng_args = NULL,
-                                 mode = "regression", method = NULL, engine = "reference")
-  make_base <- function(data, output = "normal") workflows::workflow() |>
-    workflows::add_recipe(recipes::recipe(truth ~ x + id, data) |>
-      recipes::step_impute_median(x) |> recipes::step_normalize(x)) |>
-    workflows::add_model(parsnip::set_engine(spec, "reference", output = output))
-  make_plan <- function(data, held = list(1:3, 4:11, 12:30)) {
-    rsample::manual_rset(lapply(held, function(h) rsample::make_splits(
-      list(analysis = setdiff(seq_len(nrow(data)), h), assessment = h), data)),
-      paste0("fold", seq_along(held)))
-  }
-  # Unit scale is fixed at s=1 for the reference truth, then scaled explicitly.
-  original <- data.frame(x = c(100, NA, sin(3:30)), id = 1:30, truth = 2 + cos(1:30) + sin(1:30))
+testthat::test_that("regression workflows match the manual cores at every outcome scale", {
+  skip_if_no_integration()
+  list2env(regression_reference_case(), environment())
   for (scale in c(1e-9, 1, 1e9)) for (shift in c(0, 100)) {
     data <- original
     data$truth <- scale * (data$truth + shift)
@@ -154,7 +166,12 @@ testthat::test_that("regression-workflow", {
       error(venn_abers_details(fitted, data, loss = NULL), "Regression")
     }
   }
+  testthat::expect_true(TRUE)
+})
 
+testthat::test_that("automatic and prepared plans agree, also for constant and 0/1 outcomes", {
+  skip_if_no_integration()
+  list2env(regression_reference_case(), environment())
   data <- original
   base <- make_base(data)
   for (method in c("inductive", "cross")) {
@@ -173,7 +190,13 @@ testthat::test_that("regression-workflow", {
       if (all(truth == 7)) stopifnot(all(predict(f, d)$.pred == 7))
     }
   }
-  # Nonconstant zero-weight intervals have an independently known midpoint.
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("zero-weight regression bounds give their midpoint", {
+  skip_if_no_integration()
+  list2env(regression_reference_case(), environment())
+  # Nonconstant zero-weight bounds have an independently known midpoint.
   zero <- data.frame(x = sin(1:8), id = rep(as.double(1:4), 2), truth = rep(c(0, 0, 2, 2), 2))
   for (method in c("inductive", "cross")) {
     plan <- make_plan(zero, list(1:4, 5:8))
@@ -184,10 +207,25 @@ testthat::test_that("regression-workflow", {
     stopifnot(all(details$details$lower == 0), all(details$details$upper == 2),
               all(details$details$prediction == 1), identical(details$prediction$.pred, 1))
   }
-  # Explicit m above the default is forwarded unchanged when every fold permits it.
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("an explicit m above the default is forwarded unchanged", {
+  skip_if_no_integration()
+  list2env(regression_reference_case(), environment())
+  data <- original
+  base <- make_base(data)
   moderated <- generics::fit(calibrated_workflow(base, "truth", method = "cross",
     splits = make_plan(data, list(1:5, 6:30)), m = 2), data)
   stopifnot(all(workflows::extract_fit_engine(moderated)$parameters$effective$m == 2))
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("invalid regression options, truth and plans fail before training", {
+  skip_if_no_integration()
+  list2env(regression_reference_case(), environment())
+  data <- original
+  base <- make_base(data)
   before <- counts$fit
   for (option in list(list(classification = "binary"), list(event_level = "first"), list(precision = NULL),
                       list(loss = "log"), list(m = 1, epsilon = .5), list(m = TRUE), list(m = 1.5),
@@ -209,10 +247,11 @@ testthat::test_that("regression-workflow", {
   stopifnot(counts$fit == before)
   error(generics::fit(calibrated_workflow(make_base(data, "fail"), "truth", seed = 42), data), "Inductive1 base workflow training")
   error(generics::fit(calibrated_workflow(make_base(data, "nonfinite"), "truth", seed = 42), data), "base regression prediction")
+  testthat::expect_true(TRUE)
+})
 
-  skip_if_no_integration("tune", "yardstick")
-  example <- new.env()
-  sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
+regression_outer_case <- function(make_base) {
+  example <- shipped_example("calibrated-resampling.R")
   data <- data.frame(x = c(100, NA, sin(3:100)), id = 1:100, truth = 2 + cos(1:100) + sin(1:100))
   base <- make_base(data)
   outer <- withr::with_seed(71, rsample::vfold_cv(data, v = 5))
@@ -220,6 +259,13 @@ testthat::test_that("regression-workflow", {
   run <- function(model, outer, metrics = scoring) withr::with_seed(72, tune::fit_resamples(
     model, outer, metrics = metrics, control = tune::control_resamples(save_pred = TRUE,
       extract = workflows::extract_fit_engine, allow_par = FALSE)))
+  as.list(environment())
+}
+
+testthat::test_that("outer regression evaluations match the manual cores of their local plans", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(regression_reference_case(), environment())
+  list2env(regression_outer_case(make_base), environment())
   for (method in c("inductive", "cross")) {
     prepared <- withr::with_seed(73, lapply(outer$splits, function(s) {
       local <- rsample::analysis(s)
@@ -266,6 +312,15 @@ testthat::test_that("regression-workflow", {
         close(p$.pred, expected)
       }
     }
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("outer regression truth changes the scores but no fitted state", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(regression_reference_case(), environment())
+  list2env(regression_outer_case(make_base), environment())
+  for (method in c("inductive", "cross")) {
     # Change only this outer holdout's truth: fitted states/predictions are fixed,
     # while both scores change. No calibration or preprocessing sees that truth.
     split <- rsample::make_splits(list(analysis = 1:80, assessment = 81:100), data)
@@ -289,6 +344,18 @@ testthat::test_that("regression-workflow", {
                 identical(workflows::extract_recipe(a$models[[id]])$steps,
                           workflows::extract_recipe(b$models[[id]])$steps))
     }
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("incomplete outer regression evaluations never pass the completeness audit", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(regression_reference_case(), environment())
+  list2env(regression_outer_case(make_base), environment())
+  for (method in c("inductive", "cross")) {
+    split <- rsample::make_splits(list(analysis = 1:80, assessment = 81:100), data)
+    heldout <- rsample::manual_rset(list(split), "Test")
+    model <- calibrated_workflow(base, "truth", method = method, seed = 73)
     # Partial outer failures and missing metrics are incomplete evaluation.
     partly_bad <- rsample::manual_rset(list(split, rsample::make_splits(
       list(analysis = 1:10, assessment = 11:100), data)), c("good", "bad"))
@@ -298,8 +365,12 @@ testthat::test_that("regression-workflow", {
     incomplete <- run(model, heldout, yardstick::metric_set(yardstick::rmse))
     error(example$check_evaluation(incomplete, heldout, classification = "regression"))
   }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("the regression scores match hand calculations", {
+  skip_if_no_packages("yardstick")
   close(yardstick::rmse_vec(c(0, 3), c(0, 1)), sqrt(2))
   close(yardstick::mae_vec(c(0, 3), c(0, 1)), 1)
-
   testthat::expect_true(TRUE)
 })

@@ -1,8 +1,52 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
-testthat::test_that("full-model-workflow", {
+error <- function(expr, text) {
+  result <- tryCatch(force(expr), error = identity)
+  stopifnot(inherits(result, "error"), grepl(text, conditionMessage(result), fixed = TRUE))
+}
+
+# A reference engine whose probabilities depend on its training size, which tells
+# a full model from a fold model.
+transfer_case <- function() {
+  counts <- new.env()
+  counts$fit <- counts$predict <- 0L
+  counts$training <- list()
+  transfer_fit <- function(x, y, fail_size = 0L, tie = FALSE, bad_size = 0L) {
+    counts$fit <- counts$fit + 1L
+    if (nrow(x) %in% fail_size) stop("instrumented training failure")
+    counts$training[[length(counts$training) + 1L]] <- x
+    list(x = x, y = y, levels = levels(y), tie = tie, bad_size = bad_size, draw = runif(1))
+  }
+  transfer_prob <- function(object, new_data) {
+    counts$predict <- counts$predict + 1L
+    stopifnot(nrow(new_data) > 0L)
+    # Training-domain size deliberately changes the new model's probabilities.
+    p <- if (object$tie) rep(.5, nrow(new_data)) else plogis(new_data$p + nrow(object$x) / 10 - 3)
+    if (nrow(object$x) %in% object$bad_size) p[] <- NA_real_
+    stats::setNames(data.frame(1 - p, p), paste0(".pred_", rev(object$levels)))
+  }
+  register_reference_engine("va_transfer", "classification", transfer_fit, transfer_prob, "prob")
+  spec <- parsnip::new_model_spec("va_transfer", args = list(), eng_args = NULL,
+                                 mode = "classification", method = NULL, engine = "reference")
+  data <- data.frame(p = seq(-3, 3, length.out = 40), id = 1:40,
+                     x = c(NA, sin(2:32), 10000 + 1:8),
+                     truth = factor(rep(c("a b", "a.b", "a.b", "a b"), 10), levels = c("a b", "a.b")))
+  base <- workflows::workflow() |>
+    workflows::add_recipe(recipes::recipe(truth ~ ., data) |>
+      recipes::step_impute_median(x) |> recipes::step_normalize(x)) |>
+    workflows::add_model(spec)
+  make_plan <- function(data, method) {
+    held <- if (method == "inductive") list(33:40) else list(1:8, 9:20, 21:40)
+    splits <- lapply(held, function(h) rsample::make_splits(
+      list(analysis = setdiff(seq_len(nrow(data)), h), assessment = h), data))
+    if (method == "inductive") splits[[1L]] else rsample::manual_rset(splits, c("small", "middle", "large"))
+  }
+  as.list(environment())
+}
+
+testthat::test_that("a full logistic workflow applies the matched calibrator to one new model", {
   skip_if_no_integration()
   data <- data.frame(x = sin(1:60), truth = factor(rep(c("yes", "no", "no"), 20)))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
@@ -24,44 +68,12 @@ testthat::test_that("full-model-workflow", {
     expected <- predict(source$calibrator, input)$probability
     stopifnot(max(abs(predict(full, data, type = "prob")[[paste0(".pred_", state$event_class)]] - expected)) <= 1e-10)
   }
+  testthat::expect_true(TRUE)
+})
 
-  error <- function(expr, text) {
-    result <- tryCatch(force(expr), error = identity)
-    stopifnot(inherits(result, "error"), grepl(text, conditionMessage(result), fixed = TRUE))
-  }
-  counts <- new.env()
-  counts$fit <- counts$predict <- 0L
-  counts$training <- list()
-  transfer_fit <- function(x, y, fail_size = 0L, tie = FALSE, bad_size = 0L) {
-    counts$fit <- counts$fit + 1L
-    if (nrow(x) %in% fail_size) stop("instrumented training failure")
-    counts$training[[length(counts$training) + 1L]] <- x
-    list(x = x, y = y, levels = levels(y), tie = tie, bad_size = bad_size, draw = runif(1))
-  }
-  transfer_prob <- function(object, new_data) {
-    counts$predict <- counts$predict + 1L
-    stopifnot(nrow(new_data) > 0L)
-    # Training-domain size deliberately changes the new model's probabilities.
-    p <- if (object$tie) rep(.5, nrow(new_data)) else plogis(new_data$p + nrow(object$x) / 10 - 3)
-    if (nrow(object$x) %in% object$bad_size) p[] <- NA_real_
-    stats::setNames(data.frame(1 - p, p), paste0(".pred_", rev(object$levels)))
-  }
-  register_reference_engine("va_transfer", "classification", "transfer_fit", "transfer_prob", "prob")
-  spec <- parsnip::new_model_spec("va_transfer", args = list(), eng_args = NULL,
-                                 mode = "classification", method = NULL, engine = "reference")
-  data <- data.frame(p = seq(-3, 3, length.out = 40), id = 1:40,
-                     x = c(NA, sin(2:32), 10000 + 1:8),
-                     truth = factor(rep(c("a b", "a.b", "a.b", "a b"), 10), levels = c("a b", "a.b")))
-  base <- workflows::workflow() |>
-    workflows::add_recipe(recipes::recipe(truth ~ ., data) |>
-      recipes::step_impute_median(x) |> recipes::step_normalize(x)) |>
-    workflows::add_model(spec)
-  make_plan <- function(data, method) {
-    held <- if (method == "inductive") list(33:40) else list(1:8, 9:20, 21:40)
-    splits <- lapply(held, function(h) rsample::make_splits(
-      list(analysis = setdiff(seq_len(nrow(data)), h), assessment = h), data))
-    if (method == "inductive") splits[[1L]] else rsample::manual_rset(splits, c("small", "middle", "large"))
-  }
+testthat::test_that("full transfer keeps the matched folds and combines them as the manual cores", {
+  skip_if_no_integration()
+  list2env(transfer_case(), environment())
   for (method in c("inductive", "cross")) for (event in c("first", "second")) {
     for (precision in list(NULL, 0, 2, -1)) {
       plan <- make_plan(data, method)
@@ -155,6 +167,15 @@ testthat::test_that("full-model-workflow", {
                 any(grepl("Full1", capture.output(print(state)), fixed = TRUE)))
     }
   }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("invalid prediction_model requests fail before training", {
+  skip_if_no_integration()
+  list2env(transfer_case(), environment())
+  full <- generics::fit(calibrated_workflow(base, "truth", method = "cross", splits = make_plan(data, "cross"),
+    prediction_model = "full"), data)
+  state <- workflows::extract_fit_engine(full)
   before <- counts$fit
   for (bad in list(NULL, "f", "FULL", NA_character_, c("full", "matched"), TRUE)) {
     error(calibrated_workflow(base, "truth", prediction_model = bad), "prediction_model")
@@ -163,10 +184,16 @@ testthat::test_that("full-model-workflow", {
   reg <- workflows::workflow() |> workflows::add_formula(truth ~ p) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))
   stopifnot(inherits(calibrated_workflow(reg, "truth", prediction_model = "full"), "workflow"))
-  error(predict(fits$full, data, prediction_model = "matched"), "prediction_model")
-  error(venn_abers_details(fits$full, data, prediction_model = "matched"), "prediction_model")
+  error(predict(full, data, prediction_model = "matched"), "prediction_model")
+  error(venn_abers_details(full, data, prediction_model = "matched"), "prediction_model")
   error(calibrate_workflow(state$models$Full1, data, "truth", prediction_model = "full"), "prediction_model")
   stopifnot(counts$fit == before)
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("failed full models, nonfinite predictions and foreign data are rejected", {
+  skip_if_no_integration()
+  list2env(transfer_case(), environment())
   for (method in c("inductive", "cross")) {
     plan <- make_plan(data, method)
     for (fail_size in c(40L, if (method == "inductive") 32L else 20L)) {
@@ -177,6 +204,19 @@ testthat::test_that("full-model-workflow", {
     bad <- workflows::update_model(base, parsnip::set_engine(spec, "reference", bad_size = 40L))
     error(generics::fit(calibrated_workflow(bad, "truth", method = method, splits = plan,
       prediction_model = "full"), data), "Full1 base workflow must return a finite prediction")
+    # Same prepared plan binding and fold validation as matching models, before learning.
+    before <- counts$fit
+    error(generics::fit(calibrated_workflow(base, "truth", method = method, splits = plan,
+      prediction_model = "full"), data[40:1, ]), "data binding")
+    stopifnot(counts$fit == before)
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("a full model that predicts one half keeps ties at the event class", {
+  skip_if_no_integration()
+  list2env(transfer_case(), environment())
+  for (method in c("inductive", "cross")) {
     tied <- workflows::update_model(base, parsnip::set_engine(spec, "reference", tie = TRUE))
     for (event in c("first", "second")) {
       fit <- generics::fit(calibrated_workflow(tied, "truth", method = method, seed = 42,
@@ -184,13 +224,13 @@ testthat::test_that("full-model-workflow", {
       for (loss in c("log", "brier")) stopifnot(all(predict(fit, data, type = "prob", loss = loss) == .5),
         all(predict(fit, data, type = "class", loss = loss)$.pred_class == levels(data$truth)[if (event == "first") 1L else 2L]))
     }
-    # Same prepared plan binding and fold validation as matching models, before learning.
-    before <- counts$fit
-    error(generics::fit(calibrated_workflow(base, "truth", method = method, splits = plan,
-      prediction_model = "full"), data[40:1, ]), "data binding")
-    stopifnot(counts$fit == before)
   }
+  testthat::expect_true(TRUE)
+})
 
+testthat::test_that("full transfer reproduces the Python parity fixtures", {
+  skip_if_no_integration()
+  list2env(transfer_case(), environment())
   reference <- read.csv(file.path("extdata", "full-model-reference.csv"))
   stopifnot(nrow(reference) == 224L)
   maximum_error <- 0
@@ -211,12 +251,12 @@ testthat::test_that("full-model-workflow", {
   }
   stopifnot(maximum_error <= 1e-10)
   cat("Full-transfer Python component maximum absolute error:", maximum_error, "\n")
+  testthat::expect_true(TRUE)
+})
 
-  skip_if_no_packages("tune", "yardstick")
+transfer_outer_case <- function(data) {
   # Reuse the shipped completeness audit, including repeat/row/configuration keys.
-  example <- new.env()
-  sys.source(system.file("examples", "calibrated-resampling.R", package = "vennabers"), example)
-  check <- example$check_evaluation
+  check <- shipped_example("calibrated-resampling.R")$check_evaluation
   scoring <- yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)
   outer <- withr::with_seed(201, rsample::vfold_cv(data, v = 2, repeats = 2))
   holdout <- rsample::make_splits(list(analysis = 1:32, assessment = 33:40), data)
@@ -226,6 +266,13 @@ testthat::test_that("full-model-workflow", {
     if (method == "inductive") split else rsample::manual_rset(list(split,
       rsample::make_splits(list(analysis = h, assessment = setdiff(seq_len(nrow(data)), h)), data)), c("A", "B"))
   }
+  as.list(environment())
+}
+
+testthat::test_that("outer full-model fits learn from their analysis rows only", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(transfer_case(), environment())
+  list2env(transfer_outer_case(data), environment())
   for (method in c("inductive", "cross")) for (event in c("first", "second")) for (loss in c("log", "brier")) {
     prepared <- lapply(outer$splits, function(s) local_plan(rsample::analysis(s), method))
     resolver <- local_calibration_splits(prepared, names(data))
@@ -279,30 +326,42 @@ testthat::test_that("full-model-workflow", {
               identical(workflows::extract_fit_engine(state$models$Full1)$x$id, data$id[1:32]),
               identical(predict(tune::extract_workflow(final), data, type = "prob"),
                         predict(tune::extract_workflow(mutated), data, type = "prob")))
-    if (event == "first" && loss == "log") {
-      for (change in c("missing", "duplicate", "config", "metric", "repeat")) {
-        bad <- result
-        if (change == "missing") bad$.predictions[[1L]] <- bad$.predictions[[1L]][-1L, ]
-        if (change == "duplicate") bad$.predictions[[1L]] <- rbind(bad$.predictions[[1L]], bad$.predictions[[1L]][1L, ])
-        if (change == "config") bad$.predictions[[1L]]$.config <- "wrong"
-        if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
-        if (change == "repeat") bad$id2[1L] <- "wrong"
-        error(check(bad, outer, event), "")
-      }
-      partial_outer <- rsample::manual_rset(list(holdout,
-        rsample::make_splits(list(analysis = 1:20, assessment = 21:40), data)), c("First", "Second"))
-      # Fail only the extra full fit, with every source model still trainable.
-      for (sizes in list(32L, c(20L, 32L))) {
-        bad_base <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail_size = sizes))
-        bad_model <- calibrated_workflow(bad_base, "truth", method = method,
-          splits = function(data) local_plan(data, method), prediction_model = "full")
-        bad <- suppressWarnings(tune::fit_resamples(bad_model, partial_outer, metrics = scoring, control = control))
-        stopifnot(nrow(tune::collect_notes(bad)) == length(sizes))
-        error(check(bad, partial_outer), "")
-        if (length(sizes) == 1L) stopifnot(nrow(tune::collect_predictions(bad)) == 20L)
-      }
+  }
+  testthat::expect_true(TRUE)
+})
+
+testthat::test_that("incomplete outer full-model evaluations never pass the completeness audit", {
+  skip_if_no_integration("tune", "yardstick")
+  list2env(transfer_case(), environment())
+  list2env(transfer_outer_case(data), environment())
+  for (method in c("inductive", "cross")) {
+    prepared <- lapply(outer$splits, function(s) local_plan(rsample::analysis(s), method))
+    resolver <- local_calibration_splits(prepared, names(data))
+    model <- calibrated_workflow(base, "truth", method = method, splits = resolver,
+      prediction_model = "full", seed = 42, event_level = "first", loss = "log")
+    control <- tune::control_resamples(save_pred = TRUE, extract = identity, event_level = "first", allow_par = FALSE)
+    result <- tune::fit_resamples(model, outer, metrics = scoring, control = control)
+    for (change in c("missing", "duplicate", "config", "metric", "repeat")) {
+      bad <- result
+      if (change == "missing") bad$.predictions[[1L]] <- bad$.predictions[[1L]][-1L, ]
+      if (change == "duplicate") bad$.predictions[[1L]] <- rbind(bad$.predictions[[1L]], bad$.predictions[[1L]][1L, ])
+      if (change == "config") bad$.predictions[[1L]]$.config <- "wrong"
+      if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
+      if (change == "repeat") bad$id2[1L] <- "wrong"
+      error(check(bad, outer, "first"), "")
+    }
+    partial_outer <- rsample::manual_rset(list(holdout,
+      rsample::make_splits(list(analysis = 1:20, assessment = 21:40), data)), c("First", "Second"))
+    # Fail only the extra full fit, with every source model still trainable.
+    for (sizes in list(32L, c(20L, 32L))) {
+      bad_base <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail_size = sizes))
+      bad_model <- calibrated_workflow(bad_base, "truth", method = method,
+        splits = function(data) local_plan(data, method), prediction_model = "full")
+      bad <- suppressWarnings(tune::fit_resamples(bad_model, partial_outer, metrics = scoring, control = control))
+      stopifnot(nrow(tune::collect_notes(bad)) == length(sizes))
+      error(check(bad, partial_outer), "")
+      if (length(sizes) == 1L) stopifnot(nrow(tune::collect_predictions(bad)) == 20L)
     }
   }
-
   testthat::expect_true(TRUE)
 })

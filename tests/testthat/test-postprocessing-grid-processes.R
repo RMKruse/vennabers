@@ -62,7 +62,7 @@ testthat::test_that("outer parallel workers reproduce sequential tuned postproce
 
 testthat::test_that("postprocessed Grid ensembles preserve complete searches and costs on outer workers", {
   skip_if_no_integration("tune", "yardstick", "future", "rpart", "tailor", "probably")
-  source("helper-helpers.R")
+  source("helper-helpers.R", local = TRUE)
   # Nested joint ensembles need B large enough for a nonconstant tree and
   # full-rank Tailor P; a small constant-tree fixture correctly fails instead.
   data <- withr::with_seed(81, {

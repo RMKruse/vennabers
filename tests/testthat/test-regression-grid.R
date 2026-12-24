@@ -236,20 +236,20 @@ testthat::test_that("regression candidate failures and report errors remain isol
   skip_if_no_integration("tune")
   audit <- new.env()
   audit$fits <- list()
-  numeric_fit <- function(x, y, variant) {
+  grid_numeric_fit <- function(x, y, variant) {
     audit$fits[[length(audit$fits) + 1L]] <- list(x = x, y = y, variant = variant)
     if (variant == 1 && nrow(x) < 40) stop("one failed local fold")
     if (variant == 5 && nrow(x) > 70) stop("selected final fit failed")
     list(mean = mean(y), variant = variant)
   }
-  numeric_predict <- function(object, new_data) {
+  grid_numeric_predict <- function(object, new_data) {
     if (object$variant == 2) return(rep(NA_real_, nrow(new_data)))
     if (object$variant == 3) return(rep(object$mean, nrow(new_data) - 1L))
     if (object$variant == 4) return(rep(Inf, nrow(new_data)))
     rep(object$mean, nrow(new_data))
   }
-  register_reference_engine("linear_reg", "regression", "numeric_fit", "numeric_predict", "numeric",
-    engine = "grid_reference", new_model = FALSE)
+  register_reference_engine("linear_reg", "regression", grid_numeric_fit, grid_numeric_predict, "numeric",
+    engine = "grid_reference")
   spec <- parsnip::linear_reg() |>
     parsnip::set_engine("grid_reference", variant = tune::tune("variant"))
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |> workflows::add_model(spec)

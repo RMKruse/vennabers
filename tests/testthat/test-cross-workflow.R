@@ -1,6 +1,6 @@
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
-source("helper-helpers.R")
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
+source("helper-helpers.R", local = TRUE)
 
 testthat::test_that("cross-workflow", {
   skip_if_no_integration()
@@ -46,13 +46,13 @@ testthat::test_that("cross-workflow", {
   }
   counts <- new.env()
   counts$fit <- counts$predict <- 0L
-  cross_fit <- function(x, y, output = "reverse", fail = FALSE) {
+  cross_reference_fit <- function(x, y, output = "reverse", fail = FALSE) {
     counts$fit <- counts$fit + 1L
     if (fail) stop("instrumented training failure")
     structure(list(x = x, y = y, levels = levels(y), output = output,
                    offset = mean(as.integer(y)) - 1.5, draw = runif(1)), class = "cross_reference")
   }
-  cross_prob <- function(object, new_data) {
+  cross_reference_prob <- function(object, new_data) {
     counts$predict <- counts$predict + 1L
     stopifnot(nrow(new_data) > 0L)
     p <- if (object$output == "tie") rep(.5, nrow(new_data)) else plogis(new_data$x + object$offset)
@@ -63,7 +63,7 @@ testthat::test_that("cross-workflow", {
     if (object$output == "nonfinite") result[[1L]][1L] <- Inf
     result[2:1]
   }
-  register_reference_engine("cross_reference", "classification", "cross_fit", "cross_prob", "prob")
+  register_reference_engine("cross_reference", "classification", cross_reference_fit, cross_reference_prob, "prob")
   spec <- parsnip::new_model_spec("cross_reference", args = list(), eng_args = NULL,
                                  mode = "classification", method = NULL, engine = "reference")
   data <- data.frame(x = c(1000, NA, sin(3:40)), id = 1:40,

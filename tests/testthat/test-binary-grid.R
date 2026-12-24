@@ -190,7 +190,7 @@ testthat::test_that("a failed selected final fit has no fallback candidate", {
     names(p) <- paste0(".pred_", object$levels)
     p
   }
-  register_reference_engine("va_grid_final", "classification", "grid_final_fit", "grid_final_prob", "prob")
+  register_reference_engine("va_grid_final", "classification", grid_final_fit, grid_final_prob, "prob")
   spec <- parsnip::new_model_spec("va_grid_final", args = list(), eng_args = NULL,
                                   mode = "classification", method = NULL, engine = "reference")
   data <- data.frame(x = sin(seq_len(100) / 8), truth = factor(rep(c("yes", "no"), 50)))
@@ -246,7 +246,7 @@ testthat::test_that("a class metric uses the second event on tied probabilities"
     names(p) <- paste0(".pred_", object$levels)
     p
   }
-  register_reference_engine("va_grid_tie", "classification", "tie_fit", "tie_prob", "prob")
+  register_reference_engine("va_grid_tie", "classification", tie_fit, tie_prob, "prob")
   spec <- parsnip::new_model_spec("va_grid_tie", args = list(), eng_args = NULL,
                                   mode = "classification", method = NULL, engine = "reference")
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |> workflows::add_model(spec)

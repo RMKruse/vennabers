@@ -1,16 +1,24 @@
-register_reference_engine <- function(model, mode, fit, predict, type, engine = "reference", new_model = TRUE) {
-  assign(fit, get(fit, envir = parent.frame()), envir = globalenv())
-  assign(predict, get(predict, envir = parent.frame()), envir = globalenv())
-  if (new_model) parsnip::set_new_model(model)
+# Registers `fit` and `predict` as a parsnip engine. parsnip looks an engine's
+# functions up by name, which would need them in the global environment. The
+# engine therefore names rlang::exec() and holds the two functions as arguments.
+# A model that exists already is extended, and an engine registered before is
+# replaced, so a test file can run again in the same session.
+register_reference_engine <- function(model, mode, fit, predict, type, engine = "reference") {
+  if (!model %in% parsnip::get_from_env("models")) parsnip::set_new_model(model)
   parsnip::set_model_mode(model, mode)
   parsnip::set_model_engine(model, mode, engine)
+  for (part in paste0(model, c("_fit", "_predict"))) {
+    known <- parsnip::get_from_env(part)
+    parsnip::set_env_val(part, known[!(known$engine == engine & known$mode == mode), ])
+  }
+  exec <- c(pkg = "rlang", fun = "exec")
   parsnip::set_fit(model, mode, engine,
-    list(interface = "data.frame", protect = c("x", "y"), func = c(fun = fit), defaults = list()))
+    list(interface = "data.frame", protect = c("x", "y"), func = exec, defaults = list(.fn = fit)))
   parsnip::set_encoding(model, mode, engine,
     list(predictor_indicators = "none", compute_intercept = FALSE, remove_intercept = FALSE, allow_sparse_x = FALSE))
   parsnip::set_pred(model, mode, engine, type,
-    list(pre = NULL, post = NULL, func = c(fun = predict),
-      args = list(object = quote(object$fit), new_data = quote(new_data))))
+    list(pre = NULL, post = NULL, func = exec,
+      args = list(.fn = predict, object = quote(object$fit), new_data = quote(new_data))))
 }
 
 pairwise_reference <- function(model = "va_pair_reference") {
@@ -33,7 +41,7 @@ pairwise_reference <- function(model = "va_pair_reference") {
     if (object$bad) p[[1L]] <- NA_real_
     p[rev(seq_along(p))]
   }
-  register_reference_engine(model, "classification", "pair_fit", "pair_prob", "prob")
+  register_reference_engine(model, "classification", pair_fit, pair_prob, "prob")
   spec <- parsnip::new_model_spec(model, args = list(), eng_args = NULL,
     mode = "classification", method = NULL, engine = "reference")
   make_base <- function(data) workflows::workflow() |> workflows::add_recipe(
@@ -170,3 +178,17 @@ run_vennabers_process <- function(code, args = character(), libraries = .libPath
     output), collapse = "\n"))
   invisible(output)
 }
+
+# Environment of an example shipped in inst/examples. Running one can take many
+# seconds, so the blocks of a test file share a single run of it.
+shipped_example <- local({
+  loaded <- list()
+  function(file) {
+    if (is.null(loaded[[file]])) {
+      example <- new.env()
+      sys.source(system.file("examples", file, package = "vennabers"), example)
+      loaded[[file]] <<- example
+    }
+    loaded[[file]]
+  }
+})

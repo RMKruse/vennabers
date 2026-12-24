@@ -53,8 +53,8 @@ testthat::test_that("regression Bayes does not replace a failed final fit", {
   final_predict <- function(object, new_data) {
     if (object$variant == 1L) new_data$x else rep(object$mean, nrow(new_data))
   }
-  register_reference_engine("linear_reg", "regression", "final_fit", "final_predict", "numeric",
-    engine = "bayes_final_reference", new_model = FALSE)
+  register_reference_engine("linear_reg", "regression", final_fit, final_predict, "numeric",
+    engine = "bayes_final_reference")
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::linear_reg() |>
       parsnip::set_engine("bayes_final_reference", variant = tune::tune("variant")))
@@ -238,8 +238,8 @@ testthat::test_that("Bayes accounts for discarded and repeated proposals without
     list(variant = variant)
   }
   strict_predict <- function(object, new_data) new_data$x / object$variant
-  register_reference_engine("linear_reg", "regression", "strict_fit", "strict_predict", "numeric",
-    engine = "strict_bayes_reference", new_model = FALSE)
+  register_reference_engine("linear_reg", "regression", strict_fit, strict_predict, "numeric",
+    engine = "strict_bayes_reference")
   data <- data.frame(x = seq(-1, 1, length.out = 120))
   data$truth <- data$x
   base <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>

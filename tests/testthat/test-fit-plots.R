@@ -8,7 +8,7 @@ panel_coordinates <- function(draw) {
 
 testthat::test_that("fit diagnoses draw binary and Cross calibration maps", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 error <- function(expr, pattern) {
   result <- tryCatch({force(expr); NULL}, error = identity)
   stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result), fixed = TRUE))
@@ -109,7 +109,7 @@ testthat::expect_true(TRUE)
 
 testthat::test_that("fit diagnoses draw one panel per multiclass subproblem", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 error <- function(expr, pattern) {
   result <- tryCatch({force(expr); NULL}, error = identity)
   stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result), fixed = TRUE))
@@ -227,7 +227,7 @@ testthat::expect_true(TRUE)
 
 testthat::test_that("fit diagnoses draw regression maps over the knot range", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 error <- function(expr, pattern) {
   result <- tryCatch({force(expr); NULL}, error = identity)
   stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result), fixed = TRUE))
@@ -337,7 +337,7 @@ testthat::expect_true(TRUE)
 
 testthat::test_that("fit diagnoses draw the values of predict() at knots and between them", {
 library(vennabers)
-source(system.file("examples", "assertions.R", package = "vennabers"))
+source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 path <- tempfile(fileext = ".pdf")
 grDevices::pdf(path)
 on.exit({ grDevices::dev.off(); unlink(path) })
