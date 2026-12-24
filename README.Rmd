@@ -187,6 +187,8 @@ Cite the package and the method papers you use with `citation("vennabers")`.
 - Manokhin (2017). Multi-class probabilistic classification using inductive
   and cross Venn-Abers predictors.
   <https://proceedings.mlr.press/v60/manokhin17a.html>
+- Petej and Vovk (2026). Inductive Venn-Abers and related regressors.
+  <https://proceedings.mlr.press/v329/petej26a.html>
 - Dimitriadis, Gneiting and Jordan (2021). Stable reliability diagrams for
   probabilistic classifiers. <doi:10.1073/pnas.2016191118>
 

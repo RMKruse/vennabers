@@ -341,9 +341,6 @@
        diagnostics = result$diagnostics)
 }
 
-#' Inspect classification or regression grid selection after fitting
-#' @param object A fitted calibrated workflow.
-#' @return Search configuration, candidate scores, selected values, plans, and data roles.
 #' @export
 venn_abers_tuning <- function(object) {
   state <- if (inherits(object, "vennabers_fit")) object else workflows::extract_fit_engine(object)
