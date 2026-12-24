@@ -1,8 +1,8 @@
 # Release-Roadmap für vennabers: 1.1 bis 1.5
 
-Stand: 26. Oktober 2026. Dieses Dokument fasst die bestätigten Entscheidungen
-der Planungskarte [Roadmap für vennabers nach 1.0][map] zu fünf additiven
-1.x-Releases zusammen.
+Stand: Planung vom 26. Oktober 2026, Produktstatus vom 24. Dezember 2026.
+Dieses Dokument fasst die bestätigten Entscheidungen der Planungskarte
+[Roadmap für vennabers nach 1.0][map] zu fünf additiven 1.x-Releases zusammen.
 
 **Planungsstatus:** Abgeschlossen. Zuschnitt, Reihenfolge, Abhängigkeiten,
 berührte Wege, Abnahme, Prüfpunkte und die 2.0-Kandidatenliste sind im
@@ -11,9 +11,18 @@ festhalten][synthesis]). Die fachlichen Verträge stehen in den verlinkten
 Entscheidungstickets und ADRs. Diese Datei ordnet sie Releases zu und
 wiederholt sie nur so weit, wie die Abnahme es verlangt.
 
-**Produktstatus:** Ausgangspunkt ist vennabers 1.0.0. Alle hier genannten
-Fähigkeiten sind geplant, nicht umgesetzt. Die Datei behauptet weder
-Implementierung noch bestandene Abnahmen oder Veröffentlichungen.
+**Produktstatus:** Ausgangspunkt ist vennabers 1.0.0, seit dem 7. November
+2026 auf CRAN.
+
+- **1.1** (Abschnitt 4): noch nicht veröffentlicht. Auf dem Branch `v1.1.0`
+  umgesetzt sind Leistungspaket, Releasetreue-Werkzeuge,
+  Paritätsdokumentation und die meisten Fehlerbehebungen. Offen sind die
+  restlichen Tickets des GitHub-Milestones `v1.1.0`, der Minor-Prüfpunkt und
+  die Abnahme eines neuen Kandidaten (#79).
+- **1.2 bis 1.5** (Abschnitte 5 bis 8): geplant, nicht umgesetzt.
+
+Die Datei behauptet keine bestandenen Abnahmen; diese belegt das
+Release-Prüfprotokoll.
 
 **Quellen:** Die Karte, ihre Tickets und die ADRs liegen lokal unter
 `.scratch/post-1.0-roadmap/` bzw. `docs/adr/`, die Recherchen unter
@@ -236,8 +245,8 @@ berührt, und ein betroffener Archivfall wird mit Begründung angepasst.
 Bereits umgesetzt sind Vollmodell-Fits mit einem Cross-Fold namens `Full1`
 (#104) und Basis-Workflows mit eigenen Fallgewichten, die
 `calibrated_workflow()` jetzt mit einem Fehler ablehnt, statt sie still an die
-Quellmodelle zu geben (#113, ADR 0005). Hinzu kommen die Fehlerbehebungen des
-Milestones `v1.1.0`, darunter:
+Quellmodelle zu geben (#113, ADR 0005). Ebenfalls umgesetzt sind aus dem
+Milestone `v1.1.0` unter anderem:
 
 - Werte: Paarscores und Normierung ohne `rowSums()` (#124), festgelegte
   RNG-Art im lokalen Seed-Bereich, sodass Fits in `fit_resamples()` gleich
@@ -247,8 +256,8 @@ Milestones `v1.1.0`, darunter:
   `prediction_model = "full"` mit statischem Postprocessing-Split vorab
   abgelehnt (#143); Ausgabe-Adjustments des tailor in `calibrate_workflow()`
   abgelehnt (#135);
-- gelockerte Fehler: Bayes-Suche ohne `control` (#127), Nichtkonvergenz von
-  B als Warnung statt Fehler (#136).
+- gelockerte Fehler: Bayes-Suche ohne `control` (#127); die Konvergenz von B
+  wird nicht mehr geprüft, Warnungen der Engine bleiben (#136).
 
 Ein neuer Kandidat nach der letzten Fehlerbehebung ersetzt den bisherigen;
 alle Abnahmeläufe beziehen sich auf ihn. Die Prozessspitze der
@@ -796,8 +805,8 @@ CRAN-Prüfpunkt hinzu.
 
 ## 13. Übergabe an die Umsetzung
 
-Jetzt wird nur 1.1 mit `/to-issues` in Umsetzungstickets geschnitten. Jedes
-weitere Minor wird geschnitten, sobald sein Vorgänger bei CRAN eingereicht
+1.1 ist mit `/to-issues` in Umsetzungstickets geschnitten. Jedes weitere
+Minor wird geschnitten, sobald sein Vorgänger bei CRAN eingereicht
 ist. Bis dahin darf der CRAN-Prüfpunkt die Reihenfolge noch ändern. Die
 Tickets erhalten die geordnete Umsetzung, die Quellenverträge und die
 Abnahme ihres Kapitels. Weicht eine Umsetzung von einem Vertrag ab, wird

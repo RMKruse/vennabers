@@ -157,7 +157,10 @@ combined with explicit `calibration_prop`, `v` or `strata`; see
 OvO/OvR selects how probabilities are calibrated. Separately,
 `model_training = "shared"` uses one multiclass model per training split;
 `model_training = "pairwise"` trains separate two-class models and is available
-only for OvO. Shared OvO does not train pairwise models.
+only for OvO. Shared OvO does not train pairwise models. Start with OvO and
+consider OvR when many or rare classes leave few calibration rows per class
+pair; see "Choosing one-vs-one or one-vs-rest" in
+`vignette("method", package = "vennabers")`.
 
 ```{r multiclass}
 set.seed(33)
@@ -230,6 +233,16 @@ path. Give it raw data in the learned format; do not pre-bake a recipe or pass
 an extracted engine. Calibration rows must have been excluded from all prior
 training, preprocessing, postprocessing and selection. The package cannot
 verify that history.
+
+The default prediction type of a classification fit depends on the interface:
+class for a fitted `calibrated_workflow()`, as for any tidymodels workflow, but
+probabilities for `calibrate_workflow()`. State `type` in code that may receive
+either fit:
+
+```{r default-type}
+names(predict(fitted, new_data))
+names(predict(frozen, new_data))
+```
 
 Frozen adoption supports binary, OvO/OvR and regression Inductive calibration.
 For a fitted multiclass workflow, choose `classification = "ovo"` or `"ovr"`;

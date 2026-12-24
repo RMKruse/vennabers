@@ -297,7 +297,16 @@ errors").
   The package tests now check every fixture against its recorded hash.
 - The regression method paper (Petej and Vovk, 2026) is now cited in its
   peer-reviewed version (COPA 2026, PMLR 329) in the Description and the
-  method guide, and `citation("vennabers")` lists it.
+  method guide, and `citation("vennabers")` lists it. The README references now
+  include it too.
+- The method guide has a new section on choosing one-vs-one or one-vs-rest, and
+  the workflow guide points out that `predict()` returns classes by default for
+  a fitted `calibrated_workflow()` but probabilities for a
+  `calibrate_workflow()` fit. For regression, the method guide now says that
+  *there is* a calibrated selector between the bounds, not that any selector is.
+- `?vennabers_examples` and the workflow examples now include
+  `calibrated-resampling.R`, and the index names the two helper scripts it
+  leaves out.
 
 # vennabers 1.0.0
 

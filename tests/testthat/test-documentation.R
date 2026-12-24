@@ -40,3 +40,16 @@ testthat::test_that("no page calls the pair of Venn-Abers bounds an interval", {
     testthat::expect_false(grepl(phrase, text, ignore.case = TRUE), info = page)
   }
 })
+
+testthat::test_that("the examples index lists every script except the named helpers", {
+  helpers <- c("assertions.R", "check-encoded-evaluation.R")
+  scripts <- list.files(system.file("examples", package = "vennabers"), pattern = "\\.R$")
+  named <- function(tag) {
+    text <- section(pages[["vennabers_examples.Rd"]], tag)
+    unlist(regmatches(text, gregexpr("[a-z0-9-]+\\.R\\b", text)))
+  }
+  indexed <- named("\\section")
+  testthat::expect_setequal(indexed, setdiff(scripts, helpers))
+  testthat::expect_identical(anyDuplicated(indexed), 0L)
+  testthat::expect_true(all(helpers %in% named("\\details")))
+})
