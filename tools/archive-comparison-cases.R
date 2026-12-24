@@ -54,9 +54,13 @@ archive_cases <- function() {
     ovr_inductive = archive_case(function(...) venn_abers(ym, pm, method = "ovr", ...), new_pm, cross_probability),
     ovo_inductive_precision = archive_case(function(...) venn_abers(ym, pm, precision = 1, ...),
       new_pm, cross_probability),
+    ovr_inductive_precision = archive_case(function(...) venn_abers(ym, pm, precision = 1, method = "ovr", ...),
+      new_pm, cross_probability),
     ovo_cross = archive_case(function(...) cross_venn_abers(ym, pm, fold, ...), per_fold_matrix(new_pm),
       cross_probability),
     ovr_cross = archive_case(function(...) cross_venn_abers(ym, pm, fold, method = "ovr", ...),
+      per_fold_matrix(new_pm), cross_probability),
+    ovo_cross_precision = archive_case(function(...) cross_venn_abers(ym, pm, fold, precision = 1, ...),
       per_fold_matrix(new_pm), cross_probability),
     ovr_cross_precision = archive_case(function(...) cross_venn_abers(ym, pm, fold, precision = 1, method = "ovr", ...),
       per_fold_matrix(new_pm), cross_probability),
@@ -69,10 +73,27 @@ archive_cases <- function() {
       cross_regression),
     cvar_epsilon = archive_case(function(...) cross_venn_abers_regression(truth, x, fold, epsilon = .1, ...),
       per_fold(new_x), cross_regression),
+    # Row sums overflow here, so .regression_mean_rows() takes its scalar fallback.
+    cvar_overflow = archive_case(function(...) cross_venn_abers_regression(truth * 2e307, x, fold, ...),
+      per_fold(new_x), cross_regression),
     workflow_binary = archive_workflow_case("binary", p, y, x, truth, pm, ym, method = "inductive"),
     workflow_ovo = archive_workflow_case("ovo", p, y, x, truth, pm, ym, method = "cross", precision = 1),
     workflow_ovr = archive_workflow_case("ovr", p, y, x, truth, pm, ym, method = "inductive"),
-    workflow_regression = archive_workflow_case("regression", p, y, x, truth, pm, ym, method = "cross", m = 3))
+    workflow_regression = archive_workflow_case("regression", p, y, x, truth, pm, ym, method = "cross", m = 3),
+    # The full model and the averaging of a postprocessing ensemble. A plan
+    # function fixes the inner folds for Q and for all rows alike.
+    workflow_regression_full_ensemble = archive_workflow_case("regression", p, y, x, truth, pm, ym, method = "cross",
+      prediction_model = "full", postprocessing = list(method = "isotonic_numeric", strategy = "ensemble",
+                                                       splits = function(data) archive_folds(data, 3L))))
+}
+
+# A fixed fold plan: the rows of `data` go to the `v` folds in turn.
+archive_folds <- function(data, v) {
+  rows <- seq_len(nrow(data))
+  held <- split(rows, rep(seq_len(v), length.out = length(rows)))
+  rsample::manual_rset(lapply(held, function(h) {
+    rsample::make_splits(list(analysis = setdiff(rows, h), assessment = h), data)
+  }), paste0("Fold", seq_len(v)))
 }
 
 # A workflow case starts where the engine hands over its scores: a
@@ -102,10 +123,7 @@ archive_workflow_case <- function(target, p, y, x, truth, pm, ym, method, ...) {
     workflows::add_formula(stats::reformulate(setdiff(names(data), "truth"), "truth")) |>
     workflows::add_model(adapter)
   splits <- if (method == "cross") {
-    held <- split(seq_len(100L), rep(1:4, length.out = 100L))
-    rsample::manual_rset(lapply(held, function(h) {
-      rsample::make_splits(list(analysis = setdiff(seq_len(100L), h), assessment = h), fit_data)
-    }), paste0("Fold", 1:4))
+    archive_folds(fit_data, 4L)
   } else {
     rsample::make_splits(list(analysis = 1:70, assessment = 71:100), fit_data)
   }

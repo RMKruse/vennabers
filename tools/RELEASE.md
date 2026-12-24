@@ -335,10 +335,17 @@ A fresh process per version runs the catalog in
 `archive-comparison-cases.R`: every manual kernel (binary, OvO and OvR, each
 Inductive and Cross, with and without `precision`; IVAR and CVAR with default,
 `m` and `epsilon` moderation), predicted with both losses, as classes and with
-details, and one workflow per target (binary, OvO, OvR, regression). Workflow
-cases start at the handover of the scores: a `model_adapter()` returns fixed
-score columns and explicit splits fix the folds, so engine fits and
-dependencies stay outside the comparison. Each case records its predictions,
+details, CVAR with outcomes so large that the averaging over folds overflows,
+one workflow per target (binary, OvO, OvR, regression), and a regression
+workflow with `prediction_model = "full"` and an `isotonic_numeric`
+postprocessing ensemble. Workflow cases start at the handover of the scores: a
+`model_adapter()` returns fixed score columns and explicit splits fix the
+folds, so engine fits and dependencies stay outside the comparison.
+`tools/test-archive-comparison.R` fails when no case reaches one of the numeric
+functions that 1.1 changed; when a release changes another one, add it to that
+list, with a case if none reaches it. This check needs vennabers built from the
+candidate sources, workflows and rsample in the library; without them the tool
+test says that it skipped the catalog. Each case records its predictions,
 `venn_abers_details()` (workflows), `print()` output, warnings, the class of the
 fitted object (for workflows also that of the engine state) and stored object
 fields. Every case must produce all of these on both versions: an
