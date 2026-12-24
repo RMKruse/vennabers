@@ -178,8 +178,8 @@ corp_decomposition_plot <- function(truth, probability, ...) {
   options$y <- table$estimate
   band <- table[!is.na(table$band_lower) & !is.na(table$band_upper), ]
   fill <- grDevices::adjustcolor("grey50", alpha.f = .35)
-  # Under the step go the caller's panel.first, evaluated here if quoted, and
-  # the band over it.
+  # Drawn under the step: first the caller's panel.first, then the band. An
+  # unquoted panel.first draws when is.call() forces it, a quoted one in eval().
   underlay <- function() {
     if (is.call(panel.first)) eval(panel.first)
     if (nrow(band) > 0L) {
