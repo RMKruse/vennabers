@@ -88,14 +88,17 @@ for (replicate in 1:400) {
 }
 stopifnot(cases == 400L, worst <= 1e-12)
 
-# An exact Log point of 1/2 goes to the event class (#141). The lower bound is
-# 1 minus a reversed upper scan, so 1 - lower + upper is exactly 2 * upper.
+# An exact Log or Brier point of 1/2 goes to the event class (#141). The lower
+# bound is 1 minus a reversed upper scan, so 1 - lower + upper is exactly
+# 2 * upper. The reference's Log point is 0x1.fffffffffffffp-2 here (class 0).
 tie <- venn_abers(c(0, 1), c(.2, .2))
 tie_prediction <- predict(tie, .2)
 stopifnot(
   max(abs(as.matrix(tie_prediction[c("lower", "upper")]) - oracle(c(.2, .2), c(0, 1), .2))) <= 1e-12,
   identical(tie_prediction$probability, .5),
-  identical(predict(tie, .2, type = "class"), TRUE)
+  identical(predict(tie, .2, type = "class"), TRUE),
+  identical(predict(tie, .2, loss = "brier")$probability, .5),
+  identical(predict(tie, .2, loss = "brier", type = "class"), TRUE)
 )
 
 # IVAR at an exact zero-weight case (#146): the same oracle on the moderated

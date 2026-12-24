@@ -37,9 +37,11 @@ same merger supply the Inductive Brier oracle. This is a version-specific
 research harness, not a public manual Python Brier API or public one-fold R
 Cross API. Manual Brier selection in R is an intentional extension.
 
-Installed-package R tests compare both public fits/predict methods, class
-decisions, and fold details against these stored results at maximum absolute
-error `1e-10`, without relative tolerance. They also reconstruct both Cross
+Installed-package R tests compare both public fits/predict methods and fold
+details against these stored results at maximum absolute error `1e-10`,
+without relative tolerance. Class decisions are compared with the stored
+points at `>= 0.5` wherever those are not tied at 1/2; for ties see
+"Deliberate parity boundaries". The tests also reconstruct both Cross
 aggregates from the public table, verify unchanged endpoints, match reversed
 fold columns, and check finite probabilities and ordered endpoints. Separate
 hand-worked cases check Brier points `3/8`, `1/2`, `5/8`, and equal-weight
@@ -51,11 +53,12 @@ to select either original class as the event, for both losses and all four
 precision settings. Unrounded endpoints use the pinned example; Brier points
 and the single balanced knots after rounding are independently hand-worked.
 At negative precision both orientations round to zero, so calibrated results
-need not be complements. Classes are checked against the expected points,
-including an exact 0.5. A 1,024-fold public Cross check uses constant nine-row
-folds: `(9/10, 1)` gives Log `10/11` and Brier `181/200`; `(0, 1/10)` gives
-Log `1/11` and Brier `19/200`. These exact reductions check underflow stability
-through the installed public API without using the defective Python products.
+need not be complements. Classes are checked against these hand-worked points,
+including an exact 0.5; that is the R rule, not parity with the reference. A
+1,024-fold public Cross check uses constant nine-row folds: `(9/10, 1)` gives
+Log `10/11` and Brier `181/200`; `(0, 1/10)` gives Log `1/11` and Brier
+`19/200`. These exact reductions check underflow stability through the
+installed public API without using the defective Python products.
 
 ## Deliberate parity boundaries
 
@@ -66,6 +69,14 @@ such decimal boundaries. Tests compare calibration with native R rounding
 directly, separately from the comparable Python fixtures; no global tolerance
 is relaxed. Exactly representable halfway values `.125` and `.375` also
 exercise R's ties-to-even behavior. New predictions remain unrounded.
+
+Class decisions at an exact point of 1/2 are no parity statement. 811 of the
+11,476 fold rows are such ties. Inductive R gives exactly 0.5 and the event at
+all of them; the stored reference point is just below 0.5 at 89 (Log) and 71
+(Brier), which means the other class. In the 2,080 combined rows, 2 Brier
+points of the reference are below 0.5 at a tie. Cross averages rounded values,
+so R does not guarantee the class of an exact Cross tie either. See "Exact
+one-half ties in binary class decisions" in `inst/PARITY.md`.
 
 The pinned Python product merger's underflow defects are documented in
 `cross-reference.md`. Its unstable values are not oracles; production R
