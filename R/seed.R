@@ -7,20 +7,19 @@
 .seed_kind <- c("Mersenne-Twister", "Inversion", "Rejection")
 
 # Sets `seed` under .seed_kind until `envir` exits, then restores the caller's
-# random state and RNG kind, also the absence of `.Random.seed`. withr restores
-# the kind through `.Random.seed`; without one, the kind is reset here.
+# random state and RNG kind, also the absence of `.Random.seed`. Base R only:
+# corp_plot() seeds its band without optional packages.
 .local_seed <- function(seed, envir = parent.frame()) {
   kind <- RNGkind()
-  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  # Registered first so it runs after withr's restore.
-  withr::defer({
-    if (!identical(RNGkind(), kind)) {
-      suppressWarnings(RNGkind(kind[[1L]], kind[[2L]], kind[[3L]]))
-      if (!had_seed) rm(".Random.seed", envir = globalenv())
-    }
-  }, envir = envir)
-  withr::local_seed(seed, .local_envir = envir, .rng_kind = .seed_kind[[1L]],
-    .rng_normal_kind = .seed_kind[[2L]], .rng_sample_kind = .seed_kind[[3L]])
+  state <- globalenv()[[".Random.seed"]]
+  restore <- function() {
+    suppressWarnings(RNGkind(kind[[1L]], kind[[2L]], kind[[3L]]))
+    if (is.null(state)) rm(".Random.seed", envir = globalenv()) else
+      assign(".Random.seed", state, envir = globalenv())
+  }
+  # on.exit() of the calling frame, before its earlier handlers.
+  do.call(on.exit, list(as.call(list(restore)), add = TRUE, after = FALSE), envir = envir)
+  set.seed(seed, kind = .seed_kind[[1L]], normal.kind = .seed_kind[[2L]], sample.kind = .seed_kind[[3L]])
   invisible()
 }
 

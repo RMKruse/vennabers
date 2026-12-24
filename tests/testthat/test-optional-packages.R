@@ -102,6 +102,88 @@ testthat::test_that("test guards skip missing and outdated packages by their DES
   testthat::expect_false(packages_available("stats", "future"))
 })
 
+# The core CI job installs rlang and withr as dependencies of its check tools,
+# so running the core there cannot show that it needs them. This walk of the
+# call graph can: from `roots` it lists the functions with `pkg::name` of an
+# optional package before a top-level call to .integration_packages(). A guard
+# inside a condition does not count. Names in strings, as in
+# getFromNamespace(), stay unseen.
+unguarded_optional <- function(functions, roots) {
+  base <- tools::standard_package_names()$base
+  guarded_code <- function(f) {
+    statements <- if (is.call(body(f)) && identical(body(f)[[1L]], quote(`{`))) as.list(body(f))[-1L] else list(body(f))
+    guard <- match(TRUE, vapply(statements, identical, logical(1), quote(.integration_packages())))
+    as.call(c(quote(`{`), unname(as.list(formals(f))), if (is.na(guard)) statements else statements[seq_len(guard - 1L)]))
+  }
+  # Packages in `pkg::name` and `pkg:::name`, and the methods behind UseMethod().
+  collect <- function(code) {
+    if (!is.call(code) && !is.pairlist(code)) return(NULL)
+    if (is.call(code) && (identical(code[[1L]], quote(`::`)) || identical(code[[1L]], quote(`:::`)))) {
+      return(list(packages = as.character(code[[2L]])))
+    }
+    found <- if (is.call(code) && identical(code[[1L]], quote(UseMethod))) list(list(generics = code[[2L]]))
+    found <- c(found, lapply(as.list(code), function(part) if (!identical(part, quote(expr = ))) collect(part)))
+    list(packages = unlist(lapply(found, `[[`, "packages")), generics = unlist(lapply(found, `[[`, "generics")))
+  }
+  reached <- queue <- intersect(roots, names(functions))
+  result <- character()
+  while (length(queue)) {
+    name <- queue[[1L]]
+    code <- guarded_code(functions[[name]])
+    found <- collect(code)
+    packages <- setdiff(found$packages, base)
+    if (length(packages)) result[[name]] <- toString(sort(packages))
+    methods <- unlist(lapply(found$generics, function(g) names(functions)[startsWith(names(functions), paste0(g, "."))]))
+    called <- setdiff(intersect(c(all.names(code), methods), names(functions)), reached)
+    reached <- c(reached, called)
+    queue <- c(queue[-1L], called)
+  }
+  result
+}
+
+testthat::test_that("unguarded_optional() finds direct, indirect, early and conditional uses", {
+  functions <- list(
+    direct = function(x) rlang::is_call(x),
+    indirect = function(x) lapply(x, helper),
+    helper = function(x) withr:::defer(x),
+    default = function(x = withr::defer()) x,
+    early = function(x) { rlang::sym(x); .integration_packages(); tune::tune() },
+    conditional = function(x) { if (x) .integration_packages(); rlang::sym(x) },
+    guarded = function(x) { .integration_packages(); helper(x) },
+    dispatch = function(x) UseMethod("dispatch"),
+    dispatch.thing = function(x) rlang::sym(x),
+    base = function(x, ...) stats::median(x[, 1L], ...))
+  found <- function(root) unguarded_optional(functions, root)
+  testthat::expect_identical(found("direct"), c(direct = "rlang"))
+  testthat::expect_identical(found("indirect"), c(helper = "withr"))
+  testthat::expect_identical(found("default"), c(default = "withr"))
+  testthat::expect_identical(found("early"), c(early = "rlang"))
+  testthat::expect_identical(found("conditional"), c(conditional = "rlang"))
+  testthat::expect_identical(found("dispatch"), c(dispatch.thing = "rlang"))
+  testthat::expect_identical(found(c("guarded", "base")), character())
+})
+
+testthat::test_that("the core names no optional package without a guard", {
+  testthat::skip_on_covr()  # covr rewrites the function bodies.
+  namespace <- asNamespace("vennabers")
+  functions <- Filter(is.function, mget(ls(namespace, all.names = TRUE), namespace))
+  # The load hooks register the models only when parsnip is loaded.
+  functions <- functions[names(functions) != ".register_vennabers"]
+  # Only parsnip or tune calls these, or they take a workflow fit. Everything
+  # else, also a new export or method, counts as core.
+  workflow_only <- c("fit_vennabers", "fit_vennabers_proxy", "predict_vennabers_class", "predict_vennabers_numeric",
+                     "predict_vennabers_prob", "venn_abers_tuning", "predict._vennabers_fit",
+                     "predict.vennabers_ensemble", "predict.vennabers_isotonic_workflow",
+                     "predict.vennabers_tailor_workflow", "predict.vennabers_workflow", "update.vennabers_grid")
+  # Columns: generic, class, method name, package of a delayed registration.
+  methods <- getNamespaceInfo(namespace, "S3methods")
+  # Methods on generics of an optional package run only with that package.
+  delayed <- !is.na(methods[, 4L])
+  entries <- c(".onLoad", ".onUnload", getNamespaceExports(namespace), methods[!delayed, 3L])
+  testthat::expect_identical(setdiff(workflow_only, entries), character())
+  testthat::expect_identical(unguarded_optional(functions, setdiff(entries, workflow_only)), character())
+})
+
 testthat::test_that("tests skip through the shared guards and never on another file's objects", {
   # requireNamespace() turns a missing package into a pass, a skip without a
   # minimum turns an outdated one into a failure, and exists() finds globals
