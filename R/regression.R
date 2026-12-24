@@ -1,9 +1,3 @@
-.validate_regression_vector <- function(x, argument) {
-  if (!is.numeric(x) || !is.vector(x) || any(!is.finite(x))) {
-    stop("`", argument, "` must be a numeric vector of finite values.", call. = FALSE)
-  }
-}
-
 # The m and epsilon rules that hold at any calibration size k. `given` flags the
 # requested options (a given NULL is invalid); `tunable` admits tune()
 # placeholders, which calibration selection resolves.

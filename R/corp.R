@@ -78,14 +78,10 @@ corp_decomposition_plot <- function(truth, probability, ...) {
 .corp_panels <- function(truth, probability, title, panel) {
   if (!is.factor(truth)) return(invisible(panel(truth, probability, title, NULL)))
   classes <- levels(truth)
-  old <- graphics::par(no.readonly = TRUE)
-  on.exit(graphics::par(old))
-  rows <- ceiling(sqrt(length(classes)))
-  graphics::par(mfrow = c(rows, ceiling(length(classes) / rows)))
-  tables <- lapply(classes, function(class) {
+  tables <- .with_panel_grid(length(classes), function(columns) lapply(classes, function(class) {
     table <- panel(truth == class, probability[, class], paste0("CORP: ", class), class)
     data.frame(class = factor(rep(class, nrow(table)), levels = classes), table)
-  })
+  }))
   invisible(do.call(rbind, tables))
 }
 
