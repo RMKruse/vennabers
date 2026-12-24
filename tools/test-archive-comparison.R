@@ -143,6 +143,31 @@ if (all(vapply(c("vennabers", "workflows", "rsample"), requireNamespace, logical
           "workflow_ovr", "workflow_regression") %in% names(cases)),
     all(vapply(cases, function(case) identical(names(case), c("fit", "new", "predict", "details", "new_options")) &&
       !is.null(names(case$predict)) && !anyDuplicated(names(case$predict)), logical(1))))
+  # Every numeric function that 1.1 changed or that carries its changes is
+  # reached by a case; a missing one would leave the comparison silent on it.
+  namespace <- asNamespace("vennabers")
+  reached <- function(case, names) {
+    calls <- new.env()
+    for (name in names) {
+      suppressMessages(trace(name, bquote(assign(.(name), TRUE, envir = .(calls))), print = FALSE, where = namespace))
+    }
+    on.exit(for (name in names) suppressMessages(untrace(name, where = namespace)))
+    archive_outputs(case)
+    names %in% ls(calls, all.names = TRUE)
+  }
+  changed <- c(".upper_scan", ".event_sums", ".row_totals", ".pair_probability", ".couple_ovo",
+               ".regression_mean_rows", ".regression_mean", ".fit_component_full", "predict.vennabers_ensemble")
+  absent <- setdiff(changed, ls(namespace, all.names = TRUE))
+  if (length(absent)) {
+    stop("The installed vennabers ", utils::packageVersion("vennabers"), " has no ", paste(absent, collapse = ", "),
+         "; install the candidate sources, or update this list if they changed.", call. = FALSE)
+  }
+  coverage <- vapply(cases, reached, logical(length(changed)), names = changed)
+  missed <- changed[!apply(coverage, 1L, any)]
+  if (length(missed)) stop("No catalog case reaches ", paste(missed, collapse = ", "), ".", call. = FALSE)
+  # Every manual probability kernel runs with and without `precision`.
+  kernels <- c(outer(c("binary", "ovo", "ovr"), c("inductive", "cross"), paste, sep = "_"))
+  stopifnot(all(c(kernels, paste0(kernels, "_precision")) %in% names(cases)))
   # Workflows record the class of the engine state besides their own.
   workflow <- cases$workflow_binary
   recorded <- archive_outputs(workflow)
@@ -161,5 +186,7 @@ if (all(vapply(c("vennabers", "workflows", "rsample"), requireNamespace, logical
     identical(outer$output, "class"), startsWith(outer$detail, "$object[1]: "),
     identical(engine$output, "class"),
     identical(engine$detail, "$engine_state[1]: vennabers_fit vs extra/vennabers_fit"))
+} else {
+  cat("Catalog checks skipped: vennabers, workflows or rsample is not installed.\n")
 }
 cat("Archive comparison checks passed.\n")
