@@ -77,7 +77,7 @@ for (loss in c("log", "brier")) {
 }
 
 # A failing draw restores the grid as well.
-error(plot(fit, c("map", "width"), ylim = "bad"), "ylim")
+error(plot(fit, c("map", "width"), ylim = "bad"), "'ylim'")
 assert_conditions(identical(graphics::par("mfrow"), layout))
 
 # Choices are validated like other options.
@@ -207,7 +207,7 @@ coordinates <- panel_coordinates(function(record) {
 })
 assert_conditions(length(coordinates) == 3L,
                   all(vapply(coordinates, function(usr) identical(usr[1:2], c(.2, .8)), TRUE)))
-error(plot(fit, ylim = "bad"), "ylim")
+error(plot(fit, ylim = "bad"), "'ylim'")
 assert_conditions(identical(graphics::par("mfrow"), layout))
 
 # Fits without stored subproblem maps stop clearly.
@@ -310,8 +310,8 @@ for (bad in list("log", "brier", NULL)) {
 }
 
 # A failing draw restores the grid as well, and `which` is validated.
-error(plot(fit, c("map", "width"), ylim = "bad"), "ylim")
-error(plot(cross, c("map", "width"), ylim = "bad"), "ylim")
+error(plot(fit, c("map", "width"), ylim = "bad"), "'ylim'")
+error(plot(cross, c("map", "width"), ylim = "bad"), "'ylim'")
 assert_conditions(identical(graphics::par("mfrow"), layout))
 for (bad in list(character(), c("map", "map"), "fit", NA_character_)) {
   error(plot(fit, which = bad), "`which` must be one or more distinct values of: map, width.")

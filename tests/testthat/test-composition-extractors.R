@@ -18,8 +18,10 @@ testthat::test_that("sigmoid and isotonic compositions delegate hardhat extracto
   testthat::expect_true(recipes::fully_trained(learned))
   testthat::expect_equal(learned$steps[[1L]]$means[["x"]], mean(d$x[1:80]))
   testthat::expect_false(recipes::fully_trained(workflows::extract_recipe(sigmoid, estimated = FALSE)))
-  testthat::expect_error(workflows::extract_tailor(sigmoid), "sigmoid composition has no Tailor.*`\\$coefficients`")
-  testthat::expect_error(workflows::extract_postprocessor(sigmoid), "sigmoid composition has no Tailor.*`\\$coefficients`")
+  testthat::expect_error(workflows::extract_tailor(sigmoid),
+    "^extract_tailor\\(\\): a sigmoid composition has no Tailor; .*`\\$coefficients`")
+  testthat::expect_error(workflows::extract_postprocessor(sigmoid),
+    "^extract_postprocessor\\(\\): a sigmoid composition has no Tailor; .*`\\$coefficients`")
 
   r <- data.frame(x = c(1:6, 0, 0, 1, 2, 3, 4, 1:8), truth = c(1:6, 10, 0, 1, 8, 6, 7, 1:8))
   numeric <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
@@ -33,9 +35,11 @@ testthat::test_that("sigmoid and isotonic compositions delegate hardhat extracto
   testthat::expect_identical(workflows::extract_fit_parsnip(isotonic), workflows::extract_fit_parsnip(isotonic$workflow))
   testthat::expect_equal(stats::coef(workflows::extract_fit_engine(isotonic)), stats::coef(stats::lm(truth ~ x, r[1:6, ])))
   testthat::expect_identical(workflows::extract_preprocessor(isotonic), workflows::extract_preprocessor(isotonic$workflow))
-  testthat::expect_error(workflows::extract_recipe(isotonic), "recipe")
-  testthat::expect_error(workflows::extract_tailor(isotonic), "isotonic_numeric composition has no Tailor.*`\\$isotonic`")
-  testthat::expect_error(workflows::extract_postprocessor(isotonic), "isotonic_numeric composition has no Tailor.*`\\$isotonic`")
+  testthat::expect_error(workflows::extract_recipe(isotonic), "must have a recipe preprocessor", fixed = TRUE)
+  testthat::expect_error(workflows::extract_tailor(isotonic),
+    "^extract_tailor\\(\\): a isotonic_numeric composition has no Tailor; .*`\\$isotonic`")
+  testthat::expect_error(workflows::extract_postprocessor(isotonic),
+    "^extract_postprocessor\\(\\): a isotonic_numeric composition has no Tailor; .*`\\$isotonic`")
 })
 
 testthat::test_that("inner ensembles stop every hardhat extractor and name the inner workflows", {

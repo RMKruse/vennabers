@@ -9,7 +9,7 @@ close <- function(actual, expected, s = 1) {
             all(abs(actual - expected) <= 1e-10 * s + 1e-10 * abs(expected)))
 }
 
-error <- function(expr, text = "") {
+error <- function(expr, text) {
   e <- tryCatch(suppressWarnings(force(expr)), error = identity)
   stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
 }
@@ -161,9 +161,10 @@ testthat::test_that("regression workflows match the manual cores at every outcom
       batched <- do.call(rbind, lapply(unname(split(seq_len(nrow(data)), rep(1:3, each = 10))),
         function(rows) predict(fitted, data[rows, ])))
       stopifnot(identical(batched, actual$prediction), counts$fit == fit_count)
-      for (type in c("prob", "class", "conf_int", "pred_int")) error(predict(fitted, data, type = type), "type")
-      error(predict(fitted, data, loss = "log"), "Regression")
-      error(venn_abers_details(fitted, data, loss = NULL), "Regression")
+      for (type in c("prob", "class", "conf_int", "pred_int")) error(predict(fitted, data, type = type),
+        "`type` must be one of: numeric.")
+      error(predict(fitted, data, loss = "log"), "Regression does not accept `loss`.")
+      error(venn_abers_details(fitted, data, loss = NULL), "Regression does not accept `loss`.")
     }
   }
   testthat::expect_true(TRUE)
@@ -227,23 +228,28 @@ testthat::test_that("invalid regression options, truth and plans fail before tra
   data <- original
   base <- make_base(data)
   before <- counts$fit
-  for (option in list(list(classification = "binary"), list(event_level = "first"), list(precision = NULL),
-                      list(loss = "log"), list(m = 1, epsilon = .5), list(m = TRUE), list(m = 1.5),
-                      list(m = numeric()), list(epsilon = 0), list(epsilon = 1), list(epsilon = NA_real_))) {
-    error(do.call(calibrated_workflow, c(list(workflow = base, outcome = "truth"), option)))
-  }
+  rejected <- function(options, text) for (option in options)
+    error(do.call(calibrated_workflow, c(list(workflow = base, outcome = "truth"), option)), text)
+  rejected(list(list(classification = "binary"), list(event_level = "first"), list(precision = NULL), list(loss = "log")),
+    "Regression does not accept explicit classification, event_level, precision or loss options.")
+  rejected(list(list(m = 1, epsilon = .5)), "Supply only one of `m` and `epsilon`.")
+  rejected(list(list(m = TRUE), list(m = 1.5), list(m = numeric())), "`m` must be one positive whole number.")
+  rejected(list(list(epsilon = 0), list(epsilon = 1), list(epsilon = NA_real_)),
+    "`epsilon` must be one number strictly between 0 and 1.")
   for (truth in list(rep(NA_real_, 30), rep(Inf, 30), rep(TRUE, 30), rep("1", 30), factor(rep(1:2, 15)))) {
     d <- data; d$truth <- truth
-    error(generics::fit(calibrated_workflow(base, "truth"), d), if (anyNA(truth)) "must be nonmissing" else "regression truth")
+    error(generics::fit(calibrated_workflow(base, "truth"), d),
+      if (anyNA(truth)) "Outcome 'truth' must be nonmissing" else "`truth regression truth` must be a numeric vector")
   }
   for (option in list(list(m = 2), list(epsilon = .5 - 1e-12), list(epsilon = .999))) {
     error(generics::fit(do.call(calibrated_workflow,
-      c(list(workflow = base, outcome = "truth", method = "cross", splits = make_plan(data)), option)), data), if (identical(option, list(epsilon = .999))) "fold2 calibration size 8" else "fold1 calibration size 3")
+      c(list(workflow = base, outcome = "truth", method = "cross", splits = make_plan(data)), option)), data), if (identical(option, list(epsilon = .999))) "fold2 calibration size 8: `m` must be" else "fold1 calibration size 3: `m` must be")
   }
   # An invalid last fold must prevent training of the valid first fold too.
   error(generics::fit(calibrated_workflow(base, "truth", method = "cross",
     splits = make_plan(data, list(1:28, 29:30))), data), "fold2 calibration size 2")
-  error(generics::fit(calibrated_workflow(base, "truth", calibration_prop = .01), data), "calibration size")
+  error(generics::fit(calibrated_workflow(base, "truth", calibration_prop = .01), data),
+    "Inductive1 calibration size 1: `m` must be")
   stopifnot(counts$fit == before)
   error(generics::fit(calibrated_workflow(make_base(data, "fail"), "truth", seed = 42), data), "Inductive1 base workflow training")
   error(generics::fit(calibrated_workflow(make_base(data, "nonfinite"), "truth", seed = 42), data), "base regression prediction")
@@ -361,9 +367,9 @@ testthat::test_that("incomplete outer regression evaluations never pass the comp
       list(analysis = 1:10, assessment = 11:100), data)), c("good", "bad"))
     failed <- suppressWarnings(run(model, partly_bad))
     stopifnot(nrow(tune::collect_notes(failed)) > 0L)
-    error(example$check_evaluation(failed, partly_bad, classification = "regression"))
+    error(example$check_evaluation(failed, partly_bad, classification = "regression"), "nrow(notes) == 0L")
     incomplete <- run(model, heldout, yardstick::metric_set(yardstick::rmse))
-    error(example$check_evaluation(incomplete, heldout, classification = "regression"))
+    error(example$check_evaluation(incomplete, heldout, classification = "regression"), "nrow(actual) == nrow(expected)")
   }
   testthat::expect_true(TRUE)
 })

@@ -202,7 +202,7 @@ testthat::test_that("a failure in one inner pair excludes the whole candidate fr
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth", seed = 6, calibration_prop = .3,
     tuning = list(strategy = "joint", model = bayes_search(initial = 2L)),
     postprocessing = list(method = "tailor_logistic", strategy = "ensemble", v = 2)), d),
-    "Bayes needs at least 2 complete initial model candidates; found 1: .*injected B fit failure")
+    "^Inductive1 / Fold1 .*: Bayes needs at least 2 complete initial model candidates; found 1: .*injected B fit failure")
   testthat::local_mocked_bindings(.fit_postprocessing_pair = function(workflow, data, plan, fold, domain, settings, role, id, inner_id, ...) {
     if (!is.na(workflow_degree(workflow)) && identical(inner_id, "Fold2")) stop("injected B fit failure")
     fit_postprocessing_pair(workflow, data, plan, fold, domain, settings, role, id, inner_id, ...)
@@ -210,7 +210,7 @@ testthat::test_that("a failure in one inner pair excludes the whole candidate fr
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth", seed = 6, calibration_prop = .3,
     tuning = list(strategy = "joint", model = bayes_search()),
     postprocessing = list(method = "tailor_logistic", strategy = "ensemble", v = 2)), d),
-    "Bayes needs at least 2 complete initial model candidates; found 0: .*injected B fit failure")
+    "^Inductive1 / Fold1 .*: Bayes needs at least 2 complete initial model candidates; found 0: .*injected B fit failure")
 })
 
 testthat::test_that("failed and repeated proposals spend budget; time limits apply between steps", {
@@ -422,7 +422,7 @@ testthat::test_that("a failed final composition fit after Bayes has no fallback 
     testthat::expect_error(generics::fit(calibrated_workflow(base, "truth", seed = 1,
       tuning = list(strategy = strategy, model = bayes_search(upper = 2L, initial = 2L)),
       postprocessing = list(method = "sigmoid", sigmoid_input = "probability", strategy = "holdout", prop = .25)), d),
-      "Holdout1 sigmoid.*planned final B failure")
+      "^Inductive1 / Holdout1 sigmoid .*: planned final B failure$")
     testthat::expect_identical(sum(sizes > 120L), 1L, info = strategy)
   }
 })

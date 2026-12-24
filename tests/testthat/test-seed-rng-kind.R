@@ -66,7 +66,8 @@ testthat::test_that("seed-rng-kind", {
     }
     bad <- d
     bad$truth[] <- "yes"
-    testthat::expect_error(generics::fit(specs$cross, bad))
+    testthat::expect_error(generics::fit(specs$cross, bad),
+      "Outcome 'truth' must contain all classes in the development data.", fixed = TRUE)
     stopifnot(identical(.Random.seed, state), identical(RNGkind(), caller))
     # Without a stored .Random.seed the kind is restored and none is left behind.
     rm(".Random.seed", envir = globalenv())

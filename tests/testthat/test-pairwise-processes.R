@@ -45,12 +45,15 @@ for (example_name in c("pairwise-inductive.R", "pairwise-cross.R")) testthat::te
       stopifnot(nlevels(mold$outcomes[[1L]]) == 2L,
         identical(levels(mold$outcomes[[1L]]), component$class_levels))
     }
-    error <- function(expr) stopifnot(inherits(tryCatch(force(expr), error = identity), "error"))
+    error <- function(expr, text) {
+      e <- tryCatch(force(expr), error = identity)
+      stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
+    }
     wrong <- new
     attr(wrong, "vennabers_schema") <- venn_abers_schema(iris, "Species", classification = "ovo")
-    error(predict(fit, wrong, type = "prob"))
-    error(venn_abers_details(fit, wrong))
-    error(venn_abers_decode(native, attr(wrong, "vennabers_schema")))
+    error(predict(fit, wrong, type = "prob"), "Object is bound to a different schema.")
+    error(venn_abers_details(fit, wrong), "Object is bound to a different schema.")
+    error(venn_abers_decode(native, attr(wrong, "vennabers_schema")), "Object is bound to a different schema.")
     saved <- tempfile(fileext = ".rds")
     on.exit(unlink(saved), add = TRUE)
     workers <- !is.null(objects$outer) && packages_available("tune", "yardstick", "future")

@@ -171,15 +171,15 @@ testthat::test_that("too few usable calibration rows stop with the reason", {
     list(analysis = setdiff(1:160, assessment), assessment = assessment), d[c("x", "z", outcome)])
   d$x[1:20] <- NA
   testthat::expect_error(missing_fit("binary", d, splits = fixed(1:20, "binary")),
-                         "Inductive1 base workflow returned a missing prediction for all 20 calibration rows.*impute")
+                         "^Inductive1 base workflow returned a missing prediction for all 20 calibration rows\\. .*impute")
   testthat::expect_error(calibrate_workflow(generics::fit(missing_base("binary"), d), d[1:20, ], "binary"),
-                         "missing prediction for all 20 calibration rows")
+                         "missing prediction for all 20 calibration rows", fixed = TRUE)
   testthat::expect_error(suppressWarnings(missing_fit("number", d, splits = fixed(1:22, "number"))),
-                         "After dropping 20 calibration rows with a missing base prediction: Inductive1 calibration size 2")
+                         "After dropping 20 calibration rows with a missing base prediction: Inductive1 calibration size 2", fixed = TRUE)
   # Only class "a" keeps rows: the shared OvO and the pair domain both name it.
   held <- c(1:20, utils::head(which(d$multi == "a" & seq_len(160) > 20), 5L))
   testthat::expect_error(suppressWarnings(missing_fit("multi", d, classification = "ovo", splits = fixed(held, "multi"))),
-                         "After dropping 20 calibration rows.*missing: .b., .c.")
+                         "After dropping 20 calibration rows with a missing base prediction: Every class in `truth` must be observed in the calibration set; missing: 'b', 'c'.", fixed = TRUE)
   one_class <- function(data) {
     # Calibrate on every missing row and five rows of the pair's first class.
     first <- which(!is.na(data$x) & data$multi == levels(data$multi)[1L])
@@ -187,7 +187,7 @@ testthat::test_that("too few usable calibration rows stop with the reason", {
     rsample::make_splits(list(analysis = setdiff(seq_len(nrow(data)), held), assessment = held), data)
   }
   testthat::expect_error(suppressWarnings(missing_fit("multi", d, classification = "ovo", model_training = "pairwise", splits = one_class)),
-                         "pair_1: After dropping [0-9]+ calibration rows.*Both pair classes must occur in assessment")
+                         "^pair_1: After dropping [0-9]+ calibration rows .*: Both pair classes must occur in assessment")
 })
 
 testthat::test_that("missing outcomes are rejected before any split or fit", {
@@ -203,9 +203,9 @@ testthat::test_that("missing outcomes are rejected before any split or fit", {
     frozen <- generics::fit(base, d)
     bad <- d
     bad[c(3L, 90L), outcome] <- NA
-    message <- paste0("Outcome .", outcome, ". must be nonmissing; it has 2 missing values \\(rows 3, 90\\). Remove these rows")
-    testthat::expect_error(generics::fit(model, bad), message)
-    testthat::expect_error(do.call(calibrate_workflow, c(list(frozen, bad, outcome), args)), message)
+    message <- paste0("Outcome '", outcome, "' must be nonmissing; it has 2 missing values (rows 3, 90). Remove these rows")
+    testthat::expect_error(generics::fit(model, bad), message, fixed = TRUE)
+    testthat::expect_error(do.call(calibrate_workflow, c(list(frozen, bad, outcome), args)), message, fixed = TRUE)
   }
   testthat::expect_identical(fits, 0L)
 })
@@ -218,21 +218,27 @@ testthat::test_that("other invalid base predictions stop and name their rows", {
   far <- function(value) function(p, new_data) { p[which(new_data$x > 4), 1L] <- value; p }
   for (value in c(1.5, Inf, -.1, .9)) {
     fit <- missing_fit("binary", d, spec = missing_softmax(far(value)))
-    testthat::expect_error(predict(fit, new, type = "prob"), "invalid in rows 2, 4\\.")
-    testthat::expect_error(venn_abers_details(fit, new), "invalid in rows 2, 4\\.")
+    testthat::expect_error(predict(fit, new, type = "prob"),
+      "^Inductive1 base workflow probability prediction .*; invalid in rows 2, 4\\.$")
+    testthat::expect_error(venn_abers_details(fit, new),
+      "^Inductive1 base workflow probability prediction .*; invalid in rows 2, 4\\.$")
   }
   number <- model_adapter("regression", fit = function(x, y) mean(y),
     predict = function(object, new_data) ifelse(new_data$x > 4, Inf, object + new_data$x))
-  testthat::expect_error(predict(missing_fit("number", d, spec = number), new), "infinite in rows 2, 4\\.")
+  testthat::expect_error(predict(missing_fit("number", d, spec = number), new),
+    "^Inductive1 base workflow numeric prediction: .*, infinite in rows 2, 4\\.$")
   # The package's own boundary, for engines without a checked adapter.
   p <- data.frame(.pred_yes = c(.2, NA, 1.2, .5), .pred_no = c(.8, .4, -.2, .4))
   check <- function(p, ...) vennabers:::.validate_base_probabilities(p, nrow(p), c("yes", "no"), "Fold1", ...)
-  testthat::expect_error(check(p), "Fold1 base workflow must return finite probabilities .*; rows 3, 4 outside")
-  testthat::expect_error(check(p, c("9", "10", "11", "12")), "rows 11, 12 outside")
+  testthat::expect_error(check(p), "^Fold1 base workflow must return finite probabilities .*; rows 3, 4 outside")
+  testthat::expect_error(check(p, c("9", "10", "11", "12")),
+    "^Fold1 base workflow must return finite probabilities .*; rows 11, 12 outside")
   # A partly missing row is missing as a whole.
   testthat::expect_identical(check(p[1:2, ]), data.frame(.pred_yes = c(.2, NA), .pred_no = c(.8, NA)))
-  testthat::expect_error(check(p[1:2, ], missing_ok = FALSE), "row 2 outside")
-  testthat::expect_error(vennabers:::.validate_base_numeric(c(1, NA, -Inf), "Fold1 prediction"), "row 3 infinite")
+  testthat::expect_error(check(p[1:2, ], missing_ok = FALSE),
+    "^Fold1 base workflow must return finite probabilities .*; row 2 outside")
+  testthat::expect_error(vennabers:::.validate_base_numeric(c(1, NA, -Inf), "Fold1 prediction"),
+    "`Fold1 prediction` must be a numeric vector of finite values; row 3 infinite.", fixed = TRUE)
 })
 
 testthat::test_that("a full model that cannot predict stops the fit", {
@@ -244,7 +250,7 @@ testthat::test_that("a full model that cannot predict stops the fit", {
       matrix(c(p, 1 - p), ncol = 2L, dimnames = list(NULL, object$levels))
     })
   testthat::expect_error(missing_fit("binary", d, prediction_model = "full", spec = broken),
-                         "Full1 base workflow must return a finite prediction for row [0-9]+")
+                         "^Full1 base workflow must return a finite prediction for row [0-9]+,")
   # A missing first row says nothing about the full model.
   d$x[1L] <- NA
   testthat::expect_no_error(suppressWarnings(missing_fit("binary", d, prediction_model = "full")))
@@ -274,7 +280,8 @@ testthat::test_that("a postprocessor names P when its usable rows are too few", 
   plan <- function(data) rsample::make_splits(list(analysis = c(1:80, 121:nrow(data)), assessment = 81:120), data)
   outer <- rsample::make_splits(list(analysis = 1:150, assessment = 151:160), d[c("x", "z", "number")])
   testthat::expect_error(suppressWarnings(missing_fit("number", d, splits = outer,
-    postprocessing = list(method = "isotonic_numeric", strategy = "holdout", splits = plan))), "P has 1 rows; requires at least 2")
+    postprocessing = list(method = "isotonic_numeric", strategy = "holdout", splits = plan))),
+      "P has 1 rows; requires at least 2", fixed = TRUE)
 })
 
 testthat::test_that("tuning scores candidates on the rows they can predict", {
@@ -291,7 +298,7 @@ testthat::test_that("tuning scores candidates on the rows they can predict", {
   score <- function(p, truth = factor(c("yes", "no", "yes"), levels = c("yes", "no")))
     vennabers:::.tuning_score(yardstick::brier_class, data.frame(.pred_yes = p, .pred_no = 1 - p), truth, "truth", levels(truth), "first", "binary")
   testthat::expect_equal(score(c(.8, .4, NA)), score(c(.8, .4), factor(c("yes", "no"), levels = c("yes", "no"))))
-  testthat::expect_error(score(rep(NA_real_, 3)), "finite class probabilities")
+  testthat::expect_error(score(rep(NA_real_, 3)), "finite class probabilities", fixed = TRUE)
 })
 
 testthat::test_that("schemas decode predictions with missing rows", {

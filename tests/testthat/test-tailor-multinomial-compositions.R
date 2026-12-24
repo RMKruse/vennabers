@@ -251,8 +251,8 @@ testthat::test_that("the fixed Tailor multinomial iteration limit fails weakly i
       postprocessing = list(method = "tailor_multinomial", strategy = strategy, splits = pairs[[strategy]]))
     label <- if (strategy == "holdout") "Holdout1" else "weak"
     # No retry, no switch to none and no partial ensemble: converged pairs are discarded.
-    testthat::expect_error(generics::fit(spec, d), paste0("Inductive1 / ", label,
-      " tailor_multinomial \\(B=420, P=180\\).*P multinomial fit did not converge"))
+    testthat::expect_error(generics::fit(spec, d), paste0("^Inductive1 / ", label,
+      " tailor_multinomial \\(B=420, P=180\\): P multinomial fit did not converge"))
     testthat::expect_identical(calls, if (strategy == "holdout") 1L else 3L)
   }
 })

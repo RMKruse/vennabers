@@ -5,7 +5,7 @@ source("helper-helpers.R", local = TRUE)
 close <- function(actual, expected) stopifnot(identical(dim(actual), dim(expected)),
   all(is.finite(actual)), all(abs(actual - expected) <= 1e-10))
 
-error <- function(expr, text = "") {
+error <- function(expr, text) {
   e <- tryCatch(suppressWarnings(force(expr)), error = identity)
   stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
 }
@@ -171,7 +171,8 @@ testthat::test_that("automatic and prepared pairwise folds agree and leave the R
     }
     conflict <- prepared[[1L]]
     conflict$splits[[1L]]$in_id <- rev(conflict$splits[[1L]]$in_id)
-    error(local_calibration_splits(c(prepared, list(conflict)), names(data)), "Conflicting")
+    error(local_calibration_splits(c(prepared, list(conflict)), names(data)),
+      "Conflicting prepared plans for identical local data in entries 1")
   }
   testthat::expect_true(TRUE)
 })
@@ -187,7 +188,9 @@ testthat::test_that("malformed pairwise fold plans fail before any training", {
       model_training = "pairwise", method = "cross", splits = plans), data)
     malformed <- if (length(plans) > 1L) list(plans[-1L], c(plans, plans[1L]),
       setNames(plans, rev(names(plans))), setNames(plans, rep("pair_1", length(plans))), unname(plans)) else list()
-    for (bad in malformed) error(run(bad))
+    # Swapped names are valid pair IDs, so the first pair's data binding catches them.
+    for (i in seq_along(malformed)) error(run(malformed[[i]]),
+      if (i == 3L) "pair_1 Cross: Split data binding " else "Pair plans must be named uniquely by exactly the required pair IDs: ")
     for (change in c("values", "type", "levels", "order", "missing", "overlap", "duplicate", "fraction",
                      "empty", "outside", "na", "fold_id", "missing_id", "repeated", "forward", "coverage")) {
       bad <- plans
@@ -209,12 +212,19 @@ testthat::test_that("malformed pairwise fold plans fail before any training", {
       if (change == "missing_id") bad[[j]]$id[1L] <- NA_character_
       if (change == "repeated") bad[[j]] <- rsample::vfold_cv(locals[[j]], v = 3, repeats = 2)
       if (change == "coverage") bad[[j]]$splits[[1L]] <- bad[[j]]$splits[[2L]]
-      error(run(bad), paste0("pair_", length(plans)))
+      error(run(bad), paste0("pair_", length(plans), " Cross: ", switch(change,
+        values = , type = , levels = , order = "Split data binding ",
+        fold_id = "Invalid fold ID name 'Fold2'", missing_id = "Invalid fold ID name 'NA'",
+        repeated = "`splits` must supply a simple Cross IID rset with at least two folds",
+        coverage = "Cross assessment folds must partition every local row exactly once.",
+        "Fold1 must partition all rows into nonempty, disjoint training and calibration positions")))
     }
     error(generics::fit(calibrated_workflow(base, "truth", classification = "ovo", method = "cross",
-      model_training = "pairwise", v = nrow(data) + 1L), data), "not reduced")
+      model_training = "pairwise", v = nrow(data) + 1L), data),
+        "pair_1 Cross: `v` cannot exceed the number of local pair rows; the fold count is not reduced.")
     error(calibrated_workflow(base, "truth", classification = "ovo", method = "cross",
-      model_training = "pairwise", splits = plans, v = 3), "Explicit")
+      model_training = "pairwise", splits = plans, v = 3),
+        "Explicit `splits` cannot be combined with `calibration_prop`, `v` or `strata`.")
     stopifnot(length(audit$fits) == before)
   }
   testthat::expect_true(TRUE)
@@ -235,7 +245,7 @@ testthat::test_that("swapped pair models are rejected at prediction", {
       if (change == "pair_model") s$pair_models[[1L]]$models[[1L]] <- s$pair_models[[2L]]$models[[1L]]
       if (change == "fold_names") names(s$pair_models[[1L]]$models)[1L] <- "wrong"
       bad$fit$fit$fit <- s
-      error(predict(bad, new, type = "prob"), "mapping")
+      error(predict(bad, new, type = "prob"), "identity does not match the fitted mapping.")
     }
   }
   testthat::expect_true(TRUE)
@@ -249,7 +259,7 @@ testthat::test_that("a failed or nonfinite pair model stops the pairwise fit", {
     for (bad in list(list(fail_size = length(plans[[1L]]$splits[[1L]]$in_id)), list(bad = TRUE))) {
       broken <- workflows::update_model(base, do.call(parsnip::set_engine, c(list(spec, "reference"), bad)))
       error(generics::fit(calibrated_workflow(broken, "truth", classification = "ovo", method = "cross",
-        model_training = "pairwise", splits = plans), data), "pair_")
+        model_training = "pairwise", splits = plans), data), "pair_1 Fold1 base workflow")
     }
     run <- function(plans) generics::fit(calibrated_workflow(base, "truth", classification = "ovo",
       model_training = "pairwise", method = "cross", splits = plans), data)
@@ -260,7 +270,7 @@ testthat::test_that("a failed or nonfinite pair model stops the pairwise fit", {
     a <- setdiff(seq_len(nrow(local)), h)
     bad[[1L]] <- rsample::manual_rset(list(rsample::make_splits(list(analysis = a, assessment = h), local),
       rsample::make_splits(list(analysis = h, assessment = a), local)), c("A", "B"))
-    error(run(bad), "pair_1")
+    error(run(bad), "pair_1 A base workflow returned a missing prediction for all 24 calibration rows.")
   }
   testthat::expect_true(TRUE)
 })
@@ -402,7 +412,7 @@ testthat::test_that("incomplete outer pairwise cross evaluations never pass the 
       if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
       if (change == "repeat") bad$id2[1L] <- "wrong"
       if (change == "truth") bad$.predictions[[1L]]$truth[1L] <- NA
-      error(check(bad, outer, classification = "ovo"))
+      error(check(bad, outer, classification = "ovo"), outer_audit_rejection[[change]])
     }
     # One failed inner fold invalidates its complete outer result.
     first_size <- nrow(rsample::analysis(partition(pair_data(rsample::analysis(outer$splits[[1L]]))[[1L]])$splits[[1L]]))
@@ -411,7 +421,7 @@ testthat::test_that("incomplete outer pairwise cross evaluations never pass the 
       model_training = "pairwise", splits = partition)
     bad <- suppressWarnings(tune::fit_resamples(bad_model, outer, metrics = scoring, control = control))
     stopifnot(nrow(tune::collect_notes(bad)) > 0L)
-    error(check(bad, outer, classification = "ovo"))
+    error(check(bad, outer, classification = "ovo"), "nrow(notes) == 0L")
     bad <- suppressWarnings(tune::last_fit(bad_model, outer$splits[[1L]], metrics = scoring))
     stopifnot(nrow(tune::collect_notes(bad)) > 0L, is.null(bad[[".workflow"]]))
     # Development-wide pair lists cannot bind to smaller outer domains.
@@ -419,7 +429,7 @@ testthat::test_that("incomplete outer pairwise cross evaluations never pass the 
       model_training = "pairwise", splits = plans)
     bad <- suppressWarnings(tune::fit_resamples(bad_model, outer, metrics = scoring, control = control))
     stopifnot(nrow(tune::collect_notes(bad)) == nrow(outer))
-    error(check(bad, outer, classification = "ovo"))
+    error(check(bad, outer, classification = "ovo"), "nrow(notes) == 0L")
   }
   testthat::expect_true(TRUE)
 })

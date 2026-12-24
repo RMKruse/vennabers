@@ -139,7 +139,8 @@ testthat::test_that("16 numeric compositions preserve public postprocessors, VA 
         close(small$prediction$.pred, actual$prediction$.pred[seq_len(n)], s, info)
       }
       testthat::expect_identical(c(audit$fits, audit$posts), c(0L, 0L))
-      for (type in c("conf_int", "pred_int")) testthat::expect_error(predict(fit, new, type = type), "type")
+      for (type in c("conf_int", "pred_int")) testthat::expect_error(predict(fit, new, type = type),
+        "`type` must be one of: numeric.", fixed = TRUE)
     }
   }
 })
@@ -235,9 +236,9 @@ testthat::test_that("final numeric postprocessor failures abort after successful
     fail <- K * J + 1L
     spec <- regression_composition_spec(base, cell)
     if (cell$post == "tailor_linear") {
-      testthat::expect_warning(testthat::expect_error(generics::fit(spec, d), "Full1 / .*no learned linear state"),
+      testthat::expect_warning(testthat::expect_error(generics::fit(spec, d), "^Full1 / .*: P has no learned linear state"),
         "Full1 / .*final numeric postprocessor failure")
-    } else testthat::expect_error(generics::fit(spec, d), "Full1 / .*final numeric postprocessor failure")
+    } else testthat::expect_error(generics::fit(spec, d), "^Full1 / .*: final numeric postprocessor failure$")
     testthat::expect_identical(calls, fail)
   }
 })

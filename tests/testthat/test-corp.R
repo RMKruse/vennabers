@@ -103,7 +103,7 @@ corp_decomposition_plot(truth, probability, ylim = c(0, 2))
 assert_conditions(identical(graphics::par("usr")[4], 2))
 
 # A failing draw restores the grid as well.
-error(corp_plot(truth, probability, band = "none", ylim = "bad"), "ylim")
+error(corp_plot(truth, probability, band = "none", ylim = "bad"), "'ylim'")
 assert_conditions(identical(graphics::par("mfrow"), layout))
 
 # Inputs follow the scoring contract and its messages, without `na.rm`.

@@ -206,7 +206,7 @@ testthat::test_that("a missing pair excludes every global Bayes candidate", {
     classification = "ovo", model_training = "pairwise", loss = tune::tune("va_loss"),
     tuning = list(strategy = "joint", selection_split = split,
       calibration = calibration), seed = 4), data),
-    "Bayes needs at least 2 complete initial calibration candidates; found 0")
+    "Bayes needs at least 2 complete initial calibration candidates; found 0", fixed = TRUE)
 })
 
 testthat::test_that("one partial pair candidate cannot win a complete coupled search", {
@@ -274,8 +274,8 @@ testthat::test_that("pure Grid joint still rejects local model resamples", {
     model = list(method = "grid", grid = data.frame(degree = 1:2), resamples = folds),
     joint_resamples = folds)
   testthat::expect_error(calibrated_workflow(base, "truth", classification = "ovo",
-    model_training = "pairwise", tuning = config), "omit `tuning\\$model\\$resamples`")
+    model_training = "pairwise", tuning = config), "or `joint_resamples`; omit `tuning$model$resamples`.", fixed = TRUE)
   attr(config, "vennabers_local_pair_joint") <- TRUE
   testthat::expect_error(calibrated_workflow(base, "truth", classification = "ovo",
-    model_training = "pairwise", tuning = config), "omit `tuning\\$model\\$resamples`")
+    model_training = "pairwise", tuning = config), "or `joint_resamples`; omit `tuning$model$resamples`.", fixed = TRUE)
 })

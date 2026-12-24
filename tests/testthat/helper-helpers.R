@@ -192,3 +192,15 @@ shipped_example <- local({
     loaded[[file]]
   }
 })
+
+# The condition that must reject each corruption of an outer result, for the
+# audits of native and of schema-encoded predictions. They repeat the conditions
+# written in calibrated-resampling.R and check-encoded-evaluation.R in inst/examples.
+outer_audit_rejection <- c(
+  missing = "nrow(actual) == nrow(expected)", duplicate = "!anyDuplicated(actual)",
+  config = "identical(actual, expected)", metric = "nrow(actual) == nrow(expected)",
+  `repeat` = "identical(actual, expected)", truth = "identical(p$truth, truth)")
+encoded_audit_rejection <- c(
+  missing = "nrow(actual) == nrow(expected)", duplicate = "!anyDuplicated(actual)",
+  config = "nrow(merge(actual, expected, by = names(expected))) == nrow(expected)",
+  metric = "nrow(metrics) == 2L * nrow(outer)", truth = "!anyNA(decoded$truth)")

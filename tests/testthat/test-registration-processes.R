@@ -24,5 +24,5 @@ testthat::test_that("a reloaded vennabers keeps its own parsnip registration", {
         'parsnip::set_fit("vennabers", "classification", "other", list(interface = "data.frame", protect = c("x", "y"), func = c(pkg = "otherpkg", fun = "fit_other"), defaults = list()))',
         'before <- parsnip::get_fit("vennabers")',
         'error <- tryCatch(loadNamespace("vennabers"), error = identity)'),
-      'stopifnot(inherits(error, "error"), grepl("foreign", conditionMessage(error)), identical(before, parsnip::get_fit("vennabers")))')
+      'stopifnot(inherits(error, "error"), grepl("A foreign parsnip registration already owns model", conditionMessage(error), fixed = TRUE), identical(before, parsnip::get_fit("vennabers")))')
 })

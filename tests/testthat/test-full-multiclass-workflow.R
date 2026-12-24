@@ -5,7 +5,7 @@ source("helper-helpers.R", local = TRUE)
 close <- function(actual, expected) stopifnot(identical(dim(actual), dim(expected)),
   all(is.finite(actual)), all(abs(actual - expected) <= 1e-10))
 
-error <- function(expr, text = "") {
+error <- function(expr, text) {
   e <- tryCatch(suppressWarnings(force(expr)), error = identity)
   stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
 }
@@ -253,19 +253,22 @@ testthat::test_that("invalid model_training and prediction_model requests fail b
   before <- length(audit$fits)
   for (bad in list(NULL, "s", "SHARED", NA_character_, c("shared", "shared"), TRUE)) {
     for (classification in c("ovo", "ovr")) error(calibrated_workflow(base, "truth",
-      classification = classification, model_training = bad), "model_training")
+      classification = classification, model_training = bad), "`model_training` must be one of: shared, pairwise.")
   }
-  error(calibrated_workflow(base, "truth", classification = "ovo", model_train = "shared"), "model_train")
+  error(calibrated_workflow(base, "truth", classification = "ovo", model_train = "shared"),
+    "`...` must be empty; unsupported argument: model_train.")
   binary <- workflows::workflow() |> workflows::add_formula(truth ~ x) |> workflows::add_model(spec)
-  error(calibrated_workflow(binary, "truth", model_training = "shared"), "model_training")
+  error(calibrated_workflow(binary, "truth", model_training = "shared"),
+    "`model_training` requires classification = 'ovo' or 'ovr'.")
   reg <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))
-  error(calibrated_workflow(reg, "truth", model_training = "shared"), "model_training")
-  error(predict(full, new, model_training = "shared"), "model_training")
-  error(predict(full, new, prediction_model = "matched"), "prediction_model")
-  error(venn_abers_details(full, new, model_training = "shared"), "model_training")
+  error(calibrated_workflow(reg, "truth", model_training = "shared"),
+    "`model_training` requires classification = 'ovo' or 'ovr'.")
+  error(predict(full, new, model_training = "shared"), "`...` must be empty; unsupported argument: model_training.")
+  error(predict(full, new, prediction_model = "matched"), "`...` must be empty; unsupported argument: prediction_model.")
+  error(venn_abers_details(full, new, model_training = "shared"), "`...` must be empty; unsupported argument: model_training.")
   error(calibrate_workflow(state$models$Full1, data, "truth", classification = "ovo",
-    model_training = "shared"), "model_training")
+    model_training = "shared"), "Unknown argument: 'model_training'.")
   stopifnot(length(audit$fits) == before)
   testthat::expect_true(TRUE)
 })
@@ -278,22 +281,25 @@ testthat::test_that("mismatched plans, failed fits and invalid probabilities are
     plan <- make_plan(data, method)
     before <- length(audit$fits)
     error(generics::fit(calibrated_workflow(base, "truth", method = method, classification = classification,
-      prediction_model = "full", splits = plan), data[60:1, ]), "data binding")
+      prediction_model = "full", splits = plan), data[60:1, ]), "Split data binding does not match the local selected raw data")
     absent <- data[data$truth != classes[1L], ]
     error(generics::fit(calibrated_workflow(base, "truth", method = method, classification = classification,
-      prediction_model = "full"), absent), "all classes")
+      prediction_model = "full"), absent), "Outcome 'truth' must contain all classes in the development data.")
     invalid <- make_plan(data, method, if (method == "inductive") list(1L) else list(1L, 2:30, 31:60))
     if (method == "inductive" || classification == "ovo") error(generics::fit(calibrated_workflow(base, "truth",
-      method = method, classification = classification, prediction_model = "full", splits = invalid), data), "calibration")
+      method = method, classification = classification, prediction_model = "full", splits = invalid), data),
+        if (method == "inductive") "Every class in `truth` must be observed in the calibration set" else "Empty calibration for pair [a b, a.b] in fold [part1].")
     stopifnot(length(audit$fits) == before)
     for (size in c(60L, if (method == "inductive") 48L else 24L)) {
+      label <- if (size == 60L) "Full1" else if (method == "inductive") "Inductive1" else "part3"
       broken <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail_size = size))
       error(generics::fit(calibrated_workflow(broken, "truth", method = method, classification = classification,
-        prediction_model = "full", splits = plan), data), "base workflow training")
+        prediction_model = "full", splits = plan), data), paste(label, "base workflow training: "))
       for (output in c("missing", "duplicate", "unknown", "nonfinite", "range", "sum", "rows")) {
         broken <- workflows::update_model(base, parsnip::set_engine(spec, "reference", bad_size = size, output = output))
         error(generics::fit(calibrated_workflow(broken, "truth", method = method, classification = classification,
-          prediction_model = "full", splits = plan), data), "probabilit")
+          prediction_model = "full", splits = plan), data), paste(label, if (output == "rows")
+            "base workflow probability prediction returned " else "base workflow must return finite probabilities for original classes "))
       }
     }
   }
@@ -484,13 +490,14 @@ testthat::test_that("incomplete outer multiclass evaluations never pass the comp
         if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
         if (change == "repeat") bad$id2[1L] <- "wrong"
         if (change == "truth") bad$.predictions[[1L]]$truth[1L] <- NA
-        error(check(bad, outer, classification = classification))
+        error(check(bad, outer, classification = classification), outer_audit_rejection[[change]])
       }
       fail_metric <- yardstick::new_prob_metric(function(data, ...) stop("metric failed"), direction = "minimize")
       bad <- suppressWarnings(tune::fit_resamples(model, outer,
         metrics = yardstick::metric_set(yardstick::brier_class, fail_metric), control = control))
       stopifnot(nrow(tune::collect_notes(bad)) > 0L)
-      error(check(bad, outer, classification = classification))
+      # tune cannot collect a metric that failed, so the check stops before its audit of the notes.
+      testthat::expect_error(suppressWarnings(check(bad, outer, classification = classification)), class = "vctrs_error_incompatible_type")
       partial <- rsample::manual_rset(list(holdout,
         rsample::make_splits(list(analysis = 1:36, assessment = 37:60), data)), c("First", "Second"))
       for (sizes in list(48L, c(36L, 48L))) {
@@ -499,7 +506,7 @@ testthat::test_that("incomplete outer multiclass evaluations never pass the comp
           prediction_model = "full", splits = ordered)
         bad <- suppressWarnings(tune::fit_resamples(bad_model, partial, metrics = scoring, control = control))
         stopifnot(nrow(tune::collect_notes(bad)) == length(sizes))
-        error(check(bad, partial, classification = classification))
+        error(check(bad, partial, classification = classification), "nrow(notes) == 0L")
       }
   }
   testthat::expect_true(TRUE)

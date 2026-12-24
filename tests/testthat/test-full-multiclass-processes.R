@@ -6,7 +6,10 @@ testthat::test_that("full-multiclass-processes", {
   skip_if_no_integration("nnet")
   example <- new.env()
   sys.source(system.file("examples", "full-multiclass-workflow.R", package = "vennabers"), example)
-  error <- function(expr) stopifnot(inherits(tryCatch(force(expr), error = identity), "error"))
+  error <- function(expr, text) {
+    e <- tryCatch(force(expr), error = identity)
+    stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
+  }
   snapshot <- function(fit, new, schema) lapply(c("log", "brier"), function(loss) {
     lapply(c(0L, 1L, 7L), function(n) {
       x <- new[seq_len(n), , drop = FALSE]
@@ -34,18 +37,23 @@ testthat::test_that("full-multiclass-processes", {
       stopifnot(all(decoded$details$event_class == decoded$details$class))
     foreign <- venn_abers_schema(data.frame(x = 1:6, truth = factor(rep(c("a", "b", "c"), 2))), "truth",
       classification = schema$classification)
-    error(venn_abers_decode(native, foreign))
+    error(venn_abers_decode(native, foreign), "Object is bound to a different schema.")
     stopifnot(identical(native, venn_abers_details(fit, new[rev(names(new))])))
     wrong_levels <- case$assessment
     wrong_levels[[schema$encoded_outcome]] <- factor(wrong_levels[[schema$encoded_outcome]], levels = rev(unname(schema$classes)))
     wrong_schema <- new
     attr(wrong_schema, "vennabers_schema") <- foreign
-    for (bad in list(wrong_levels, wrong_schema, new[-1L], setNames(new, c("unknown", names(new)[2L])))) {
-      error(predict(fit, bad, type = "prob"))
-      error(venn_abers_details(fit, bad))
+    wrong_columns <- "New data must contain the schema's encoded predictor columns and no others"
+    for (rejected in list(
+      list(wrong_levels, "Encoded outcome must be a factor with class order and ordered status matching the schema"),
+      list(wrong_schema, "Object is bound to a different schema."),
+      list(new[-1L], wrong_columns), list(setNames(new, c("unknown", names(new)[2L])), wrong_columns))) {
+      error(predict(fit, rejected[[1L]], type = "prob"), rejected[[2L]])
+      error(venn_abers_details(fit, rejected[[1L]]), rejected[[2L]])
     }
     error(calibrated_workflow(case$base, schema$encoded_outcome, schema = schema,
-      classification = if (schema$classification == "ovo") "ovr" else "ovo", prediction_model = "full"))
+      classification = if (schema$classification == "ovo") "ovr" else "ovo", prediction_model = "full"),
+      "Outcome, classification and event_level must agree with `schema`.")
     saveRDS(list(fit = fit, schema = schema, new = new, snapshot = snapshot,
       expected = snapshot(fit, new, schema), replay = if (workers) list(model = case$model,
         outer = case$outer, evaluation = case$evaluation, schema = schema, new = new)), saved)

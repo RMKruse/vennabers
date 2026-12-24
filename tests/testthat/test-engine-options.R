@@ -75,7 +75,7 @@ testthat::test_that("fit options stay in set_engine(): outer dots are rejected",
   testthat::expect_error(calibrated_workflow(options_base(), "truth", xval = 0L),
                          "`...` must be empty; unsupported argument: xval.", fixed = TRUE)
   testthat::expect_error(generics::fit(calibrated_workflow(options_base(), "truth"), d, xval = 0L),
-                         "must be empty")
+                         class = "rlib_error_dots_nonempty")
 })
 
 # One rule with and without postprocessing (issue #136): vennabers does not

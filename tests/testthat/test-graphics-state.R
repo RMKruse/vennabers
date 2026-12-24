@@ -67,7 +67,7 @@ testthat::test_that("a grid of panels restores the whole graphics state, also af
     position <- if (caller == "layout") c("mfg", "fig")
     label <- paste0("par() after ", plot, " from ", caller)
     expect_kept(state(callers[[caller]], grids[[plot]]), position, label)
-    failing <- function() testthat::expect_error(grids[[plot]](ylim = "bad"), "ylim")
+    failing <- function() testthat::expect_error(grids[[plot]](ylim = "bad"), "'ylim'", fixed = TRUE)
     expect_kept(state(callers[[caller]], failing), position, paste(label, "with an error"))
   }
 })
@@ -78,7 +78,7 @@ testthat::test_that("a single panel changes only the plot coordinates", {
     position <- if (caller == "layout") c("mfg", "fig")
     label <- paste0("par() after ", plot, " from ", caller)
     expect_kept(state(callers[[caller]], singles[[plot]]), c(coordinates, position), label)
-    failing <- function() testthat::expect_error(singles[[plot]](ylim = "bad"))
+    failing <- function() testthat::expect_error(singles[[plot]](ylim = "bad"), "'ylim'", fixed = TRUE)
     expect_kept(state(callers[[caller]], failing), c(coordinates, position), paste(label, "with an error"))
   }
 })
@@ -139,5 +139,5 @@ testthat::test_that("the next plot after a grid starts a new page", {
 testthat::test_that("a device too small for a grid reports only the drawing error", {
   grDevices::pdf(NULL, width = 1, height = 1)
   on.exit(grDevices::dev.off())
-  for (plot in names(grids)) testthat::expect_error(grids[[plot]](), "figure margins too large")
+  for (plot in names(grids)) testthat::expect_error(grids[[plot]](), "figure margins too large", fixed = TRUE)
 })

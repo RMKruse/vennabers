@@ -178,15 +178,16 @@ testthat::test_that("invalid prediction_model requests fail before training", {
   state <- workflows::extract_fit_engine(full)
   before <- counts$fit
   for (bad in list(NULL, "f", "FULL", NA_character_, c("full", "matched"), TRUE)) {
-    error(calibrated_workflow(base, "truth", prediction_model = bad), "prediction_model")
+    error(calibrated_workflow(base, "truth", prediction_model = bad), "`prediction_model` must be one of: matched, full.")
   }
-  error(calibrated_workflow(base, "truth", prediction_m = "full"), "prediction_m")
+  error(calibrated_workflow(base, "truth", prediction_m = "full"), "`...` must be empty; unsupported argument: prediction_m.")
   reg <- workflows::workflow() |> workflows::add_formula(truth ~ p) |>
     workflows::add_model(parsnip::linear_reg(engine = "lm"))
   stopifnot(inherits(calibrated_workflow(reg, "truth", prediction_model = "full"), "workflow"))
-  error(predict(full, data, prediction_model = "matched"), "prediction_model")
-  error(venn_abers_details(full, data, prediction_model = "matched"), "prediction_model")
-  error(calibrate_workflow(state$models$Full1, data, "truth", prediction_model = "full"), "prediction_model")
+  error(predict(full, data, prediction_model = "matched"), "`...` must be empty; unsupported argument: prediction_model.")
+  error(venn_abers_details(full, data, prediction_model = "matched"),
+    "`...` must be empty; unsupported argument: prediction_model.")
+  error(calibrate_workflow(state$models$Full1, data, "truth", prediction_model = "full"), "Unknown argument: 'prediction_model'.")
   stopifnot(counts$fit == before)
   testthat::expect_true(TRUE)
 })
@@ -207,7 +208,7 @@ testthat::test_that("failed full models, nonfinite predictions and foreign data 
     # Same prepared plan binding and fold validation as matching models, before learning.
     before <- counts$fit
     error(generics::fit(calibrated_workflow(base, "truth", method = method, splits = plan,
-      prediction_model = "full"), data[40:1, ]), "data binding")
+      prediction_model = "full"), data[40:1, ]), "Split data binding does not match the local selected raw data")
     stopifnot(counts$fit == before)
   }
   testthat::expect_true(TRUE)
@@ -348,7 +349,7 @@ testthat::test_that("incomplete outer full-model evaluations never pass the comp
       if (change == "config") bad$.predictions[[1L]]$.config <- "wrong"
       if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
       if (change == "repeat") bad$id2[1L] <- "wrong"
-      error(check(bad, outer, "first"), "")
+      error(check(bad, outer, "first"), outer_audit_rejection[[change]])
     }
     partial_outer <- rsample::manual_rset(list(holdout,
       rsample::make_splits(list(analysis = 1:20, assessment = 21:40), data)), c("First", "Second"))
@@ -359,7 +360,7 @@ testthat::test_that("incomplete outer full-model evaluations never pass the comp
         splits = function(data) local_plan(data, method), prediction_model = "full")
       bad <- suppressWarnings(tune::fit_resamples(bad_model, partial_outer, metrics = scoring, control = control))
       stopifnot(nrow(tune::collect_notes(bad)) == length(sizes))
-      error(check(bad, partial_outer), "")
+      error(check(bad, partial_outer), "nrow(notes) == 0L")
       if (length(sizes) == 1L) stopifnot(nrow(tune::collect_predictions(bad)) == 20L)
     }
   }

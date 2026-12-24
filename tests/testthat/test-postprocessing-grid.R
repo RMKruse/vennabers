@@ -243,7 +243,8 @@ testthat::test_that("pairwise joint grid with postprocessing selects in every lo
   testthat::expect_true(all(is.finite(as.matrix(predict(fitted, d, type = "prob")))))
   # Without local resamples the pairwise grid cannot fall back to a global choice.
   args$tuning$model$resamples <- NULL
-  testthat::expect_error(do.call(calibrated_workflow, args), "resamples")
+  testthat::expect_error(do.call(calibrated_workflow, args),
+    "`tuning$model$resamples` must be an rset or function of local data.", fixed = TRUE)
   args$tuning <- list(strategy = "two_stage", model = model)
   two <- venn_abers_tuning(generics::fit(do.call(calibrated_workflow, args), d))
   testthat::expect_null(two$joint)
@@ -321,11 +322,12 @@ testthat::test_that("tuned postprocessing validates static plans and has no fina
   static <- list(method = "tailor_logistic", strategy = "holdout",
     splits = rsample::initial_split(d[seq_len(180), ], prop = .7))
   testthat::expect_error(calibrated_workflow(base, "truth", postprocessing = static,
-    tuning = list(strategy = "joint", model = model)), "provider function")
+    tuning = list(strategy = "joint", model = model)),
+      "requires a `postprocessing$splits` provider function or prop/v.", fixed = TRUE)
   testthat::expect_error(calibrated_workflow(base, "truth", postprocessing = static, loss = tune::tune("va_loss"),
     tuning = list(strategy = "two_stage", model = model, selection_prop = .2,
       calibration = list(method = "grid", grid = data.frame(va_loss = "log"), resamples = unstratified_selection))),
-    "provider function")
+    "requires a `postprocessing$splits` provider function or prop/v.", fixed = TRUE)
   testthat::expect_s3_class(calibrated_workflow(base, "truth", postprocessing = static,
     tuning = list(strategy = "two_stage", model = model)), "workflow")
   # Every candidate succeeds on the smaller selection data; the selected final
@@ -343,7 +345,7 @@ testthat::test_that("tuned postprocessing validates static plans and has no fina
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth", seed = 1,
     tuning = list(strategy = "two_stage", model = model),
     postprocessing = list(method = "sigmoid", sigmoid_input = "probability", strategy = "holdout", prop = .25)), d),
-    "Holdout1 sigmoid.*planned final B failure")
+    "^Inductive1 / Holdout1 sigmoid .*: planned final B failure$")
   testthat::expect_identical(sum(sizes > 120L), 1L)
 })
 

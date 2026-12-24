@@ -23,7 +23,7 @@ testthat::test_that("binary Bayes selection records strict, reproducible steps",
   testthat::expect_true(length(choices$steps) >= 1L)
   search$control <- tune::control_bayes(seed = 4, save_pred = TRUE, uncertain = 1)
   testthat::expect_error(calibrated_workflow(base, "truth",
-    tuning = list(strategy = "two_stage", model = search)), "uncertain = Inf")
+    tuning = list(strategy = "two_stage", model = search)), "Bayes control needs save_pred = TRUE, uncertain = Inf", fixed = TRUE)
 })
 
 testthat::test_that("Bayes search without control saves predictions and draws its seed under seed=", {
@@ -69,7 +69,8 @@ testthat::test_that("Bayes search without control saves predictions and draws it
   # A control the user supplies is still checked.
   search$control <- tune::control_bayes(seed = 4)
   testthat::expect_error(calibrated_workflow(base, "truth",
-    tuning = list(strategy = "two_stage", model = search), seed = 7), "save_pred = TRUE")
+    tuning = list(strategy = "two_stage", model = search), seed = 7),
+      "Bayes control needs save_pred = TRUE, uncertain = Inf", fixed = TRUE)
 })
 
 testthat::test_that("the same seed= gives the same default-control Bayes search in fresh sessions", {

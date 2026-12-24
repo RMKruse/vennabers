@@ -199,17 +199,19 @@ testthat::test_that("cross-multiclass-workflow", {
   p <- as.matrix(do.call(rbind, held)[paste0("p", seq_along(classes))])
   colnames(p) <- classes
   ids <- rep(empty$id, vapply(held, nrow, 0L))
-  stopifnot(identical(message, error(cross_venn_abers(truth, p, ids), "Empty calibration")))
+  stopifnot(identical(message, error(cross_venn_abers(truth, p, ids), "Empty calibration for pair [a b, a.b] in fold [part3]")))
   stopifnot(audit$fits == before)
 
   for (method in c("ovo", "ovr")) {
     before <- audit$fits
     absent <- data[data$truth != classes[1L], ]
-    error(generics::fit(calibrated_workflow(base, "truth", method = "cross", classification = method), absent), "all classes")
+    error(generics::fit(calibrated_workflow(base, "truth", method = "cross", classification = method), absent),
+      "Outcome 'truth' must contain all classes in the development data.")
     for (name in c("class", ".pred_yes")) {
       bad <- data
       levels(bad$truth)[1L] <- name
-      error(generics::fit(calibrated_workflow(base, "truth", method = "cross", classification = method), bad), name)
+      error(generics::fit(calibrated_workflow(base, "truth", method = "cross", classification = method), bad), paste0("Class '", name,
+        "' is reserved for native predictions"))
     }
     stopifnot(audit$fits == before)
     broken <- workflows::update_model(base, parsnip::set_engine(spec, "reference", output = "missing"))
@@ -340,7 +342,7 @@ testthat::test_that("cross-multiclass-workflow", {
     failed <- suppressWarnings(run(calibrated_workflow(failed_base, "truth", method = "cross",
       classification = method, seed = 33), make_outer(data)))
     stopifnot(nrow(tune::collect_notes(failed)) == 1L)
-    error(check(failed, make_outer(data), classification = method), "")
+    error(check(failed, make_outer(data), classification = method), "nrow(notes) == 0L")
   }
 
   testthat::expect_true(TRUE)

@@ -4,7 +4,7 @@ source("helper-helpers.R", local = TRUE)
 
 close <- function(a, b) stopifnot(identical(dim(a), dim(b)), all(is.finite(a)), all(abs(a - b) <= 1e-10))
 
-error <- function(expr, text = "") {
+error <- function(expr, text) {
   e <- tryCatch(suppressWarnings(force(expr)), error = identity)
   stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
 }
@@ -277,24 +277,32 @@ testthat::test_that("invalid full pairwise requests, plans, engines and pair mod
       method = method, splits = plans), data))
     states <- lapply(fits, workflows::extract_fit_engine)
     state <- states$full
-    error(predict(fits$full, new, prediction_model = "matched"), "prediction_model")
-    error(venn_abers_details(fits$full, new, prediction_model = "matched"), "prediction_model")
+    error(predict(fits$full, new, prediction_model = "matched"), "`...` must be empty; unsupported argument: prediction_model.")
+    error(venn_abers_details(fits$full, new, prediction_model = "matched"),
+      "`...` must be empty; unsupported argument: prediction_model.")
     stopifnot(any(grepl("full-model transfer", capture.output(print(state)), fixed = TRUE)),
       any(grepl("Full1", capture.output(print(state)), fixed = TRUE)))
     for (size in c(nrow(locals[[1L]]), length(state$pair_models[[1L]]$folds[[1L]]$analysis))) {
+      label <- paste("pair_1", if (size == nrow(locals[[1L]])) "Full1" else
+        if (method == "inductive") "Inductive1" else "Fold1", "base workflow")
       for (option in c("fail_size", "bad_size")) {
         bad_spec <- do.call(parsnip::set_engine, c(list(spec, "reference"), setNames(list(size), option)))
         error(generics::fit(calibrated_workflow(make_base(data, bad_spec), "truth", classification = "ovo",
-          model_training = "pairwise", method = method, prediction_model = "full", splits = plans), data), "pair_1")
+          model_training = "pairwise", method = method, prediction_model = "full", splits = plans), data),
+          paste(label, if (option == "fail_size") "training: planned training failure" else
+            if (size == nrow(locals[[1L]])) "must return a finite prediction for row" else
+              "returned a missing prediction for all"))
       }
     }
     before <- length(audit$fits)
     bad <- plans
     bad[[length(bad)]] <- plans[[1L]]
     if (k > 2L) error(generics::fit(calibrated_workflow(base, "truth", classification = "ovo",
-      model_training = "pairwise", method = method, prediction_model = "full", splits = bad), data), "data binding")
+      model_training = "pairwise", method = method, prediction_model = "full", splits = bad), data),
+        "Split data binding does not match the local selected raw data")
     error(generics::fit(calibrated_workflow(base, "truth", classification = "ovo",
-      model_training = "pairwise", method = method, prediction_model = "full", splits = plans), data[n:1, ]), "data binding")
+      model_training = "pairwise", method = method, prediction_model = "full", splits = plans), data[n:1, ]),
+        "Split data binding does not match the local selected raw data")
     stopifnot(length(audit$fits) == before)
     if (k > 2L) {
       # A foreign pair's model is rejected through its fitted two-class mold.
@@ -302,7 +310,7 @@ testthat::test_that("invalid full pairwise requests, plans, engines and pair mod
       s <- bad$fit$fit$fit
       s$pair_models[[1L]]$models$Full1 <- states$matched$pair_models[[2L]]$models[[1L]]
       bad$fit$fit$fit <- s
-      error(predict(bad, new, type = "prob"), "mapping")
+      error(predict(bad, new, type = "prob"), "pair_1 Full1 model/pair identity does not match the fitted mapping.")
     }
   }
   testthat::expect_true(TRUE)
@@ -448,7 +456,7 @@ testthat::test_that("incomplete outer full pairwise evaluations never pass the c
       if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
       if (change == "repeat") bad$id2[1L] <- "wrong"
       if (change == "truth") bad$.predictions[[1L]]$truth[1L] <- NA
-      error(check(bad, outer, classification = "ovo"))
+      error(check(bad, outer, classification = "ovo"), outer_audit_rejection[[change]])
     }
     # Full-model failure invalidates an entire outer fit, without a source fallback.
     size <- nrow(pair_data(rsample::analysis(outer$splits[[1L]]))[[1L]])
@@ -457,7 +465,7 @@ testthat::test_that("incomplete outer full pairwise evaluations never pass the c
       model_training = "pairwise", prediction_model = "full", seed = 42)
     bad <- suppressWarnings(tune::fit_resamples(bad_model, outer, metrics = scoring, control = control))
     stopifnot(nrow(tune::collect_notes(bad)) > 0L)
-    error(check(bad, outer, classification = "ovo"))
+    error(check(bad, outer, classification = "ovo"), "nrow(notes) == 0L")
     bad <- suppressWarnings(tune::last_fit(bad_model, outer$splits[[1L]], metrics = scoring))
     stopifnot(nrow(tune::collect_notes(bad)) > 0L, is.null(bad[[".workflow"]]))
   }

@@ -129,10 +129,13 @@ testthat::test_that("frozen-multiclass-regression", {
         identical(predict(other, new), predict(other, transform(new, truth = NA))))
     }
     for (method in c("ovo", "ovr")) {
-      error(calibrate_workflow(model, calibration[calibration$truth != classes[1L], ], "truth", classification = method), "Every class")
-      error(calibrate_workflow(model, calibration, "truth", classification = method, event_level = "first"), "event_level")
+      error(calibrate_workflow(model, calibration[calibration$truth != classes[1L], ], "truth", classification = method),
+        "Every class in `truth` must be observed in the calibration set")
+      error(calibrate_workflow(model, calibration, "truth", classification = method, event_level = "first"),
+        "`event_level` requires classification = 'binary'.")
     }
-    if (length(classes) == 3L) error(calibrate_workflow(model, calibration, "truth"), "exactly two")
+    if (length(classes) == 3L) error(calibrate_workflow(model, calibration, "truth"),
+      "Frozen workflow must retain exactly two classes in the trained outcome order.")
   }
 
   # Unit scale s is fixed before each comparison, including shifted units.
@@ -186,14 +189,16 @@ testthat::test_that("frozen-multiclass-regression", {
     error(predict(fit, new, loss = value), "Regression does not accept")
     error(venn_abers_details(fit, new, loss = value), "Regression does not accept")
   }
-  for (type in c("prob", "class", "conf_int", "pred_int")) error(predict(fit, new, type = type), "type")
+  for (type in c("prob", "class", "conf_int", "pred_int")) error(predict(fit, new, type = type),
+    "`type` must be one of: numeric.")
   for (m in list(0, -1, 1.5, 60, Inf, NA_real_, TRUE, "1", numeric(), c(1, 2))) {
-    error(calibrate_workflow(model, calibration, "truth", m = m), "m")
+    error(calibrate_workflow(model, calibration, "truth", m = m), "`m` must be")
   }
   for (epsilon in list(0, 1, -1, 1e-10, Inf, NA_real_, TRUE, "1", numeric(), c(.1, .2))) {
-    error(calibrate_workflow(model, calibration, "truth", epsilon = epsilon), "`")
+    error(calibrate_workflow(model, calibration, "truth", epsilon = epsilon),
+      if (identical(epsilon, 1e-10)) "`m` must be a whole number with 1 <= m" else "`epsilon` must be one number strictly between 0 and 1.")
   }
-  error(calibrate_workflow(model, calibration, "truth", m = 1, epsilon = .1), "only one")
+  error(calibrate_workflow(model, calibration, "truth", m = 1, epsilon = .1), "Supply only one of `m` and `epsilon`.")
   for (k in 1:2) error(calibrate_workflow(model, calibration[seq_len(k), ], "truth"), "at least three")
   for (truth in list(rep(7, 3), c(0, 1, 0), c(-2, 0, 3))) {
     cal <- calibration[1:3, ]
@@ -206,7 +211,8 @@ testthat::test_that("frozen-multiclass-regression", {
   for (truth in list(factor(rep("a", 120)), rep(NA_real_, 120), rep(Inf, 120), as.character(calibration$truth))) {
     bad <- calibration
     bad$truth <- truth
-    error(calibrate_workflow(model, bad, "truth"), if (anyNA(truth)) "must be nonmissing" else "regression truth")
+    error(calibrate_workflow(model, bad, "truth"),
+      if (anyNA(truth)) "Outcome 'truth' must be nonmissing" else "`frozen regression truth` must be a numeric vector")
   }
 
   # Inject outputs at the original workflow's public predict boundary. This also
@@ -257,9 +263,9 @@ testthat::test_that("frozen-multiclass-regression", {
     stopifnot(calls == before)
     for (output in c("rows", "missing", "extra", "unknown", "duplicate", "inf", "string",
                      "negative", "range", "sum", "error")) {
-      error(calibrate_workflow(reference, cal, "truth", classification = method), "Frozen calibration")
-      error(predict(fit, new), "base")
-      error(venn_abers_details(fit, new), "base")
+      error(calibrate_workflow(reference, cal, "truth", classification = method), "Frozen calibration base workflow")
+      error(predict(fit, new), "Inductive1 base workflow")
+      error(venn_abers_details(fit, new), "Inductive1 base workflow")
     }
     output <- "nan"
     stopifnot(identical(which(rowSums(is.na(predict(fit, new))) == length(fit$class_levels)), 1L),
@@ -289,9 +295,9 @@ testthat::test_that("frozen-multiclass-regression", {
   venn_abers_details(fit, new[0, ])
   stopifnot(calls == before)
   for (output in c("rows", "missing", "extra", "unknown", "duplicate", "inf", "string", "error")) {
-    error(calibrate_workflow(reference, calibration, "truth"), "Frozen calibration")
-    error(predict(fit, new), "base")
-    error(venn_abers_details(fit, new), "base")
+    error(calibrate_workflow(reference, calibration, "truth"), "Frozen calibration base")
+    error(predict(fit, new), "Inductive1 base")
+    error(venn_abers_details(fit, new), "Inductive1 base")
   }
   output <- "nan"
   # This lm workflow does not impute, so rows with a missing x are lost as well.
@@ -427,7 +433,7 @@ testthat::test_that("fit diagnoses of frozen and trained workflows show their VA
     assert_conditions(identical(both, plot(fit)), length(drawn) == 7L,
                       all(vapply(drawn, identical, TRUE, c(4L, 2L))),
                       identical(graphics::par("mfrow"), layout))
-    error(plot(fit, ylim = "bad"), "ylim")
+    error(plot(fit, ylim = "bad"), "'ylim'")
     assert_conditions(identical(graphics::par("mfrow"), layout))
     for (bad in list("hinge", NA_character_)) error(plot(fit, loss = bad), "`loss` must be one of: log, brier.")
     error(plot(fit, which = "fit"), "`which` must be one or more distinct values of: map, width.")

@@ -54,5 +54,6 @@ testthat::test_that("the owned boundary preserves fitted Tailor and adapts predi
     output[c(seq_len(nrow(output)), 1L), , drop = FALSE]
   }, envir = asNamespace("stats"))
   on.exit(registerS3method("predict", "tailor", original, envir = asNamespace("stats")))
-  testthat::expect_error(predict(result$model, new, type = "numeric"), "Tailor output requires one prediction per input row")
+  testthat::expect_error(predict(result$model, new, type = "numeric"),
+    "boundary: Tailor output requires one prediction per input row.", fixed = TRUE)
 })

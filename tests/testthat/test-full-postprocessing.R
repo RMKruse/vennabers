@@ -118,14 +118,16 @@ testthat::test_that("full domains use their own local inner counts and fail with
       }
       original(object, ...)
     }, envir = asNamespace("generics"))
-    tryCatch(testthat::expect_error(generics::fit(spec, d), "pair_1 Full1 / .*final engine failure"),
+    tryCatch(testthat::expect_error(generics::fit(spec, d), "^pair_1 Full1 / .*: final engine failure$"),
       finally = registerS3method("fit", "workflow", original, envir = asNamespace("generics")))
     testthat::expect_equal(seen, fail)
     bad <- workflows::extract_fit_parsnip(fit)
     if (strategy == "ensemble") bad$fit$pair_models[[1]]$models$Full1$models[[2]] <- NULL else
       bad$fit$pair_models[[1]]$models$Full1 <- NULL
-    testthat::expect_error(predict(bad, d, type = "prob"), "pair_1.*(incomplete|identity)")
-    testthat::expect_error(predict(fit, d, type = "prob", prediction_model = "matched"), "Unknown|must be empty|unused|does not accept")
+    testthat::expect_error(predict(bad, d, type = "prob"),
+      "^pair_1 (model/pair/fold identity does not match the fitted mapping|Full1 incomplete inner ensemble)\\.$")
+    testthat::expect_error(predict(fit, d, type = "prob", prediction_model = "matched"),
+      "`...` must be empty; unsupported argument: prediction_model.", fixed = TRUE)
   }
 })
 
@@ -221,9 +223,10 @@ testthat::test_that("failed final postprocessors abort after successful source f
     if (kind == "sigmoid") post$sigmoid_input <- "glm_link"
     spec <- calibrated_workflow(base, "truth", seed = 42, prediction_model = "full", postprocessing = post)
     if (kind == "tailor_logistic") {
-      testthat::expect_warning(testthat::expect_error(generics::fit(spec, d), "Full1 / Fold1.*no learned logistic state"),
+      testthat::expect_warning(testthat::expect_error(generics::fit(spec, d),
+        "^Full1 / Fold1 .*: P has no learned logistic state"),
         "Full1 / Fold1.*final postprocessor failure")
-    } else testthat::expect_error(generics::fit(spec, d), "Full1 / Fold1.*final postprocessor failure")
+    } else testthat::expect_error(generics::fit(spec, d), "^Full1 / Fold1 .*: final postprocessor failure$")
     testthat::expect_equal(seen, 4L)
   }
 })
@@ -358,12 +361,12 @@ testthat::test_that("full models reject a static postprocessing plan at construc
   testthat::expect_s3_class(generics::fit(matched, d), "workflow")
   testthat::expect_error(
     calibrated_workflow(base, "truth", splits = sp, prediction_model = "full", postprocessing = holdout),
-    "prediction_model = 'full'.*static `postprocessing\\$splits`.*function\\(data\\) rsample::initial_split\\(data")
+    "^`prediction_model = 'full'.*static `postprocessing\\$splits`.*function\\(data\\) rsample::initial_split\\(data")
   ensemble <- list(method = "tailor_logistic", strategy = "ensemble",
     splits = withr::with_seed(4, rsample::vfold_cv(q, v = 3)))
   testthat::expect_error(
     calibrated_workflow(base, "truth", splits = sp, prediction_model = "full", postprocessing = ensemble),
-    "prediction_model = 'full'.*function\\(data\\) rsample::vfold_cv\\(data")
+    "^`prediction_model = 'full'.*static `postprocessing\\$splits`.*function\\(data\\) rsample::vfold_cv\\(data")
   # Providers and prop/v re-plan on every local domain, F included.
   for (post in list(list(method = "tailor_logistic", strategy = "holdout",
                          splits = function(data) rsample::initial_split(data, prop = 0.7)),

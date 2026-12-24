@@ -40,7 +40,7 @@ for (method in c("inductive", "cross")) testthat::test_that(paste("processes reg
     'parsnip::set_new_model("vennabers")',
     'before <- parsnip::get_fit("vennabers")',
     'error <- tryCatch(loadNamespace("vennabers"), error = identity)',
-    'stopifnot(inherits(error, "error"), grepl("foreign", conditionMessage(error)), identical(before, parsnip::get_fit("vennabers")))'
+    'stopifnot(inherits(error, "error"), grepl("A foreign parsnip registration already owns model", conditionMessage(error), fixed = TRUE), identical(before, parsnip::get_fit("vennabers")))'
   ))
 })
 

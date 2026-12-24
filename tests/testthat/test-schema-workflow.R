@@ -2,9 +2,9 @@ library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 source("helper-helpers.R", local = TRUE)
 
-error <- function(expr, pattern = "") {
+error <- function(expr, text) {
   result <- tryCatch(force(expr), error = identity)
-  stopifnot(inherits(result, "error"), grepl(pattern, conditionMessage(result)))
+  stopifnot(inherits(result, "error"), grepl(text, conditionMessage(result), fixed = TRUE))
 }
 
 # A logistic workflow on encoded binary data whose original names need the schema.
@@ -45,27 +45,33 @@ testthat::test_that("an encoded schema is kept by the fit and decodes its predic
 testthat::test_that("data, plans and requests that conflict with the schema are rejected", {
   skip_if_no_integration("tune", "yardstick")
   list2env(schema_logistic_case(), environment())
-  error(calibrated_workflow(base, outcome, schema = schema, event_level = "first"), "schema")
-  error(calibrated_workflow(base, outcome, schema = schema, classification = "ovo"), "schema")
-  error(calibrated_workflow(base, ".pred_class", schema = schema), "schema")
+  error(calibrated_workflow(base, outcome, schema = schema, event_level = "first"),
+    "Outcome, classification and event_level must agree with `schema`.")
+  error(calibrated_workflow(base, outcome, schema = schema, classification = "ovo"),
+    "Outcome, classification and event_level must agree with `schema`.")
+  error(calibrated_workflow(base, ".pred_class", schema = schema),
+    "Outcome, classification and event_level must agree with `schema`.")
   bad <- data; bad[[outcome]] <- factor(bad[[outcome]], levels = rev(levels(bad[[outcome]])))
-  error(generics::fit(model, bad), "schema")
+  error(generics::fit(model, bad), "Encoded outcome must be a factor with class order and ordered status matching the schema")
   bad <- data; bad[[outcome]] <- unclass(bad[[outcome]])
-  error(predict(fit, bad, type = "prob"), "schema")
-  error(generics::fit(model, data[1]), "truth|outcome|column")
+  error(predict(fit, bad, type = "prob"),
+    "Encoded outcome must be a factor with class order and ordered status matching the schema")
+  error(generics::fit(model, data[1]), "Data must contain the schema's encoded columns, including the encoded outcome")
   foreign <- schema; foreign$event_level <- "first"; foreign$event_class <- "class"
   bad <- data; attr(bad, "vennabers_schema") <- foreign
-  error(generics::fit(model, bad), "different schema")
-  error(predict(fit, bad, type = "prob"), "different schema")
-  error(venn_abers_details(fit, bad), "different schema")
+  error(generics::fit(model, bad), "Object is bound to a different schema.")
+  error(predict(fit, bad, type = "prob"), "Object is bound to a different schema.")
+  error(venn_abers_details(fit, bad), "Object is bound to a different schema.")
   foreign_plan <- rsample::make_splits(list(analysis = 1:60, assessment = 61:80), bad)
-  error(generics::fit(calibrated_workflow(base, outcome, schema = schema, splits = foreign_plan), data), "different schema")
+  error(generics::fit(calibrated_workflow(base, outcome, schema = schema, splits = foreign_plan), data),
+    "Object is bound to a different schema.")
   foreign_resolver <- local_calibration_splits(list(foreign_plan), names(data))
-  error(generics::fit(calibrated_workflow(base, outcome, schema = schema, splits = foreign_resolver), data), "different schema")
+  error(generics::fit(calibrated_workflow(base, outcome, schema = schema, splits = foreign_resolver), data),
+    "Object is bound to a different schema.")
   regression <- workflows::update_model(base, parsnip::linear_reg(engine = "lm"))
-  error(calibrated_workflow(regression, outcome, schema = schema), "mode")
-  error(venn_abers_decode(prob, foreign), "different schema")
-  error(venn_abers_decode(venn_abers_details(fit, data), foreign), "different schema")
+  error(calibrated_workflow(regression, outcome, schema = schema), "Base workflow mode must agree with `schema`.")
+  error(venn_abers_decode(prob, foreign), "Object is bound to a different schema.")
+  error(venn_abers_decode(venn_abers_details(fit, data), foreign), "Object is bound to a different schema.")
   testthat::expect_true(TRUE)
 })
 
@@ -84,9 +90,12 @@ testthat::test_that("an encoded target keeps its ordered status", {
     stopifnot(identical(is.ordered(workflows::extract_mold(trained)$outcomes[[1L]]), ordered_target))
     bad <- contract_data
     bad[[outcome]] <- factor(bad[[outcome]], ordered = !ordered_target)
-    error(generics::fit(contract_model, bad), "schema")
-    error(predict(contract_fit, bad, type = "prob"), "schema")
-    error(venn_abers_details(contract_fit, bad), "schema")
+    error(generics::fit(contract_model, bad),
+      "Encoded outcome must be a factor with class order and ordered status matching the schema")
+    error(predict(contract_fit, bad, type = "prob"),
+      "Encoded outcome must be a factor with class order and ordered status matching the schema")
+    error(venn_abers_details(contract_fit, bad),
+      "Encoded outcome must be a factor with class order and ordered status matching the schema")
   }
   testthat::expect_true(TRUE)
 })

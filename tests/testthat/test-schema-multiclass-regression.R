@@ -2,9 +2,9 @@ library(vennabers)
 source(system.file("examples", "assertions.R", package = "vennabers"), local = TRUE)
 source("helper-helpers.R", local = TRUE)
 
-error <- function(expr, pattern = "") {
+error <- function(expr, text) {
   e <- tryCatch(force(expr), error = identity)
-  stopifnot(inherits(e, "error"), grepl(pattern, conditionMessage(e)))
+  stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
 }
 
 # Fixed before comparison: s=1 outcome unit, multiplied when units change.
@@ -153,19 +153,21 @@ testthat::test_that("multiclass schema conflicts fail before any model fit", {
     new <- data[c(1, 19, 87), setdiff(names(data), outcome)]
     # Early schema/universe failures must precede any model fit.
     before <- counts$fits
-    error(calibrated_workflow(base, outcome, schema = schema, event_level = "first"))
-    error(calibrated_workflow(base, outcome, schema = schema, classification = "binary"))
+    error(calibrated_workflow(base, outcome, schema = schema, event_level = "first"),
+      "Outcome, classification and event_level must agree with `schema`.")
+    error(calibrated_workflow(base, outcome, schema = schema, classification = "binary"),
+      "Outcome, classification and event_level must agree with `schema`.")
     bad <- data; bad[[outcome]] <- factor(bad[[outcome]], levels = rev(state$class_levels))
-    error(generics::fit(model, bad), "schema")
+    error(generics::fit(model, bad), "Encoded outcome must be a factor with class order and ordered status matching the schema")
     bad <- data; bad[[outcome]][1] <- NA
-    error(generics::fit(model, bad), "nonmissing")
+    error(generics::fit(model, bad), paste0("Outcome '", outcome, "' must be nonmissing"))
     bad <- data[data[[outcome]] != state$class_levels[k], ]
-    error(generics::fit(model, bad), "all classes")
+    error(generics::fit(model, bad), paste0("Outcome '", outcome, "' must contain all classes in the development data."))
     foreign <- venn_abers_schema(original, schema$outcome, classification = if (classification == "ovo") "ovr" else "ovo")
     bad <- data; attr(bad, "vennabers_schema") <- foreign
-    error(generics::fit(model, bad), "different schema")
-    error(predict(fit, bad, type = "prob"), "different schema")
-    error(venn_abers_decode(venn_abers_details(fit, new), foreign), "different schema")
+    error(generics::fit(model, bad), "Object is bound to a different schema.")
+    error(predict(fit, bad, type = "prob"), "Object is bound to a different schema.")
+    error(venn_abers_decode(venn_abers_details(fit, new), foreign), "Object is bound to a different schema.")
     stopifnot(counts$fits == before)
   }
   testthat::expect_true(TRUE)
@@ -262,13 +264,16 @@ testthat::test_that("regression schema conflicts fail before any model fit", {
       before <- counts$fits
       for (option in list(list(classification = "binary"), list(event_level = "first"), list(loss = "log"),
                           list(precision = NULL))) error(do.call(calibrated_workflow,
-        c(list(workflow = base, outcome = outcome, schema = schema), option)))
+        c(list(workflow = base, outcome = outcome, schema = schema), option)),
+        if (names(option) %in% c("classification", "event_level"))
+          "Outcome, classification and event_level must agree with `schema`." else
+          "Regression does not accept explicit classification, event_level, precision or loss options.")
       bad <- data; bad[[outcome]][1] <- Inf
-      error(generics::fit(model, bad), "finite")
+      error(generics::fit(model, bad), "must be a numeric vector of finite values.")
       bad <- data; bad[[outcome]] <- factor(bad[[outcome]])
-      error(generics::fit(model, bad), "numeric")
+      error(generics::fit(model, bad), "must be a numeric vector of finite values.")
       bad <- data; attr(bad, "vennabers_schema") <- NULL; bad[[1]][1] <- 999
-      error(generics::fit(model, bad), "data")
+      error(generics::fit(model, bad), "Split data binding does not match the local selected raw data")
       stopifnot(counts$fits == before)
     }
   }
@@ -321,7 +326,8 @@ testthat::test_that("empty calibration classes and pairs are rejected before fit
     absent <- which(data[[outcome]] != schema$classes[3])
     plan <- rsample::make_splits(list(analysis = setdiff(1:60, absent), assessment = absent), data)
     before <- counts$fits
-    error(generics::fit(calibrated_workflow(base, outcome, schema = schema, splits = plan), data), "missing")
+    error(generics::fit(calibrated_workflow(base, outcome, schema = schema, splits = plan), data),
+      "Every class in `truth` must be observed in the calibration set")
     stopifnot(counts$fits == before)
   }
   testthat::expect_true(TRUE)

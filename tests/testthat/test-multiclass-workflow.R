@@ -170,23 +170,30 @@ testthat::test_that("multiclass-workflow", {
     for (name in c("class", ".pred_yes")) {
       bad <- data
       levels(bad$truth)[1L] <- name
-      error(generics::fit(calibrated_workflow(base, "truth", classification = method), bad), name)
+      error(generics::fit(calibrated_workflow(base, "truth", classification = method), bad), paste0("Class '", name,
+        "' is reserved for native predictions"))
       rec <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ ., bad)) |>
         workflows::add_model(spec)
-      error(calibrated_workflow(rec, "truth", classification = method), name)
+      error(calibrated_workflow(rec, "truth", classification = method), paste0("Class '", name,
+        "' is reserved for native predictions"))
     }
-    error(calibrated_workflow(base, "truth", classification = method, event_level = "first"), "event_level")
+    error(calibrated_workflow(base, "truth", classification = method, event_level = "first"),
+      "`event_level` requires classification = 'binary'.")
     held <- which(data$truth == classes[1L])
     plan <- rsample::make_splits(list(analysis = setdiff(1:120, held), assessment = held), data)
-    message <- error(generics::fit(calibrated_workflow(base, "truth", classification = method, splits = plan), data), "missing")
+    message <- error(generics::fit(calibrated_workflow(base, "truth", classification = method, splits = plan), data),
+      "Every class in `truth` must be observed in the calibration set")
     p <- as.matrix(data[held, paste0("p", seq_along(classes))])
     colnames(p) <- classes
-    stopifnot(identical(message, error(venn_abers(data$truth[held], p, method = method), "missing")))
+    stopifnot(identical(message, error(venn_abers(data$truth[held], p, method = method),
+      "Every class in `truth` must be observed in the calibration set")))
     absent <- data[data$truth != classes[1L], ]
-    error(generics::fit(calibrated_workflow(base, "truth", classification = method), absent), "all classes")
+    error(generics::fit(calibrated_workflow(base, "truth", classification = method), absent),
+      "Outcome 'truth' must contain all classes in the development data.")
     foreign <- data
     foreign$x <- -foreign$x
-    error(generics::fit(calibrated_workflow(base, "truth", classification = method, splits = plan), foreign), "binding")
+    error(generics::fit(calibrated_workflow(base, "truth", classification = method, splits = plan), foreign),
+      "Split data binding does not match the local selected raw data")
     stopifnot(audit$fits == before)
     one_class <- which(data$truth == classes[1L])[1:4]
     plan <- rsample::make_splits(list(analysis = one_class, assessment = setdiff(1:120, one_class)), data)
@@ -194,7 +201,8 @@ testthat::test_that("multiclass-workflow", {
           "Inductive1 base workflow training")
     for (output in c("missing", "duplicate", "unknown", "nonfinite", "nonnumeric", "range", "sum")) {
       bad <- workflows::update_model(base, parsnip::set_engine(spec, "reference", output = output))
-      error(generics::fit(calibrated_workflow(bad, "truth", classification = method, seed = 32), data), "probabilit")
+      error(generics::fit(calibrated_workflow(bad, "truth", classification = method, seed = 32), data),
+        "Inductive1 base workflow must return finite probabilities for original classes 'z'")
     }
     # Within-tolerance row sums are normalized before calibration and prediction.
     near <- data
@@ -308,7 +316,7 @@ testthat::test_that("multiclass-workflow", {
     failed_base <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail = TRUE))
     failed <- suppressWarnings(run(calibrated_workflow(failed_base, "truth", classification = method, seed = 32), make_outer(data)))
     stopifnot(nrow(tune::collect_notes(failed)) == 1L)
-    error(check(failed, make_outer(data), classification = method), "")
+    error(check(failed, make_outer(data), classification = method), "nrow(notes) == 0L")
   }
   # Metric conventions affect scoring only, including the two-column matrix.
   for (k in 2:4) {

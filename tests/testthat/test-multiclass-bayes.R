@@ -173,7 +173,7 @@ testthat::test_that("shared Bayes rejects a search with no complete initial matr
     control = tune::control_bayes(seed = 4, save_pred = TRUE))
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth",
     classification = "ovo", tuning = list(strategy = "two_stage", model = search)), data),
-    "Bayes needs at least 2 complete initial model candidates; found 0")
+    "Bayes needs at least 2 complete initial model candidates; found 0", fixed = TRUE)
 })
 
 testthat::test_that("shared Bayes excludes incomplete fold and row candidates", {

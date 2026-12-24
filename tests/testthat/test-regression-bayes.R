@@ -68,7 +68,7 @@ testthat::test_that("regression Bayes does not replace a failed final fit", {
     resamples = function(d) rsample::vfold_cv(d, v = 2),
     control = tune::control_bayes(seed = 4, save_pred = TRUE, no_improve = 2L)))
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth",
-    tuning = config, seed = 7), data), "planned final fit failure")
+    tuning = config, seed = 7), data), "planned final fit failure", fixed = TRUE)
   testthat::expect_equal(sum(vapply(audit$fits, function(f)
     f$variant == 0L && f$rows > 60L, logical(1))), 0L)
 })
@@ -89,11 +89,11 @@ testthat::test_that("regression Bayes rejects locally invalid moderation and rec
       control = tune::control_bayes(seed = 4, save_pred = TRUE, no_improve = 2L)))
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth",
     m = tune::tune("moderation"), tuning = config, seed = 7), data),
-    "complete initial calibration candidates")
+    "complete initial calibration candidates", fixed = TRUE)
   config$calibration$param_info <- params(c(.001, .02), "double")
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth",
     epsilon = tune::tune("moderation"), tuning = config, seed = 7), data),
-    "complete initial calibration candidates")
+    "complete initial calibration candidates", fixed = TRUE)
   config$calibration$param_info <- params(c(1L, 2L), "integer")
   config$calibration$control <- tune::control_bayes(seed = 4, save_pred = TRUE,
     no_improve = 2L, time_limit = 1e-9)

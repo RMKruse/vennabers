@@ -6,7 +6,10 @@ testthat::test_that("full-regression-processes", {
   skip_if_no_integration()
   example <- new.env()
   sys.source(system.file("examples", "full-regression-workflow.R", package = "vennabers"), example)
-  error <- function(expr) stopifnot(inherits(tryCatch(force(expr), error = identity), "error"))
+  error <- function(expr, text) {
+    e <- tryCatch(force(expr), error = identity)
+    stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
+  }
   snapshot <- function(fit, new, schema) lapply(c(0L, 1L, 7L), function(n) {
     x <- new[seq_len(n), , drop = FALSE]
     native <- list(prediction = predict(fit, x), details = venn_abers_details(fit, x))
@@ -42,10 +45,13 @@ testthat::test_that("full-regression-processes", {
     stopifnot(identical(decoded_rows$truth, raw[[outcome]][91:120]),
       identical(decoded_rows$identity$.row, 91:120), identical(decoded_rows$outcome, outcome))
     foreign <- venn_abers_schema(data.frame(x = 1:6, other = as.double(1:6)), "other")
-    error(venn_abers_decode(native, foreign))
+    error(venn_abers_decode(native, foreign), "Object is bound to a different schema.")
     bad <- new; attr(bad, "vennabers_schema") <- foreign
-    for (input in list(bad, new[-1L], setNames(new, c("unknown", names(new)[2L])))) {
-      error(predict(fit, input)); error(venn_abers_details(fit, input))
+    wrong_columns <- "New data must contain the schema's encoded predictor columns and no others"
+    for (rejected in list(list(bad, "Object is bound to a different schema."), list(new[-1L], wrong_columns),
+                          list(setNames(new, c("unknown", names(new)[2L])), wrong_columns))) {
+      error(predict(fit, rejected[[1L]]), rejected[[2L]])
+      error(venn_abers_details(fit, rejected[[1L]]), rejected[[2L]])
     }
     # The shipped evaluation belongs to the example's own outcome name.
     replay <- workers && outcome == ".pred"

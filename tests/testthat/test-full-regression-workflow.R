@@ -8,7 +8,7 @@ close <- function(actual, expected, s = 1) assert_conditions(
   all(is.finite(actual)), all(is.finite(expected)),
   all(abs(actual - expected) <= 1e-10 * s + 1e-10 * abs(expected)))
 
-error <- function(expr, text = "") {
+error <- function(expr, text) {
   e <- tryCatch(suppressWarnings(force(expr)), error = identity)
   stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
 }
@@ -235,21 +235,26 @@ testthat::test_that("invalid full regression options, data and plans fail before
   list2env(regression_transfer_case(), environment())
   data <- original; base <- make_base(data)
   before <- length(audit$fits)
-  for (option in list(list(classification = "binary"), list(event_level = "first"), list(precision = NULL),
-    list(loss = "log"), list(model_training = "shared"), list(m = 1, epsilon = .5), list(m = TRUE),
-    list(m = 1.5), list(epsilon = 0), list(epsilon = 1), list(epsilon = NA_real_))) {
-    error(do.call(calibrated_workflow, c(list(base, "truth", prediction_model = "full"), option)))
-  }
+  rejected <- function(options, text) for (option in options)
+    error(do.call(calibrated_workflow, c(list(base, "truth", prediction_model = "full"), option)), text)
+  rejected(list(list(classification = "binary"), list(event_level = "first"), list(precision = NULL), list(loss = "log")),
+    "Regression does not accept explicit classification, event_level, precision or loss options.")
+  rejected(list(list(model_training = "shared")), "`model_training` requires classification = 'ovo' or 'ovr'.")
+  rejected(list(list(m = 1, epsilon = .5)), "Supply only one of `m` and `epsilon`.")
+  rejected(list(list(m = TRUE), list(m = 1.5)), "`m` must be one positive whole number.")
+  rejected(list(list(epsilon = 0), list(epsilon = 1), list(epsilon = NA_real_)),
+    "`epsilon` must be one number strictly between 0 and 1.")
   for (bad in list(NULL, "f", "FULL", NA_character_, c("full", "matched"), TRUE))
-    error(calibrated_workflow(base, "truth", prediction_model = bad), "prediction_model")
-  error(calibrated_workflow(base, "truth", prediction_m = "full"), "prediction_m")
+    error(calibrated_workflow(base, "truth", prediction_model = bad), "`prediction_model` must be one of: matched, full.")
+  error(calibrated_workflow(base, "truth", prediction_m = "full"), "`...` must be empty; unsupported argument: prediction_m.")
   for (method in c("inductive", "cross")) {
     plan <- make_plan(data, method)
     error(generics::fit(calibrated_workflow(base, "truth", method = method,
-      prediction_model = "full", splits = plan), data[30:1, ]), "data binding")
+      prediction_model = "full", splits = plan), data[30:1, ]), "Split data binding does not match the local selected raw data")
     for (option in list(list(m = 9), list(epsilon = .01))) {
       error(generics::fit(do.call(calibrated_workflow, c(list(base, "truth", method = method,
-        prediction_model = "full", splits = plan), option)), data), "calibration size")
+        prediction_model = "full", splits = plan), option)), data),
+          if (method == "inductive") "Inductive1 calibration size 8: `m` must be" else "part1 calibration size 3: `m` must be")
     }
     invalid <- make_plan(data, method, list(1:28, 29:30))
     error(generics::fit(calibrated_workflow(base, "truth", method = method,
@@ -266,10 +271,13 @@ testthat::test_that("failed or nonfinite regression models name the fit that fai
   for (method in c("inductive", "cross")) {
     for (size in c(30L, if (method == "cross") 27L else 22L)) {
       for (arg in c("fail_size", "bad_size")) {
+        label <- if (size == 30L) "Full1" else if (method == "cross") "part1" else "Inductive1"
         engine <- do.call(parsnip::set_engine, c(list(spec, "reference"), setNames(list(size), arg)))
         broken <- workflows::update_model(base, engine)
         error(generics::fit(calibrated_workflow(broken, "truth", method = method, prediction_model = "full",
-          splits = make_plan(data, method)), data), if (size == 30L) "Full1" else if (method == "cross") "part1" else "Inductive1")
+          splits = make_plan(data, method)), data), if (arg == "fail_size")
+            paste(label, "base workflow training: untrainable regression model") else
+            paste0("`", label, " base regression prediction` must be a numeric vector of finite values"))
       }
     }
   }
@@ -308,13 +316,15 @@ testthat::test_that("automatic full regression plans replay exactly and reject o
       splits = local_calibration_splits(list(plan), names(data)), seed = 42), data)
     stopifnot(identical(venn_abers_details(auto, data), venn_abers_details(explicit, data)),
       any(grepl("full-model transfer", capture.output(print(workflows::extract_fit_engine(auto))), fixed = TRUE)))
-    for (type in c("prob", "class", "conf_int", "pred_int")) error(predict(auto, data, type = type), "type")
-    error(predict(auto, data, prediction_model = "matched"), "prediction_model")
-    error(venn_abers_details(auto, data, prediction_model = "matched"), "prediction_model")
-    error(predict(auto, data, loss = "log"), "Regression")
-    error(venn_abers_details(auto, data, loss = NULL), "Regression")
+    for (type in c("prob", "class", "conf_int", "pred_int")) error(predict(auto, data, type = type),
+      "`type` must be one of: numeric.")
+    error(predict(auto, data, prediction_model = "matched"), "`...` must be empty; unsupported argument: prediction_model.")
+    error(venn_abers_details(auto, data, prediction_model = "matched"),
+      "`...` must be empty; unsupported argument: prediction_model.")
+    error(predict(auto, data, loss = "log"), "Regression does not accept `loss`.")
+    error(venn_abers_details(auto, data, loss = NULL), "Regression does not accept `loss`.")
     error(calibrate_workflow(workflows::extract_fit_engine(auto)$models$Full1, data, "truth",
-      prediction_model = "full"), "prediction_model")
+      prediction_model = "full"), "Unknown argument: 'prediction_model'.")
   }
   testthat::expect_true(TRUE)
 })
@@ -468,13 +478,14 @@ testthat::test_that("incomplete outer full regression evaluations never pass the
       if (change == "metric") bad$.metrics[[1L]] <- bad$.metrics[[1L]][-1L, ]
       if (change == "repeat") bad$id2[1L] <- "wrong"
       if (change == "truth") bad$.predictions[[1L]]$truth[1L] <- NA_real_
-      error(check(bad, outer))
+      error(check(bad, outer), outer_audit_rejection[[change]])
     }
     fail_metric <- yardstick::new_numeric_metric(function(data, ...) stop("metric failed"), direction = "minimize")
     bad <- suppressWarnings(tune::fit_resamples(ordered_model, outer,
       metrics = yardstick::metric_set(yardstick::rmse, fail_metric), control = control))
     stopifnot(nrow(tune::collect_notes(bad)) > 0L)
-    error(check(bad, outer))
+    # tune cannot collect a metric that failed, so the check stops before its audit of the notes.
+    testthat::expect_error(suppressWarnings(check(bad, outer)), class = "vctrs_error_incompatible_type")
     partial <- rsample::manual_rset(list(holdout,
       rsample::make_splits(list(analysis = 1:36, assessment = 37:60), data)), c("First", "Second"))
     for (sizes in list(48L, c(36L, 48L))) {
@@ -482,7 +493,7 @@ testthat::test_that("incomplete outer full regression evaluations never pass the
       bad_model <- calibrated_workflow(broken, "truth", method = method, prediction_model = "full", splits = ordered)
       bad <- suppressWarnings(tune::fit_resamples(bad_model, partial, metrics = scoring, control = control))
       stopifnot(nrow(tune::collect_notes(bad)) == length(sizes))
-      error(check(bad, partial))
+      error(check(bad, partial), "nrow(notes) == 0L")
     }
   }
   testthat::expect_true(TRUE)

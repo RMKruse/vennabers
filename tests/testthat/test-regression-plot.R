@@ -39,7 +39,7 @@ regression_plot(truth, prediction, xlim = c(-5, 8), xaxs = "i", main = "Own titl
 assert_conditions(identical(graphics::par("usr")[1:2], c(-5, 8)))
 
 # Both diagrams share one grid, which a failing draw restores as well.
-error(regression_plot(truth, prediction, which = c("observed", "residual"), ylim = "bad"), "ylim")
+error(regression_plot(truth, prediction, which = c("observed", "residual"), ylim = "bad"), "'ylim'")
 assert_conditions(identical(graphics::par("mfrow"), layout))
 
 # `which` names distinct diagrams.

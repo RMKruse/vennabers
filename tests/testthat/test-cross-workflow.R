@@ -40,7 +40,7 @@ testthat::test_that("cross-workflow", {
   explicit <- generics::fit(calibrated_workflow(base, "truth", method = "cross", splits = resolve), data)
   stopifnot(identical(venn_abers_details(fitted, data), venn_abers_details(explicit, data)))
 
-  error <- function(expr, text = "") {
+  error <- function(expr, text) {
     result <- tryCatch(suppressWarnings(force(expr)), error = identity)
     stopifnot(inherits(result, "error"), grepl(text, conditionMessage(result), fixed = TRUE))
   }
@@ -153,41 +153,47 @@ testthat::test_that("cross-workflow", {
 
   # Validate the entire partition before any inner model learns, even a bad last fold.
   before <- counts$fit
-  for (v in list(NULL, TRUE, 1, 1.5, Inf, NA_real_, c(2, 3), 41)) error(generics::fit(model(v = v), data), "v")
-  error(model(calibration_prop = .2), "calibration_prop")
+  for (v in list(NULL, TRUE, 1, 1.5, Inf, NA_real_, c(2, 3), 41)) error(generics::fit(model(v = v), data),
+    if (identical(v, 41)) "`v` cannot exceed the number of local rows" else "`v` must be one finite whole number of at least two folds.")
+  error(model(calibration_prop = .2), "`calibration_prop` requires method = 'inductive'.")
   error(model(splits = plan, v = 5), "cannot be combined")
   error(model(splits = plan, strata = NULL), "cannot be combined")
-  error(model(splits = plan$splits[[1]]), "rset")
+  error(model(splits = plan$splits[[1]]), "`splits` must be NULL, an IID Cross rset, or a function of local data.")
   for (ids in list(c("a", "a", "b"), c("a", "", "b"), c("a", NA, "b"))) {
     bad <- plan
     bad$id <- ids
-    error(generics::fit(model(splits = bad), data), "fold ID")
+    error(generics::fit(model(splits = bad), data), "Invalid fold ID name '")
   }
   for (indices in list(c(1, 1), c(0, 1), c(1, 41), c(1, NA), c(1, Inf), c(1, 2.5), numeric())) {
     for (field in c("in_id", "out_id")) {
       bad <- plan
       bad$splits[[3]][[field]] <- indices
-      error(generics::fit(model(splits = bad), data), "partition")
+      error(generics::fit(model(splits = bad), data), "large must partition all rows into nonempty")
     }
   }
   for (held in list(list(1:7, 7:20, 21:40), list(1:7, 9:20, 21:40))) {
-    error(generics::fit(model(splits = make_plan(data, held)), data), "exactly once")
+    error(generics::fit(model(splits = make_plan(data, held)), data),
+      "Cross assessment folds must partition every local row exactly once.")
   }
   bad <- plan
   bad$splits[[3]]$in_id <- 1:19
-  error(generics::fit(model(splits = bad), data), "partition")
+  error(generics::fit(model(splits = bad), data), "large must partition all rows into nonempty")
   bad <- plan
   bad$splits[[3]] <- bad$splits[[2]]
-  error(generics::fit(model(splits = bad), data), "exactly once")
+  error(generics::fit(model(splits = bad), data), "Cross assessment folds must partition every local row exactly once.")
   bad <- plan
   class(bad) <- c("group_vfold_cv", class(bad))
-  error(generics::fit(model(splits = bad), data), "simple Cross")
+  error(generics::fit(model(splits = bad), data),
+    "`splits` must supply a simple Cross IID rset with at least two folds and only splits/id")
   bad <- plan
   class(bad$splits[[3]]) <- c("boot_split", class(bad$splits[[3]]))
-  error(generics::fit(model(splits = bad), data), "simple Cross")
-  error(generics::fit(model(splits = rsample::vfold_cv(data, v = 2, repeats = 2)), data), "simple Cross")
-  error(generics::fit(model(splits = rsample::bootstraps(data, times = 2)), data), "simple Cross")
-  error(generics::fit(model(splits = function(data) 1:10), data), "simple Cross")
+  error(generics::fit(model(splits = bad), data), "large must be a simple Cross IID split from vfold_cv() or make_splits().")
+  error(generics::fit(model(splits = rsample::vfold_cv(data, v = 2, repeats = 2)), data),
+    "`splits` must supply a simple Cross IID rset with at least two folds and only splits/id")
+  error(generics::fit(model(splits = rsample::bootstraps(data, times = 2)), data),
+    "`splits` must supply a simple Cross IID rset with at least two folds and only splits/id")
+  error(generics::fit(model(splits = function(data) 1:10), data),
+    "`splits` must supply a simple Cross IID rset with at least two folds and only splits/id")
   for (change in c("values", "type", "levels", "order", "target")) {
     foreign <- data
     if (change == "values") foreign$x[1] <- 99
@@ -195,7 +201,7 @@ testthat::test_that("cross-workflow", {
     if (change == "levels") levels(foreign$truth) <- rev(levels(foreign$truth))
     if (change == "order") foreign <- foreign[40:1, ]
     if (change == "target") foreign$truth[1] <- "a.b"
-    error(generics::fit(model(splits = plan), foreign), "data binding")
+    error(generics::fit(model(splits = plan), foreign), "Split data binding does not match the local selected raw data")
   }
   stopifnot(counts$fit == before)
 
@@ -210,12 +216,15 @@ testthat::test_that("cross-workflow", {
   conflict$id <- rev(conflict$id)
   error(local_calibration_splits(list(plan, conflict), names(data)), "entries 1 and 2")
   conflict <- rsample::manual_rset(rev(plan$splits), rev(plan$id))
-  error(local_calibration_splits(list(plan, conflict), names(data)), "Conflicting")
-  error(local_calibration_splits(list(plan, make_plan(data, list(1:8, 9:20, 21:40))), names(data)), "Conflicting")
-  error(local_calibration_splits(list(plan, plan$splits[[1]]), names(data)), "Conflicting")
+  error(local_calibration_splits(list(plan, conflict), names(data)),
+    "Conflicting prepared plans for identical local data in entries 1 and 2.")
+  error(local_calibration_splits(list(plan, make_plan(data, list(1:8, 9:20, 21:40))), names(data)),
+    "Conflicting prepared plans for identical local data in entries 1 and 2.")
+  error(local_calibration_splits(list(plan, plan$splits[[1]]), names(data)),
+    "Conflicting prepared plans for identical local data in entries 1 and 2.")
   error(resolver(transform(data, id = id + 1L)), "No prepared plan")
   partial <- local_calibration_splits(list(plan), c("x", "id"))
-  error(generics::fit(model(splits = partial), data), "canonical selected")
+  error(generics::fit(model(splits = partial), data), "Prepared plan columns must match all canonical selected raw columns")
 
   # One RNG scope covers resolver and all fold fits; errors restore it as well.
   set.seed(66)
@@ -239,13 +248,15 @@ testthat::test_that("cross-workflow", {
   calls <- 0L
   broken <- function(data) { calls <<- calls + 1L; runif(1); stop("resolver failure") }
   saved_rng <- .Random.seed
-  error(generics::fit(model(splits = broken, seed = 42), data), "resolver failure")
+  error(generics::fit(model(splits = broken, seed = 42), data),
+    "cross rsample split failed (nonempty training and calibration required): resolver failure")
   stopifnot(calls == 1L, identical(saved_rng, .Random.seed))
 
   # Invalid engine probabilities and a single engine failure cannot shrink the ensemble.
   for (output in c("missing", "unknown", "duplicate", "nonfinite")) {
     bad_base <- workflows::update_model(base, parsnip::set_engine(spec, "reference", output = output))
-    error(generics::fit(calibrated_workflow(bad_base, "truth", method = "cross", splits = plan), data), "probabilit")
+    error(generics::fit(calibrated_workflow(bad_base, "truth", method = "cross", splits = plan), data),
+      "small base workflow must return finite probabilities for original classes 'a b'")
   }
   bad_base <- workflows::update_model(base, parsnip::set_engine(spec, "reference", fail = TRUE))
   error(generics::fit(calibrated_workflow(bad_base, "truth", method = "cross", splits = plan), data), "small base workflow training")

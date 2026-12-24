@@ -63,8 +63,8 @@ testthat::test_that("pairwise calibration grid scores the coupled complete matri
                     dimnames = list(NULL, names(component$folds)))
     predict(core, input, loss = state$loss)$probability
   })
-  testthat::expect_lte(max(abs(predicted - vennabers:::.couple_ovo(points, pairs,
-                                                         levels(data$truth)))), 1e-10)
+  # Odds form of the coupling, written independently of the package's own.
+  testthat::expect_lte(max(abs(predicted - pairwise_reference()$couple(points, levels(data$truth)))), 1e-10)
   path <- tempfile(fileext = ".rds")
   on.exit(unlink(path), add = TRUE)
   saveRDS(fitted, path)
@@ -213,7 +213,7 @@ testthat::test_that("model-only joint selection uses a separate global Cartesian
                          nrow(two))
   config$joint_resamples <- NULL
   testthat::expect_error(calibrated_workflow(base, "truth", classification = "ovo",
-    model_training = "pairwise", tuning = config), "joint_resamples")
+    model_training = "pairwise", tuning = config), "requires `tuning$joint_resamples` on global data.", fixed = TRUE)
 })
 
 testthat::test_that("missing pair predictions invalidate the global candidate", {
@@ -230,7 +230,7 @@ testthat::test_that("missing pair predictions invalidate the global candidate", 
   testthat::expect_error(generics::fit(calibrated_workflow(base, "truth",
     classification = "ovo", model_training = "pairwise",
     loss = tune::tune("va_loss"), tuning = config, seed = 7), data),
-    "No eligible calibration grid candidate")
+    "No eligible calibration grid candidate", fixed = TRUE)
 })
 
 testthat::test_that("explicit global S/F roles stay separate from local pair plans", {

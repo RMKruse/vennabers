@@ -75,7 +75,7 @@ testthat::test_that("shared two-class Tailor logistic plans fail before any lear
     inner <- if (strategy == "holdout") "Holdout1" else "bad"
     testthat::expect_error(generics::fit(calibrated_workflow(base, "truth", classification = classification,
       splits = two_class_va, postprocessing = post), d),
-      paste0("Inductive1 / ", inner, " tailor_logistic B/P plan: ", case$pattern))
+      paste0("^Inductive1 / ", inner, " tailor_logistic B/P plan: ", case$pattern))
   }
 })
 
@@ -105,8 +105,10 @@ testthat::test_that("shared two-class Tailor logistic refuses failed fits withou
       }, .package = "probably")
       # An empty estimate list already breaks Tailor's own fit; the rest reach the P check.
       # A falsified rank also makes Tailor's own prediction warn before that check.
-      refused <- function() testthat::expect_error(generics::fit(spec, d), paste0("Inductive1 / ", inner, " tailor_logistic",
-        if (fault != "missing") ".*: P "), info = paste(classification, strategy, fault))
+      refused <- function() testthat::expect_error(generics::fit(spec, d), paste0("Inductive1 / ", inner,
+        " tailor_logistic (B=120, P=60): ", switch(fault, none = "P has no learned logistic state", missing = "",
+          rank = "P requires full design rank 2",
+            "P logistic fit did not converge")), fixed = TRUE, info = paste(classification, strategy, fault))
       if (fault == "rank") testthat::expect_warning(refused(), "prediction from rank-deficient fit") else refused()
       testthat::expect_identical(calls, target, info = paste(classification, strategy, fault))
     })
@@ -126,13 +128,13 @@ testthat::test_that("shared two-class Tailor logistic refuses failed fits withou
   for (classification in c("ovo", "ovr")) local({
     testthat::expect_error(generics::fit(calibrated_workflow(formula_base, "truth", classification = classification,
       splits = two_class_va, postprocessing = two_class_post("holdout")), constant),
-      "Holdout1 tailor_logistic.*P requires full design rank 2")
+      "Inductive1 / Holdout1 tailor_logistic (B=120, P=60): P requires full design rank 2", fixed = TRUE)
     calls <- 0L
     testthat::local_mocked_bindings(cal_estimate_logistic = function(...) { calls <<- calls + 1L; original(...) }, .package = "probably")
     # Both glm warnings keep their context; the structural convergence check refuses the fit.
     testthat::expect_warning(testthat::expect_warning(testthat::expect_error(generics::fit(calibrated_workflow(formula_base, "truth",
       classification = classification, splits = tiny_va, postprocessing = tiny), separable_data),
-      "Inductive1 / Holdout1 tailor_logistic \\(B=60, P=10\\): P logistic fit did not converge to finite coefficients"),
+      "Inductive1 / Holdout1 tailor_logistic (B=60, P=10): P logistic fit did not converge to finite coefficients", fixed = TRUE),
       "Holdout1 tailor_logistic.*algorithm did not converge"), "Holdout1 tailor_logistic.*fitted probabilities numerically 0 or 1")
     testthat::expect_identical(calls, 1L)
     warnings <- character()
@@ -164,7 +166,7 @@ testthat::test_that("Tailor's own fallback to no calibration is refused on every
     context <- paste0(if (path == "pairwise") "pair_1 ", "Inductive1 / ", if (strategy == "holdout") "Holdout1" else "Fold1",
       " tailor_logistic")
     testthat::expect_warning(testthat::expect_error(generics::fit(do.call(calibrated_workflow, args), data),
-      paste0(context, ".*P has no learned logistic state")), paste0(context, ".*No calibration is applied"))
+      paste0("^", context, " .*: P has no learned logistic state")), paste0(context, ".*No calibration is applied"))
   }
 })
 
@@ -269,7 +271,8 @@ testthat::test_that("pairwise Tailor logistic refuses a failed class-pair postpr
       if (calls == target) result$estimates[[1]]$estimate$converged <- FALSE
       result
     }, .package = "probably")
-    testthat::expect_error(generics::fit(spec, d), paste0("pair_2 Fold2 / ", inner, " tailor_logistic.*: P "),
+    testthat::expect_error(generics::fit(spec, d), paste0("^pair_2 Fold2 / ", inner, " tailor_logistic .*: P ",
+      if (fault == "none") "has no learned logistic state" else "logistic fit did not converge"),
       info = paste(strategy, fault))
     testthat::expect_identical(calls, target, info = paste(strategy, fault))
   })

@@ -20,7 +20,7 @@ expect_error <- function(expr, argument) {
   }, error = identity)
   stopifnot(
     inherits(error, "error"),
-    grepl(paste0("`", argument, "`"), conditionMessage(error), fixed = TRUE)
+    startsWith(conditionMessage(error), paste0("`", argument, "`"))
   )
 }
 
