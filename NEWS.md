@@ -7,10 +7,11 @@ inside `tune::fit_resamples()` or under a non-default RNG kind, for multiclass
 fits on x86_64 (Linux, Windows and Intel Macs), and for base workflows with
 case weights, which are now an error (see "Changed results"), and for `joint`
 model tuning with a static `splits` plan, for frozen workflows whose Tailor
-adjusts the final output and for numeric Cross fold IDs that differ but print
-alike, which now stop (see "New errors"). Rows without a base prediction,
-which stopped `predict()` and some fits, now come back as `NA` or are dropped
-from calibration (see "Fewer errors").
+adjusts the final output, for numeric Cross fold IDs that differ but print
+alike and for base recipes with a case-weight column, which now stop (see
+"New errors"). Rows without a base prediction, which stopped `predict()` and
+some fits, now come back as `NA` or are dropped from calibration (see "Fewer
+errors").
 
 ## Changed results
 
@@ -102,6 +103,18 @@ from calibration (see "Fewer errors").
   fit failed with a misleading "at least two non-empty folds" error, and with
   more IDs two folds silently became one. The error names the shared label.
   Use character fold labels or whole numbers below `1e15`.
+- `calibrated_workflow()` now stops when the base recipe has a column in the
+  role `case_weights`. recipes assigns that role by itself when a recipe is
+  built from data with a `hardhat::importance_weights()` or
+  `hardhat::frequency_weights()` column, also without
+  `workflows::add_case_weights()`. In 1.0.0 such a workflow fitted without a
+  message, but inconsistently: with frequency weights,
+  `recipes::step_normalize()` learned weighted while the model did not, and
+  `predict()` failed without the weight column. The error names the column.
+  Build the recipe from data without it, and also leave it out of the fit data
+  or name the other columns in `predictors`; otherwise `predict()` still needs
+  it. Specifications saved with 1.0.0 stop with the same error at `fit()`.
+  `calibrate_workflow()` still accepts a workflow trained with case weights.
 
 ## Fewer errors
 
