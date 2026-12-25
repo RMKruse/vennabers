@@ -222,7 +222,9 @@ predictors lands. The remaining rows must still meet the calibration rules, and
 regression resolves \code{m} and \code{epsilon} on them. \code{folds} in the
 fitted engine keeps the planned rows, \code{calibration} the rows used.}
 \item{Other invalid values}{Infinite predictions, probabilities outside [0, 1]
-and class rows that do not sum to one are errors that name the affected rows.}
+and class rows whose sum is more than 1e-6 away from one are errors that name
+the affected rows. The tolerance admits engines that compute in single
+precision, such as xgboost.}
 }
 \code{NaN} counts as missing. To keep rows with missing predictors, impute them
 in the base workflow's recipe. The same rules hold for

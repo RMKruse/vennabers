@@ -126,6 +126,17 @@ from calibration (see "Fewer errors").
   does the same. The remaining rows must meet the usual calibration rules, and
   regression resolves `epsilon` on them. Tuning scores each candidate on the
   rows it can predict. To keep the rows, impute the predictors in the recipe.
+- Multiclass probabilities from engines that compute in single precision, such
+  as xgboost, are now accepted. Class rows may sum to within `1e-6` of one; in
+  1.0.0 the limit was `1e-8`, which float32 rows exceed, so most rows of a
+  multiclass xgboost model were rejected. The new limit holds for class matrices
+  in `venn_abers()`, `cross_venn_abers()`, `brier_score()`, `log_loss()` and
+  `calibration_plot()`, and wherever `calibrated_workflow()`,
+  `calibrate_workflow()`, tuning, `model_adapter()` and `venn_abers_decode()`
+  check class probabilities, including those of two classes. Multiclass rows
+  are still divided by their sum before calibration, so the new limit changes
+  no result of rows that were accepted before. A row further from one is still
+  an error.
 - Missing outcomes were and are rejected before any split. The error now says
   how many values are missing and in which rows. Base predictions that are
   infinite, outside [0, 1] or do not sum to one remain errors, and the message
