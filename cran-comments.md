@@ -16,13 +16,13 @@ The two PMLR papers have no DOI and use authors (year) <https:...>.
 ## Test environments
 
 * Local: macOS 26 arm64, R 4.6.1
-* win-builder: R-release (4.6.2) and R-devel (2026-12-24 r91153)
+* win-builder: R-release (4.6.2) and R-devel (2026-12-25 r91158)
 * GitHub Actions: Ubuntu 24.04, Windows Server 2025, macOS 15 x86_64 and
   arm64, each with R-release (4.6.2) and R-oldrel-1 (4.5.3); Ubuntu with
   R-devel; Ubuntu with the declared minimum versions of the suggested
   packages; Ubuntu without the suggested modeling packages
-* R-hub, R-devel: Linux, Windows, macOS arm64, gcc-asan, clang-asan,
-  clang-ubsan, ATLAS, MKL, donttest and nosuggests
+* R-hub, R-devel: Linux, Windows, gcc-asan, clang-asan, clang-ubsan, ATLAS,
+  MKL, donttest and nosuggests
 * R-hub, Ubuntu: R-release (4.6.2) and R-next (4.6.2 patched)
 
 ## R CMD check results
@@ -34,7 +34,8 @@ R-release and R-devel. "CRAN incoming feasibility" is OK there, without a note
 on misspelled words.
 
 The completed R-hub checks report no errors, warnings or notes, except on
-Windows (the macOS x86_64 machine failed to set up R and checked nothing):
+Windows (the two macOS machines checked nothing: x86_64 failed to set up R, and
+no arm64 machine was available):
 
 * Windows (R-devel): 1 error (tests), all failures in
   `test-parity-fixture-hashes.R`. R-hub builds the package from a Git
@@ -42,16 +43,12 @@ Windows (the macOS x86_64 machine failed to set up R and checked nothing):
   their SHA-256 hashes no longer match. The submitted archive passes this test
   on win-builder.
 
-GitHub Actions reports no errors or warnings, and two notes:
+GitHub Actions reports no errors or warnings, and one note:
 
 * checking HTML version of manual ... NOTE
   The runners lack the V8 package and some also a recent HTML Tidy, so the
   checks of math rendering and HTML validation are skipped. The local check has
   both tools and reports no note.
-* checking examples ... NOTE
-  Only on macOS x86_64 with R-release, a slow runner: the example of
-  `calibrate_workflow()` took 7.1 s, above the limit of 5 s. No other platform
-  reports it; on win-builder all examples together take 12 to 15 s.
 
 ## Notes for the reviewer
 
@@ -62,4 +59,4 @@ the GitHub Actions matrix and locally before each release.
 
 ## Reverse dependencies
 
-None on CRAN or Bioconductor (checked on 2026-12-26).
+None on CRAN or Bioconductor (checked on 2026-12-27).
