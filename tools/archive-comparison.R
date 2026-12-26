@@ -14,7 +14,8 @@
 # process then compares the two records bitwise with identical(), writes
 # comparison.csv and summary.md, prints the summary and exits with status 1 on
 # any difference, error or missing output. An error never counts as a match,
-# even when both releases raise it alike. Not part of R CMD check.
+# even when both releases raise it alike. Stored fields that only the candidate
+# has are listed as added and do not fail the run. Not part of R CMD check.
 
 # Stored fields without what may differ between two releases or processes
 # without a changed result: recorded package versions, parsnip's timing of
@@ -126,10 +127,45 @@ archive_failure <- function(outputs, output, label) {
   NULL
 }
 
+# Splits the candidate's stored fields into those the previous release has too
+# (`common`, for the comparison) and the paths of those it lacks (`added`). A
+# field is a named element of a list, at any depth, also inside unnamed lists
+# such as one entry per fold. Columns of a stored data frame and attributes
+# belong to their field's value and stay in `common`.
+archive_added_fields <- function(a, b, path = "") {
+  unchanged <- list(common = b, added = character())
+  fields <- function(x) is.list(x) && !is.data.frame(x)
+  if (!fields(a) || !fields(b)) return(unchanged)
+  # Plain lists, so that no class method for `[` or `[[` interferes.
+  kept <- attributes(b)
+  a <- unclass(a)
+  b <- unclass(b)
+  labels <- if (is.null(names(b))) sprintf("[[%d]]", seq_along(b)) else paste0("$", names(b), recycle0 = TRUE)
+  comparable <- !is.null(names(b)) && (!length(a) || !is.null(names(a)))
+  new <- if (comparable) nzchar(names(b)) & !names(b) %in% names(a) else logical(length(b))
+  added <- paste0(path, labels[new], recycle0 = TRUE)
+  b <- b[!new]
+  labels <- labels[!new]
+  # Other names or another length are a difference already.
+  if (length(a) == length(b) && identical(names(a), names(b))) {
+    for (i in seq_along(b)) {
+      nested <- archive_added_fields(a[[i]], b[[i]], paste0(path, labels[i]))
+      b[i] <- list(nested$common)
+      added <- c(added, nested$added)
+    }
+  }
+  if (!length(added)) return(unchanged)
+  kept$names <- if (length(b) || !is.null(names(a))) names(b)
+  attributes(b) <- kept
+  list(common = b, added = added)
+}
+
 # One row per case and output. `status` is "failed" when either side has an
 # error or lacks the output, even if both sides agree; otherwise "identical" or
 # "different", compared bitwise (num.eq = FALSE). `detail` names each failing
-# side with the operation and message, or the first difference.
+# side with the operation and message, or the first difference. Each stored
+# field that only the candidate has gets a further row of the output "fields"
+# with status "added" and its path; the comparison covers the other fields.
 archive_compare <- function(previous, candidate, releases = c(previous = "previous", candidate = "candidate")) {
   cases <- union(names(previous), names(candidate))
   rows <- lapply(cases, function(case) {
@@ -140,17 +176,21 @@ archive_compare <- function(previous, candidate, releases = c(previous = "previo
       failure <- c(archive_failure(a, output, releases[["previous"]]),
                    archive_failure(b, output, releases[["candidate"]]))
       if (length(failure)) return(list(status = "failed", detail = paste(failure, collapse = "; ")))
-      difference <- archive_first_difference(a[[output]], b[[output]])
-      list(status = if (is.na(difference)) "identical" else "different", detail = difference)
+      fields <- if (output == "fields") archive_added_fields(a[[output]], b[[output]]) else list(common = b[[output]])
+      difference <- archive_first_difference(a[[output]], fields$common)
+      list(status = c(if (is.na(difference)) "identical" else "different", rep("added", length(fields$added))),
+           detail = c(difference, fields$added))
     })
-    data.frame(case = rep(case, length(outputs)), output = as.character(outputs),
-               status = vapply(compared, `[[`, "", "status"), detail = vapply(compared, `[[`, "", "detail"))
+    status <- lapply(compared, `[[`, "status")
+    data.frame(case = rep(case, sum(lengths(status))), output = rep(as.character(outputs), lengths(status)),
+               status = as.character(unlist(status)), detail = as.character(unlist(lapply(compared, `[[`, "detail"))))
   })
   do.call(rbind, rows)
 }
 
-# Exit status of the tool: 0 only when every output is identical.
-archive_status <- function(result) if (all(result$status == "identical")) 0L else 1L
+# Exit status of the tool: 0 only when every output is identical, apart from
+# added stored fields.
+archive_status <- function(result) if (all(result$status %in% c("identical", "added"))) 0L else 1L
 
 archive_summary <- function(result, previous, candidate) {
   record <- function(x) c(sprintf("| %s | %s | `%s` |", x$role, x$vennabers, x$source))
@@ -165,14 +205,16 @@ archive_summary <- function(result, previous, candidate) {
     sprintf("- Platform: %s (%s)", candidate$platform, candidate$os),
     sprintf("- R: %s", candidate$r),
     sprintf("- Integration packages: %s", packages),
-    sprintf("- Result: %s (%d cases, %d outputs, %d different, %d failed)",
-            verdict, length(unique(result$case)), nrow(result), count("different"), count("failed")),
+    sprintf("- Result: %s (%d cases, %d outputs, %d different, %d failed, %d added fields)",
+            verdict, length(unique(result$case)), nrow(result) - count("added"), count("different"), count("failed"),
+            count("added")),
     "",
     "| Role | vennabers | Source |",
     "| --- | --- | --- |",
     record(previous), record(candidate),
     if (nrow(problems)) c("",
-      "| Case | Output | Status | Failure, or first difference (previous vs candidate) |", "| --- | --- | --- | --- |",
+      "| Case | Output | Status | Failure, first difference (previous vs candidate), or added field |",
+      "| --- | --- | --- | --- |",
       sprintf("| %s | %s | %s | `%s` |", problems$case, problems$output, problems$status, table_cell(problems$detail))))
 }
 
