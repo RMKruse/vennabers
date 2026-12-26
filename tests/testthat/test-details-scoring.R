@@ -1,7 +1,7 @@
 # A details request scores each source once, an ordinary prediction builds no
 # detail table, and neither changes a value.
 
-# The task predictions of 1.0.0, kept as the identical() oracle (ADR 0002):
+# The task predictions of 1.1.0, kept as the identical() oracle (ADR 0002):
 # they score every source again for the details and always request the details
 # of a shared multiclass calibrator.
 previous_fold_details <- function(calibrator, points, ...) {
