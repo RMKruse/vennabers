@@ -394,6 +394,14 @@ both values to 17 significant digits). The tool prints the summary and exits
 with status 1 on any difference or failure. Keep only the summary in the
 release log and remove the directory afterwards.
 
+**Added stored fields (rule for 1.3 and later).** A stored field present only
+in the candidate's object is reported with status `added`. It does not fail
+the comparison, and the release log names and justifies every added field.
+Fields present in both versions are compared as above with `identical(num.eq =
+FALSE, single.NA = FALSE)`. The change to `tools/archive-comparison.R` belongs
+with the archive-comparison work (#155, next to #138) and lands before the
+first release that adds stored fields (1.3).
+
 On CI, start the `archive-comparison` workflow by hand on the candidate ref
 (it must also exist on `main` to be offered). It runs the eight required
 platform/R combinations and adds each summary to the job summary. `previous`

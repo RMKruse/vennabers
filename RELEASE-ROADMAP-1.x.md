@@ -538,8 +538,10 @@ Quellen: [Vertrag für Top-Label-VA festlegen][toplabel],
      Bereich;
    - Cross ohne Gültigkeitsaussage.
 2. **SC-CP-Vorhersageintervall** (ADR 0010, Begriff **Vorhersageintervall**):
-   - Generic `venn_abers_interval(object, new_data, level = 0.9, ...)`, nur
-     Inductive mit `outcome_range` (manuell, Workflows, eingefroren);
+   - Generic `venn_abers_interval(object, new_data, level = NULL, ...)`
+     (`NULL` bedeutet das eigene Niveau bei VA-Quantilobjekten und 0,9 bei
+     SC-CP), nur Inductive mit `outcome_range` (manuell, Workflows,
+     eingefroren);
    - exakt nach Ticket 19, ohne Gitter, bei der Vorhersage gerechnet;
    - Schwelle ist der `⌈level · N⌉`-kleinste Score der Niveaumenge samt Test;
    - Ausgabe nur die Spannweite (`.pred_lower`/`.pred_upper`, dazu `.pred`
@@ -629,8 +631,9 @@ Zwei unabhängige Stränge.
    - Score fest `|y − µ(x)|`, Bindungen gepoolt;
    - exakt nach Ticket 23, alle `2m + 1` Positionen beim Fit vorberechnet,
      kein C im Objekt;
-   - `level` beim Fit fest; `venn_abers_interval()` lehnt ein abweichendes
-     ab, `predict()` bricht ab;
+   - `level` beim Fit fest; `venn_abers_interval()` nutzt bei
+     `level = NULL` das Niveau des Objekts und lehnt ein ausdrücklich
+     übergebenes abweichendes Niveau ab, `predict()` bricht ab;
    - Ausgabe `center`, `threshold_lower`/`_upper`, `interval_lower`/`_upper`
      = exakt `µ ± s_max`; `±Inf` zulässig, die Regel
      `r < level/(1 − level)` steht in der Hilfe;
@@ -768,7 +771,7 @@ CRAN-Prüfpunkt.
 | Top-Label-VA | klassenbedingte Top-Label-VA; Cross mit passenden Fold-Modellen; Top-Label-Metrik für yardstick; Top-Label in den tailor-/probably-Bausteinen |
 | VA-Abstention | Breiten für OvO/OvR; Regression; Wahl bzw. Tuning von β; tailor-Adjustment bzw. `.pred_va_width`; Literatur mit Gültigkeitsaussage für eine Breitenregel |
 | Schwellenwahrscheinlichkeiten | zeilenweise Schwellen; Intervallereignisse `a < y ≤ b`; frei übergebene Scores bzw. Schwierigkeitsnormierung; Kurvengrafik je Zeile; tailor-Adjustment |
-| Beschränkter IVAR | naiver IVAR mit Grenzen aus den Daten; einseitige Grenzen; Formel (5) (K14); weitere Regressionsfamilien bzw. Fallgewichte im Kalibrator (K16); Literatur zu beschränktem CVAR bzw. begutachtetes Thm. 2 |
+| Beschränkter IVAR | naiver IVAR mit Grenzen aus den Daten; einseitige Grenzen; Formel (5) (K14); weitere Regressionsfamilien bzw. Fallgewichte im Kalibrator (K16); Literatur zu beschränktem CVAR (IVAR-Thm. 2 ist in Petej/Vovk 2026, COPA 2026, PMLR 329 veröffentlicht) |
 | VA-Regressionsfamilie | allgemeine Verluste mit frei übergebbarem ℓ; Quantil-Multikalibrierung; Multikalibrierung für Klassifikation; Cross-Varianten |
 | SC-CP | Cross-/CV-Varianten; Ergebnisbereich aus den Daten; Punkt nach Gl. (4); Stücke bzw. Stückzahl; `predict(type = "pred_int")`; mehrere Niveaus; Scores „debiased“/„original“; Numerik (kompakte Vorberechnung, rationales Orakel) |
 | Quantil-VA | Workflows mit Zentrum (zuerst eingefrorene Workflow-Paare, dann W/E/T); wählbare oder asymmetrische Scores; wahlweiser Ergebnisbereich; Punktschwelle nach Gl. (4) bei Quelle; Nachprüfung der eigenen Ableitung gegen eine Quelle |
