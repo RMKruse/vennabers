@@ -77,9 +77,10 @@ jobs:
       - name: Record package versions
         run: Rscript --vanilla tools/ci-environment.R "$RUNNER_TEMP/evidence"
       # A step that times out fails the job and is reported; a job that times
-      # out may count as cancelled.
+      # out, after 360 minutes, may count as cancelled. The suite of 1.1.0 took
+      # up to two hours on this runner.
       - name: Run the complete test suite
-        timeout-minutes: 180
+        timeout-minutes: 300
         env:
           TMPDIR: ${{ runner.temp }}
         run: Rscript --vanilla tools/verify.R 4
