@@ -13,7 +13,7 @@ on:
     inputs:
       previous:
         description: Previous release as a CRAN version or a source tarball URL
-        default: "1.0.0"
+        default: "1.1.0"
       previous_ref:
         description: Git ref to build the previous release from instead, while it is not on CRAN
         default: ""

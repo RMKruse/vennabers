@@ -11,8 +11,10 @@ results belong outside `.scratch`; keep only the Markdown result summary there.
 The commands below are those of 1.1.0, with 1.0.0 (tag `v1.0.0`) as the
 previous release; `--ref v1.1.0` is the release branch, whose tip must be the
 candidate commit. For a later release, use its versions in the commands. The
-`archive-comparison` and `performance-comparison` workflows compare with 1.0.0
-by default, so a later release must also pass `-f previous=<version>`.
+`archive-comparison` and `performance-comparison` workflows on this branch
+compare with 1.1.0 by default. While 1.1.0 is not on CRAN, pass
+`-f previous_ref=<submitted commit>`; to compare with another release, pass
+`-f previous=<version>`.
 
 ## One-time setup
 
@@ -397,11 +399,11 @@ release log and remove the directory afterwards.
 On CI, start the `archive-comparison` workflow by hand on the candidate ref
 (it must also exist on `main` to be offered). It runs the eight required
 platform/R combinations and adds each summary to the job summary. `previous`
-is the CRAN version of the previous release (default `1.0.0`);
+is the CRAN version of the previous release (default `1.1.0`);
 `previous_ref` builds it from a Git ref instead:
 
 ```sh
-gh workflow run archive-comparison.yaml --ref v1.1.0                          # 1.0.0 from CRAN
+gh workflow run archive-comparison.yaml --ref v1.1.0 -f previous=1.0.0        # 1.0.0 from CRAN
 gh workflow run archive-comparison.yaml --ref v1.1.0 -f previous_ref=v1.0.0   # 1.0.0 from its tag
 ```
 
