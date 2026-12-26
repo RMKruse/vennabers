@@ -4,11 +4,19 @@
                           classification) {
   regression <- is.null(classes)
   expected <- if (regression) ".pred" else paste0(".pred_", classes)
+  # Rows without a base prediction are not scored, as in yardstick and tune.
+  if (is.data.frame(predictions) && ncol(predictions) && nrow(predictions) == length(truth)) {
+    usable <- !.missing_rows(predictions)
+    if (any(usable) && !all(usable)) {
+      predictions <- predictions[usable, , drop = FALSE]
+      truth <- truth[usable]
+    }
+  }
   if (!is.data.frame(predictions) || nrow(predictions) != length(truth) ||
       !identical(sort(names(predictions)), sort(expected)) ||
       !all(vapply(predictions, function(x) is.numeric(x) && length(x) == length(truth) &&
                     all(is.finite(x)) && (regression || all(x >= 0 & x <= 1)), logical(1))) ||
-      (!regression && any(abs(rowSums(predictions[expected]) - 1) > 1e-8))) {
+      (!regression && !all(.is_unit_total(.row_totals(as.matrix(predictions[expected])))))) {
     stop("Candidate predictions must contain every assessment row and finite ",
          if (regression) "numeric predictions." else "class probabilities.", call. = FALSE)
   }

@@ -29,6 +29,12 @@ the event, and a multiclass tie keeps the first stored level, also with exactly
 two classes. The Python reference facade breaks a binary tie towards the first
 sorted class instead.
 
+Multiclass ties are resolved on the computed binary64 probabilities: the first
+stored level among the bitwise-equal maxima wins. Classes that are tied as exact
+fractions can differ in the last bit after coupling or normalization, so such a
+tie can resolve to any of the tied classes. The Python reference carries the same
+kind of last-bit noise.
+
 Ordered factors only set the column order. Schema-encoded \code{.pred_class}
 columns keep their encoded classes as column names; pass
 \code{venn_abers_decode(prediction, schema)$class} to obtain original class names.

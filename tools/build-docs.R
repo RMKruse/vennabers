@@ -10,6 +10,18 @@ package <- read.dcf(file.path(root, "DESCRIPTION"))[1, "Package"]
 source <- file.path(staging, package)
 stopifnot(file.copy(file.path(root, c("_pkgdown.yml", "pkgdown")), source,
                     recursive = TRUE))
+# The example collections show the scripts of ?vennabers_examples, which
+# test-documentation.R compares with the installed ones.
+script_names <- function(lines, pattern) {
+  sort(sub(pattern, "\\1", regmatches(lines, regexpr(pattern, lines))))
+}
+collections <- Sys.glob(file.path(source, "vignettes", "examples-*.Rmd"))
+shown <- script_names(unlist(lapply(collections, readLines)),
+                      "code=readLines\\(system.file\\(\"examples\", \"([^\"]+)\".*")
+index <- readLines(file.path(source, "man", "vennabers_examples.Rd"))
+index <- index[seq_along(index) > grep("^\\\\section", index)[1]]
+stopifnot("example collections differ from ?vennabers_examples" =
+            identical(shown, script_names(index, "\\\\file\\{([^}]+)\\}.*")))
 destination <- file.path(root, "_site")
 pkgdown::build_site(source, override = list(destination = destination),
                    preview = FALSE)

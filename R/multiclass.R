@@ -9,11 +9,9 @@
     stop("`", argument, "` column names must be non-empty, unique, and match the classes.", call. = FALSE)
   }
   probability <- probability[, classes, drop = FALSE]
-  # rowSums uses extended precision on some platforms. A one-bit normalization
-  # difference can cross a calibration knot; use binary64 additions everywhere.
-  totals <- Reduce(`+`, as.data.frame(probability))
-  if (any(abs(totals - 1) > 1e-8)) {
-    stop("`", argument, "` row sums must be within 1e-8 of one.", call. = FALSE)
+  totals <- .row_totals(probability)
+  if (!all(.is_unit_total(totals))) {
+    stop("`", argument, "` row sums must be within 1e-6 of one.", call. = FALSE)
   }
   probability / totals
 }
@@ -49,8 +47,23 @@
   pairs
 }
 
+# rowSums() may add in extended precision (80-bit long double on x86_64). A
+# one-bit difference in a normalization or pair score can cross a calibration
+# knot, so every multiclass row total adds binary64 columns from left to right,
+# as NumPy does for rows of up to seven columns.
+.row_totals <- function(x) {
+  total <- x[, 1L]
+  for (j in seq_len(ncol(x))[-1L]) total <- total + x[, j]
+  total
+}
+
+# The one row-sum rule for class probabilities, here, in workflows and in
+# tuning. Engines that compute in single precision, such as xgboost, miss one
+# by about 1e-7. A nonfinite total gives FALSE or NA, never TRUE.
+.is_unit_total <- function(total) abs(total - 1) <= 1e-6
+
 .pair_probability <- function(probability, pair) {
-  total <- rowSums(probability[, pair, drop = FALSE])
+  total <- probability[, pair[1L]] + probability[, pair[2L]]
   result <- rep(.5, nrow(probability))
   positive <- total > 0
   result[positive] <- probability[positive, pair[2L]] / total[positive]
@@ -120,7 +133,7 @@
       details[[i]] <- cbind(parts["row"], identity, parts[setdiff(names(parts), "row")])
     }
   }
-  prediction <- if (ovr) points / rowSums(points) else .couple_ovo(points, problems, object$classes)
+  prediction <- if (ovr) points / .row_totals(points) else .couple_ovo(points, problems, object$classes)
   dimnames(prediction) <- dimnames(newdata[[1L]])
   if (type == "class") return(.class_decision(prediction, object$classes))
   if (type == "response") return(prediction)
@@ -138,5 +151,5 @@
     prediction[, pair[2L]] <- prediction[, pair[2L]] + 1 / points[, i]
   }
   prediction <- 1 / prediction
-  prediction / rowSums(prediction)
+  prediction / .row_totals(prediction)
 }

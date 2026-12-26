@@ -10,11 +10,11 @@ writeLines(c(
   "    knitr,",
   "    parsnip (>= 1.6.0),",
   "    tibble(>=3.3.1),",
-  "    testthat (>= 3.0.0)"
+  "    testthat (>= 3.1.7)"
 ), description)
 suggests <- suggested_packages(description)
 stopifnot(identical(suggests$package, c("knitr", "parsnip", "tibble", "testthat")))
-stopifnot(identical(suggests$minimum, c(NA, "1.6.0", "3.3.1", "3.0.0")))
+stopifnot(identical(suggests$minimum, c(NA, "1.6.0", "3.3.1", "3.1.7")))
 
 # testthat runs the checks; it is no integration package and stays unpinned.
 # Documented transitive pins follow the declared minimums.
