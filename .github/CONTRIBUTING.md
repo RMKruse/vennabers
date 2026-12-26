@@ -4,6 +4,54 @@ Report bugs and suggest changes in the
 [issue tracker](https://github.com/RMKruse/vennabers/issues). For a bug, a
 minimal reproducible example and the output of `sessionInfo()` help most.
 
+Everyone taking part in this project agrees to follow its
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Choosing an issue
+
+Comment on an issue and wait for a reply before you start. Some tickets are
+already being worked on, and some depend on planning notes that are not in this
+repository. For a change without an issue, open one first; small corrections
+such as typos need none.
+
+| Label | Meaning |
+| --- | --- |
+| `ready` | Fully specified. Work can start once the issues that block it are closed. |
+| `needs-maintainer-input` | Waits for a decision or action by the maintainer. |
+| `needs-info` | Waits for information. |
+| `needs-triage` | Not yet assessed. |
+
+`ready` describes the ticket. It is not an open invitation to send a pull
+request without asking.
+
+## Pull requests
+
+- **Branch:** open the pull request against `dev`. `main` is the release branch
+  and only accepts `dev`; a check rejects everything else.
+- **Scope:** one issue per pull request, without unrelated changes. Link the
+  issue and name any of its acceptance criteria that you leave open.
+- **Tests:** add a test that fails without your change. The test suite does not
+  run automatically on pull requests, so run it yourself as described below and
+  say in the pull request what you ran and what came out.
+- **Documentation:** edit the roxygen comments in `R/`, not the generated files
+  in `man/` and `NAMESPACE`. Describe changes that users notice in `NEWS.md`.
+- **Compatibility:** functions, arguments, defaults and documented output
+  formats stay compatible throughout 1.x. Results may only change where the
+  issue says so; [`inst/PARITY.md`](../inst/PARITY.md) lists the intended
+  differences from the Python reference.
+- **Dependencies:** the package is written in R only and needs no additional
+  packages for calibrating supplied predictions. Ask before adding a dependency
+  or compiled code.
+
+### AI tools
+
+You may use AI tools. You are still responsible for what you submit: say in the
+pull request which tool you used and for what, read and understand every change,
+run the tests yourself and answer review questions yourself.
+
+Pull requests sent by unattended agents, or in bulk across many projects, may be
+closed without review.
+
 ## Running the tests
 
 Install the packages listed under `Suggests` in `DESCRIPTION`. Then run from
