@@ -54,8 +54,9 @@ Releasetreue (Abschnitt 3.2). Was die 1.x-Zusage bräche, steht in Abschnitt
 **Veröffentlichung:** Ein Minor gilt mit seiner CRAN-Annahme als
 veröffentlicht. Die Einreichung macht der Maintainer, getrennt von dieser
 Roadmap. Die Umsetzung des nächsten Minors darf vorher beginnen, sein Release
-folgt erst nach der Annahme des Vorgängers. 1.2 entsteht nach der Einreichung
-von 1.1.0 auf dem eigenen Branch `v1.2.0`. So kann `dev` noch ein 1.1.1 nach
+folgt erst nach der Annahme des Vorgängers. 1.2 entsteht seit dem 26.12.2026
+auf dem eigenen Branch `v1.2.0`, schon vor der Einreichung von 1.1.0. Was 1.1.0
+noch erhält, wird nach `v1.2.0` übernommen. So kann `dev` noch ein 1.1.1 nach
 `main` tragen; `dev` übernimmt 1.2 erst nach der CRAN-Annahme von 1.1.0.
 Termine sind nicht festgelegt. Die CRAN-Policy verlangt Abstände von ein bis
 zwei Monaten zwischen Updates.
