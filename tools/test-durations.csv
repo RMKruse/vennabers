@@ -1,4 +1,5 @@
 "file","seconds"
+"test-single-precision.R",2.4
 "test-base-case-weights.R",1.422
 "test-binary-event-sums.R",0.159
 "test-binary-pav-oracle.R",0.564
