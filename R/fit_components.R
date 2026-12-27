@@ -359,16 +359,26 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   if (is.null(calibrator$folds)) points[[1L]] else stack(points)
 }
 
-# Per-fold binary or regression calibrators, named like the sources.
-.va_fold_calibrators <- function(calibrator, ids) {
-  if (is.null(calibrator$folds)) stats::setNames(list(calibrator), ids) else calibrator$calibrators
+# The calibrated prediction of a binary or regression calibrator from one
+# scoring of each source. With `details`, `folds` holds the same source values,
+# one long row per new row and fold, in fold order.
+.va_prediction <- function(calibrator, points, details, ...) {
+  newdata <- .va_newdata(calibrator, points, function(p) do.call(cbind, p))
+  cross <- !is.null(calibrator$folds)
+  result <- if (details && cross) stats::predict(calibrator, newdata, ..., type = "details") else
+    list(prediction = stats::predict(calibrator, newdata, ...))
+  if (!details) return(result)
+  folds <- if (cross) result$folds else stats::setNames(list(result$prediction), names(points))
+  # Only the binary cross core returns its folds as long rows already.
+  result$folds <- if (is.data.frame(folds)) folds else .fold_rows(folds)
+  result
 }
 
-# One long detail row per new row and fold, in fold order.
-.fold_details <- function(calibrators, points, ...) {
-  do.call(rbind, lapply(names(calibrators), function(id) {
-    n <- length(points[[id]])
-    data.frame(row = seq_len(n), fold = rep(id, n), stats::predict(calibrators[[id]], points[[id]], ...))
+# Long rows of a named list with one data frame per fold.
+.fold_rows <- function(folds) {
+  do.call(rbind, lapply(names(folds), function(id) {
+    n <- nrow(folds[[id]])
+    data.frame(row = seq_len(n), fold = rep(id, n), folds[[id]])
   }))
 }
 
@@ -382,13 +392,13 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
         unlist(lapply(records, `[[`, "probability"), use.names = FALSE), fold, precision = settings$precision)
   },
   predict = function(calibrator, points, details, classes, event, loss) {
-    probability <- stats::predict(calibrator, .va_newdata(calibrator, points, function(p) do.call(cbind, p)),
-                                  loss = loss)$probability
+    calibrated <- .va_prediction(calibrator, points, details, loss = loss)
+    probability <- calibrated$prediction$probability
     probabilities <- lapply(classes, function(cl) if (cl == event) probability else 1 - probability)
     names(probabilities) <- paste0(".pred_", classes)
     result <- list(prediction = tibble::as_tibble(probabilities, .name_repair = "minimal"))
     if (!details) return(result)
-    folds <- .fold_details(.va_fold_calibrators(calibrator, names(points)), points, loss = loss)
+    folds <- calibrated$folds
     folds$event_class <- rep(event, nrow(folds))
     result$details <- folds[c("row", "fold", "event_class", "lower", "upper", "probability")]
     result
@@ -410,8 +420,9 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
         precision = settings$precision, method = settings$classification)
   },
   predict = function(calibrator, points, details, classes, event, loss) {
-    result <- stats::predict(calibrator, .va_newdata(calibrator, points, identity), loss = loss, type = "details")
-    prediction <- result$prediction
+    result <- stats::predict(calibrator, .va_newdata(calibrator, points, identity), loss = loss,
+                             type = if (details) "details" else "response")
+    prediction <- if (details) result$prediction else result
     colnames(prediction) <- paste0(".pred_", classes)
     prediction <- tibble::as_tibble(prediction, .name_repair = "minimal")
     if (!details) return(list(prediction = prediction))
@@ -448,14 +459,14 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
         inductive = .venn_abers_regression, cross = .cross_venn_abers_regression)
   },
   predict = function(calibrator, points, details, classes, event, loss) {
-    calibrated <- stats::predict(calibrator, .va_newdata(calibrator, points, function(p) do.call(cbind, p)))
-    result <- list(prediction = tibble::tibble(.pred = as.double(calibrated$prediction)))
+    calibrated <- .va_prediction(calibrator, points, details)
+    values <- calibrated$prediction
+    result <- list(prediction = tibble::tibble(.pred = as.double(values$prediction)))
     if (!details) return(result)
-    result$details <- .fold_details(.va_fold_calibrators(calibrator, names(points)), points)
+    result$details <- calibrated$folds
     # Only a cross core aggregates several folds into one pair of bounds per row.
     if (!is.null(calibrator$folds)) {
-      result$aggregate <- tibble::tibble(row = seq_len(nrow(calibrated)), lower = calibrated$lower,
-                                         upper = calibrated$upper)
+      result$aggregate <- tibble::tibble(row = seq_len(nrow(values)), lower = values$lower, upper = values$upper)
     }
     result
   },
