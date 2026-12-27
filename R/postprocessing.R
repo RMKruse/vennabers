@@ -68,7 +68,7 @@
           rlang::inject(rsample::initial_split(local, prop = 1 - post$prop, strata = !!outcome, pool = 0))
       }
       bindings <- if (inherits(plan, "rset")) plan$splits else list(plan)
-      for (split in bindings) if (inherits(split, "rsplit") && !identical(names(split$data), names(local))) {
+      for (split in bindings) if (inherits(split, "rsplit") && !identical(names(.split_data(split)), names(local))) {
         stop("Split data binding columns and their order must match local Q.", call. = FALSE)
       }
       positions <- if (ensemble) .cross_splits(plan, local) else list(Holdout1 = .inductive_split(plan, local))

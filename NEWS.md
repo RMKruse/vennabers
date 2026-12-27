@@ -9,6 +9,17 @@
   the detail table that only `venn_abers_details()` returns. No result
   changes.
 
+## Compatibility with tidymodels
+
+- vennabers reads a few undocumented parts of tune, yardstick, workflows,
+  recipes, rsample, tailor, probably and parsnip. If a release changes one of
+  them, the call that needs it now stops and names the package, its version
+  and the missing element. Such a change could pass unnoticed before: a
+  frozen workflow could have lost a Tailor threshold that
+  `calibrate_workflow()` refuses, or report metrics could have vanished.
+- `calibrated_workflow()` no longer depends on the wording of a warning of
+  workflows to recognise a base workflow without case weights.
+
 # vennabers 1.1.0
 
 No function, argument or default changes: code written for 1.0.0 runs

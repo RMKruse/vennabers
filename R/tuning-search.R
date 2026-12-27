@@ -12,8 +12,9 @@
   # The check above ignores columns the workflow does not select, but the proxy
   # workflow would hand them to its candidates as predictors.
   plan$splits <- lapply(plan$splits, function(split) {
-    selected <- names(split$data) %in% names(data)
-    if (!all(selected)) split$data <- split$data[selected]
+    bound <- .split_data(split)
+    selected <- names(bound) %in% names(data)
+    if (!all(selected)) split$data <- bound[selected]
     split
   })
   list(rset = plan, positions = stats::setNames(splits, ids))
@@ -73,7 +74,8 @@ fit_vennabers_proxy <- function(x, y, outcome, parameters, ...) {
     parameters = list(candidate_plan = candidate_plan,
       candidates = NULL, event_level = event_level, classification = classification,
       counter = counter, fit_log = fit_log))
-  for (id in unname(ids)) spec$eng_args[[id]] <- rlang::new_quosure(tune::tune(id), env = emptyenv())
+  placeholders <- lapply(stats::setNames(nm = unname(ids)), function(id) rlang::new_quosure(tune::tune(id), env = emptyenv()))
+  spec <- .replace_engine_arguments(spec, placeholders)
   carrier <- rlang::inject(workflows::add_variables(
     workflows::workflow(),
     outcomes = .integration_select_outcome(!!outcome, !!classification, !!mode),
@@ -149,9 +151,7 @@ fit_vennabers_proxy <- function(x, y, outcome, parameters, ...) {
 # note and a summary bar) that suppressMessages() does not catch, so they are
 # muffled here. The notes stay in the native results.
 .inner_search <- function(expr, verbose = FALSE) {
-  rlang::local_bindings(progress_env = NULL, progress_catalog = NULL,
-    progress_active = FALSE, progress_started = FALSE,
-    .env = utils::getFromNamespace("tune_env", "tune"))
+  .local_tune_progress()
   if (verbose) return(expr)
   withCallingHandlers(suppressMessages(expr),
     cli_message = function(condition) invokeRestart("cli_message_handled"))
@@ -159,10 +159,7 @@ fit_vennabers_proxy <- function(x, y, outcome, parameters, ...) {
 
 .grid_select <- function(search, data, outcome, event_level, classification,
                          candidate_plan, label, counter) {
-  # yardstick caches column selections in tune's shared progress environment.
-  # Nested binary searches must not reuse or overwrite multiclass selections.
-  rlang::local_bindings(known_selections = NULL,
-    .env = utils::getFromNamespace("tune_env", "tune"))
+  .local_yardstick_cache()
   if (!is.null(search$grid_size)) {
     params <- dials::finalize(search$param_info, data)
     generated <- if (is.null(search$seed)) dials::grid_space_filling(params, size = search$grid_size) else
@@ -392,9 +389,7 @@ fit_vennabers_proxy <- function(x, y, outcome, parameters, ...) {
 
 .bayes_select <- function(search, data, outcome, event_level, classification,
                           candidate_plan, label, counter) {
-  # Keep the same metric-cache boundary as Grid, including Bayes initialization.
-  rlang::local_bindings(known_selections = NULL,
-    .env = utils::getFromNamespace("tune_env", "tune"))
+  .local_yardstick_cache()
   plan <- .tuning_resamples(search$resamples, data, label)
   plans <- plan$positions
   initial_fits <- counter$n

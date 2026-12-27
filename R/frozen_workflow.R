@@ -46,9 +46,9 @@ calibrate_workflow <- function(fitted_workflow, data_calibration, outcome, ...,
   }
   pre <- workflows::extract_preprocessor(fitted_workflow)
   .schema_binding(fitted_workflow, schema)
-  if (inherits(pre, "recipe")) .schema_binding(pre$template, schema)
+  if (inherits(pre, "recipe")) .schema_binding(.recipe_template(pre), schema)
   if (!is.null(schema)) {
-    learned_columns <- if (inherits(pre, "recipe")) pre$var_info$variable else
+    learned_columns <- if (inherits(pre, "recipe")) .recipe_variables(pre)$variable else
       c(names(mold$blueprint$ptypes$predictors), names(targets))
     if (!identical(mode, schema$mode) || !setequal(learned_columns, unname(schema$columns)) ||
         !identical(classes, if (!regression) unname(schema$classes) else NULL) ||
@@ -132,7 +132,7 @@ calibrate_workflow <- function(fitted_workflow, data_calibration, outcome, ...,
 # acts on that output would be silently lost. Calibration adjustments only shape
 # the score Venn-Abers calibrates and are kept; every other adjustment is refused.
 .frozen_tailor_adjustments <- function(post) {
-  kinds <- vapply(post$adjustments, function(step) class(step)[1L], "")
+  kinds <- vapply(.tailor_layout(post)$adjustments, function(step) class(step)[1L], "")
   refused <- unique(kinds[!kinds %in% c("probability_calibration", "numeric_calibration")])
   if (!length(refused)) return(invisible())
   known <- c(probability_threshold = "adjust_probability_threshold()",

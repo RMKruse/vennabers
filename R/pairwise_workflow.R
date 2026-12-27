@@ -24,13 +24,9 @@
     workflow <- base_workflow
     recipe <- workflows::extract_preprocessor(base_workflow)
     if (inherits(recipe, "recipe")) {
-      # recipes has no public ptype setter. Change only the outcome domain;
-      # retain all steps, roles and blueprint options, without pre-learning them.
-      recipe$template <- recipe$template[0L, , drop = FALSE]
-      recipe$template[[state$outcome]] <- local[[state$outcome]][0L]
-      if (!is.null(recipe$ptype)) recipe$ptype[[state$outcome]] <- local[[state$outcome]][0L]
-      workflow <- workflows::update_recipe(workflow, recipe,
-        blueprint = base_workflow$pre$actions$recipe$blueprint)
+      workflow <- workflows::update_recipe(workflow,
+        .recipe_with_outcome(recipe, state$outcome, local[[state$outcome]][0L]),
+        blueprint = .recipe_blueprint(base_workflow))
     }
     list(id = id, pair = pair, rows = rows, local = local, workflow = workflow,
       plan = if (is.function(pair_plans)) pair_plans else if (named) pair_plans[[id]] else NULL)
