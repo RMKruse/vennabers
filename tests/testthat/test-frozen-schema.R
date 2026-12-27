@@ -221,12 +221,10 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
     # The main process and each worker restore the saved fits while the same calls are blocked.
     paste0("learning <- ", paste(deparse(c(learning, vennabers = "venn_abers", vennabers = ".venn_abers_regression")), collapse = " ")),
     "block_calls(learning)",
-    # A restored frozen fit does not load tailor for its own postprocessor yet (#204).
-    if (post_available) "loadNamespace('tailor')",
     paste0("saved <- readRDS(", deparse(path), ")"),
     'for (s in saved) stopifnot(identical(s$expected, outputs(s$fit, s$new)), identical(s$empty, outputs(s$fit, s$new[0, ])), identical(s$single, outputs(s$fit, s$new[1, , drop = FALSE])), identical(s$fit$schema, s$schema), identical(s$fit$parameters, s$parameters))',
     if (workers) c('future::plan(future::multisession, workers = 2)',
-      'jobs <- lapply(saved, function(s) future::future({ block_calls(learning); if ("tailor" %in% names(learning)) loadNamespace("tailor"); list(pid = Sys.getpid(), expected = outputs(s$fit, s$new), empty = outputs(s$fit, s$new[0, ]), single = outputs(s$fit, s$new[1, , drop = FALSE])) }, globals = list(s = s, outputs = outputs, block_calls = block_calls, learning = learning), packages = "vennabers", seed = NULL))',
+      'jobs <- lapply(saved, function(s) future::future({ block_calls(learning); list(pid = Sys.getpid(), expected = outputs(s$fit, s$new), empty = outputs(s$fit, s$new[0, ]), single = outputs(s$fit, s$new[1, , drop = FALSE])) }, globals = list(s = s, outputs = outputs, block_calls = block_calls, learning = learning), packages = "vennabers", seed = NULL))',
       'found <- lapply(jobs, future::value)',
       'future::plan(future::sequential)',
       'pids <- vapply(found, function(x) x$pid, 0L)',

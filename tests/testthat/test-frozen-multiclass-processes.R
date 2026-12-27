@@ -31,8 +31,6 @@ testthat::test_that("frozen-multiclass-processes", {
         paste0('saveRDS(list(fit = fit, new = new, expected = outputs(fit, new), empty = outputs(fit, new[0, ]), single = outputs(fit, new[1, , drop = FALSE]), parameters = fit$parameters, classes = fit$class_levels), ', deparse(path), ')')
       ))
       run_vennabers_process(c(prefix, outputs,
-        # A restored frozen fit does not load tailor for its own postprocessor yet (#204).
-        'if (post) loadNamespace("tailor")',
         'block_calls(c(workflows = "fit.workflow", recipes = "prep.recipe", stats = "glm.fit", stats = "lm.fit", nnet = "multinom",',
         '  if (post) c(tailor = "fit.tailor", mgcv = "gam"), vennabers = "venn_abers", vennabers = ".venn_abers_regression"))',
         paste0('saved <- readRDS(', deparse(path), ')'),
