@@ -78,6 +78,29 @@ testthat::test_that("Tailor postprocessing names an outdated tailor or probably;
   })
 })
 
+testthat::test_that("a frozen workflow with a Tailor names a missing tailor; one without needs none", {
+  skip_if_no_integration("tailor", "probably")
+  data <- data.frame(x = sin(seq_len(160)), truth = factor(rep(c("yes", "no", "no", "yes"), 40)))
+  plain <- workflows::workflow() |> workflows::add_formula(truth ~ x) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+  adjusted <- workflows::add_tailor(plain, tailor::tailor() |>
+    tailor::adjust_probability_calibration(method = "logistic", smooth = FALSE))
+  trained <- generics::fit(adjusted, data[1:60, ], data_calibration = data[61:100, ])
+  frozen <- calibrate_workflow(trained, data[101:160, ], "truth")
+  frozen_plain <- calibrate_workflow(generics::fit(plain, data[1:60, ]), data[101:160, ], "truth")
+  original <- base::requireNamespace
+  testthat::local_mocked_bindings(requireNamespace = function(package, ...) {
+    !identical(package, "tailor") && original(package, ...)
+  }, .package = "base")
+  expected <- function(user) paste0(user, " requires optional package ", sQuote("tailor"), " >= ", declared_minimum("tailor"))
+  new <- data[1:3, "x", drop = FALSE]
+  testthat::expect_error(predict(frozen, new), expected("Frozen workflow prediction"), fixed = TRUE)
+  testthat::expect_error(venn_abers_details(frozen, new), expected("Frozen workflow prediction"), fixed = TRUE)
+  testthat::expect_error(calibrate_workflow(trained, data[101:160, ], "truth"),
+                         expected("Frozen workflow postprocessor"), fixed = TRUE)
+  testthat::expect_identical(nrow(predict(frozen_plain, new)), 3L)
+})
+
 testthat::test_that("skip_if_no_integration() skips below a declared minimum and runs otherwise", {
   for (pkg in c(integration, "tune", "dials", "yardstick", "tailor")) testthat::skip_if_not_installed(pkg, declared_minimum(pkg))
   # In the full environment the shared test guard must not skip.

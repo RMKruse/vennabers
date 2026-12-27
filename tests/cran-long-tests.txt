@@ -10,6 +10,7 @@ test-frozen-multiclass-processes.R
 test-frozen-multiclass-regression.R
 test-frozen-processes.R
 test-frozen-schema.R
+test-frozen-tailor-processes.R
 test-frozen-workflow.R
 test-full-model-workflow.R
 test-full-multiclass-processes.R

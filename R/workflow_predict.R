@@ -109,6 +109,7 @@
       !requireNamespace("tailor", quietly = TRUE)) {
     stop("Postprocessing prediction requires optional package 'tailor'.", call. = FALSE)
   }
+  if (inherits(object, "vennabers_frozen")) .load_frozen_tailor(object$models[[1L]], "Frozen workflow prediction")
   pairwise <- identical(requested$model_training, "pairwise")
   if (pairwise) .validate_pair_components(object)
   parts <- lapply(.fit_components(object), function(part) .predict_component(object, part, new_data, include_details))

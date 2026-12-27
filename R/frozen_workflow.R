@@ -64,6 +64,7 @@ calibrate_workflow <- function(fitted_workflow, data_calibration, outcome, ...,
   post <- tryCatch(workflows::extract_postprocessor(fitted_workflow), error = function(e) NULL)
   if (!is.null(post)) {
     .frozen_tailor_adjustments(post)
+    .load_frozen_tailor(fitted_workflow, "Frozen workflow postprocessor")
     post <- workflows::extract_postprocessor(fitted_workflow, estimated = TRUE)
     if (nrow(generics::tidy(post)) && !tailor::tailor_fully_trained(post)) {
       stop("Frozen workflow postprocessor must be fully trained.", call. = FALSE)
@@ -144,6 +145,13 @@ calibrate_workflow <- function(fitted_workflow, data_calibration, outcome, ...,
        ", which acts on the final prediction that Venn-Abers replaces; its effect would be lost. ",
        "Remove it and apply any threshold or range to the calibrated predictions. ",
        "Only adjust_probability_calibration() and adjust_numeric_calibration() are kept.", call. = FALSE)
+}
+
+# readRDS() restores a Tailor without loading tailor, and then the generics
+# predict() and tidy() find no method for it.
+.load_frozen_tailor <- function(workflow, user) {
+  post <- tryCatch(workflows::extract_postprocessor(workflow), error = function(e) NULL)
+  if (!is.null(post)) .require_optional(.tailor_versions["tailor"], user)
 }
 
 .frozen_data <- function(object, data, stage = "prediction") {
