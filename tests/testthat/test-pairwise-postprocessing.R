@@ -58,7 +58,7 @@ testthat::test_that("pairwise postprocessing agrees with independent binary fits
         if (method == "cross") do.call(cbind, predicted) else predicted[[1]], loss = loss)$probability
     }
     for (loss in names(q)) testthat::expect_equal(unname(as.matrix(predict(fit, new, type = "prob", loss = loss))),
-      unname(reference$couple(do.call(cbind, q[[loss]]), levels(local_data$truth))), tolerance = 1e-10)
+      unname(couple_reference(do.call(cbind, q[[loss]]), levels(local_data$truth))), tolerance = 1e-10)
   }
 })
 

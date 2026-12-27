@@ -33,18 +33,6 @@ testthat::test_that("all 80 fixed compositions preserve calibration and survive 
     as.matrix(predict(workflows::extract_tailor(m), engine)[columns])
   }
   # Independent odds coupling, after each class pair's binary VA result.
-  couple <- function(q, classes) {
-    pairs <- utils::combn(classes, 2, simplify = FALSE)
-    p <- vapply(classes, function(cl) {
-      js <- which(vapply(pairs, function(pair) cl %in% pair, logical(1)))
-      odds <- lapply(js, function(j) {
-        prob <- if (cl == pairs[[j]][2]) q[, j] else 1 - q[, j]
-        (1 - prob) / prob
-      })
-      1 / (1 + Reduce(`+`, odds))
-    }, numeric(nrow(q)))
-    p / rowSums(p)
-  }
   for (name in names(cases)[grepl("full$", names(cases))]) {
     r <- cases[[name]]; state <- workflows::extract_fit_engine(r$fit)
     matched <- workflows::extract_fit_engine(cases[[sub("full$", "matched", name)]]$fit)
@@ -126,7 +114,7 @@ testthat::test_that("all 80 fixed compositions preserve calibration and survive 
       }
     }
     if (pairwise) for (loss in names(probabilities)) close_within(unname(as.matrix(predict(r$fit, new, type = "prob", loss = loss))),
-      unname(couple(do.call(cbind, probabilities[[loss]]), state$class_levels)))
+      unname(couple_reference(do.call(cbind, probabilities[[loss]]), state$class_levels)))
   }
   snapshot <- function(fit, new, schema) lapply(c(0L, 1L, 7L), function(n) {
     batch <- new[seq_len(n), , drop = FALSE]

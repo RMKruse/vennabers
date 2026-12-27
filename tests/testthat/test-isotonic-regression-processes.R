@@ -67,13 +67,8 @@ testthat::test_that("isotonic installed example and RDS predict in fresh R witho
   example <- new.env()
   sys.source(system.file("examples", "isotonic-regression-holdout.R", package = "vennabers"), example)
   testthat::expect_length(example$cases, 2L)
-  snapshot <- function(fit, new, schema) lapply(c(0L, 1L, 7L), function(n) {
-    batch <- new[seq_len(n), , drop = FALSE]
-    native <- list(prediction = predict(fit, batch), details = venn_abers_details(fit, batch))
-    list(native = native, decoded = lapply(native, venn_abers_decode, schema = schema))
-  })
   cases <- lapply(example$cases, function(case) {
-    case$expected <- snapshot(case$fit, case$new, case$schema)
+    case$expected <- numeric_replay_snapshot(case$fit, case$new, case$schema)
     case
   })
   calls <- new.env(); calls$n <- 0L
@@ -98,7 +93,7 @@ testthat::test_that("isotonic installed example and RDS predict in fresh R witho
     "guard <- function(...) stop('Unexpected learning')",
     "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
     "trace('prep.recipe', where=asNamespace('recipes'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
-    paste0("snapshot <- ", paste(deparse(snapshot), collapse = "\n")),
+    paste0("snapshot <- ", paste(deparse(numeric_replay_snapshot), collapse = "\n")),
     paste0("cases <- readRDS(", deparse(saved), ")"),
     "for (case in cases) stopifnot(identical(case$expected, snapshot(case$fit, case$new, case$schema)))"
   ))
