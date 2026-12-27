@@ -31,11 +31,9 @@ testthat::test_that("Sigmoid schemas and full predictive state survive fresh R w
   on.exit(unlink(rds), add = TRUE)
   saveRDS(records, rds)
   run_vennabers_process(c(
-    "guard <- function(...) stop('Unexpected learning or plan resolution')",
     "loadNamespace('workflows')",
-    "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
-    "trace('optim', where=asNamespace('stats'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
-    "trace('glm.fit', where=asNamespace('stats'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
+    "block_calls(c(workflows = 'fit.workflow', stats = 'optim', stats = 'glm.fit',",
+    "  vennabers = 'venn_abers', rsample = 'initial_split', rsample = 'vfold_cv'))",
     paste0("outputs <- ", paste(deparse(class_outputs), collapse = "\n")),
     paste0("records <- readRDS(", deparse(rds), ")"),
     "for (r in records) stopifnot(identical(r$expected, outputs(r$fit, r$new)))"
@@ -196,17 +194,15 @@ testthat::test_that("GLM-link Sigmoid completes all 16 fixed compositions native
   on.exit(unlink(saved), add = TRUE)
   workers <- packages_available("future")
   saveRDS(list(records = records, snapshot = snapshot, replay = if (workers) replay), saved)
-  guarded <- c(workflows = "fit.workflow", stats = "optim", stats = "glm.fit", recipes = "prep.recipe",
-    rsample = "initial_split", rsample = "vfold_cv")
   run_vennabers_process(c(
     "loadNamespace('workflows')",
-    sprintf("trace('%s', where = asNamespace('%s'), tracer = quote(stop('Unexpected learning or planning')), print = FALSE)",
-      guarded, names(guarded)),
+    "unblock <- block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', stats = 'optim', stats = 'glm.fit',",
+    "  vennabers = 'venn_abers', rsample = 'initial_split', rsample = 'vfold_cv'))",
     paste0("s <- readRDS(", deparse(saved), ")"),
     "for (r in s$records) stopifnot(identical(r$expected, s$snapshot(r$fit, r$new)))",
     # The most composed GLM-link cell must also rebuild identically on two outer workers.
-    if (workers) worker_replay("yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)",
-      c("vennabers", "stats"), guarded)
+    if (workers) c("unblock()", worker_replay("yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)",
+      c("vennabers", "stats")))
   ))
   skip_if_no_packages("future")
 })

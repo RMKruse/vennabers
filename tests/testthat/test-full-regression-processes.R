@@ -51,13 +51,12 @@ testthat::test_that("full-regression-processes", {
         new = case$assessment[setdiff(names(case$assessment), case$schema$encoded_outcome)])), saved)
     run_vennabers_process(c(
       paste0('s <- readRDS(', deparse(saved), ')'),
-      'trace("fit.workflow", where = asNamespace("workflows"), tracer = quote(stop("Unexpected model fit")), print = FALSE)',
-      'trace("prep.recipe", where = asNamespace("recipes"), tracer = quote(stop("Unexpected preprocessing")), print = FALSE)',
-      'trace("venn_abers_regression", where = asNamespace("vennabers"), tracer = quote(stop("Unexpected calibration")), print = FALSE)',
+      "unblock <- block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', vennabers = '.venn_abers_regression',",
+      "  rsample = 'initial_split', rsample = 'vfold_cv'))",
       'stopifnot(identical(s$expected, s$snapshot(s$fit, s$new, s$schema)),',
       '  identical(names(workflows::extract_fit_engine(s$fit)$models), "Full1"))',
-      if (replay) worker_replay("yardstick::metric_set(yardstick::rmse, yardstick::mae)", c("vennabers", "stats"),
-        c(workflows = "fit.workflow", recipes = "prep.recipe", vennabers = "venn_abers_regression"))
+      if (replay) c("unblock()", worker_replay("yardstick::metric_set(yardstick::rmse, yardstick::mae)",
+        c("vennabers", "stats")))
     ))
   }
 

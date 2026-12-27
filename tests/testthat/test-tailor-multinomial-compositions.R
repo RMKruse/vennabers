@@ -188,16 +188,15 @@ testthat::test_that("16 shared multinomial compositions restore from RDS without
   saved <- tempfile(fileext = ".rds")
   on.exit(unlink(saved), add = TRUE)
   saveRDS(records, saved)
-  # Guard every restored extract once, then untrace once: the worker replay
-  # inside the loop fits by design, so its helper gets no untrace targets.
-  guarded <- c(workflows = "fit.workflow", recipes = "prep.recipe", tailor = "fit.tailor")
+  # Every restored extract predicts under the block; the worker replay inside the loop fits by design.
   output <- run_vennabers_process(c(
     paste0("records <- readRDS(", deparse(saved), ")"),
-    sprintf("trace('%s', where = asNamespace('%s'), tracer = quote(stop('Unexpected learning')), print = FALSE)", guarded, names(guarded)),
+    "unblock <- block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', tailor = 'fit.tailor',",
+    "  vennabers = 'venn_abers', rsample = 'initial_split', rsample = 'vfold_cv'))",
     "for (s in records) stopifnot(identical(s$expected, lapply(tune::collect_extracts(s$replay$evaluation)$.extracts, s$snapshot, new = s$replay$new, schema = NULL)))",
-    sprintf("untrace('%s', where = asNamespace('%s'))", guarded, names(guarded)),
+    "unblock()",
     "for (s in records) {",
-    worker_replay(metrics, packages, character()),
+    worker_replay(metrics, packages),
     "}",
     "cat('replayed', length(records), 'compositions\\n')"
   ))

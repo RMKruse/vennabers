@@ -90,9 +90,8 @@ testthat::test_that("isotonic installed example and RDS predict in fresh R witho
   saveRDS(cases, saved)
   run_vennabers_process(c(
     "loadNamespace('workflows'); loadNamespace('recipes')",
-    "guard <- function(...) stop('Unexpected learning')",
-    "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
-    "trace('prep.recipe', where=asNamespace('recipes'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
+    "block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', stats = 'isoreg',",
+    "  vennabers = '.venn_abers_regression', rsample = 'initial_split', rsample = 'vfold_cv'))",
     paste0("snapshot <- ", paste(deparse(numeric_replay_snapshot), collapse = "\n")),
     paste0("cases <- readRDS(", deparse(saved), ")"),
     "for (case in cases) stopifnot(identical(case$expected, snapshot(case$fit, case$new, case$schema)))"
