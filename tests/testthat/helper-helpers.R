@@ -166,13 +166,14 @@ run_vennabers_process <- function(code, args = character(), libraries = .libPath
   invisible(output)
 }
 
-# Environment of an example shipped in inst/examples. Running one can take many
-# seconds, so the blocks of a test file share a single run of it.
+# Environment of an example shipped in inst/examples, run below the global
+# environment as a user would. Running one can take many seconds, so the blocks
+# of a test file share a single run of it.
 shipped_example <- local({
   loaded <- list()
   function(file) {
     if (is.null(loaded[[file]])) {
-      example <- new.env()
+      example <- new.env(parent = globalenv())
       sys.source(system.file("examples", file, package = "vennabers"), example)
       loaded[[file]] <<- example
     }

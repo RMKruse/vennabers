@@ -82,3 +82,4 @@ sine_regression_data <- function() data.frame(x = sin(1:96), z = cos((1:96) / 4)
 sine_regression_base <- function(d) workflows::workflow() |>
   workflows::add_recipe(recipes::recipe(truth ~ ., d) |> recipes::step_normalize(recipes::all_numeric_predictors())) |>
   workflows::add_model(parsnip::linear_reg(engine = "lm"))
+environment(sine_regression_base) <- globalenv() # a saved recipe keeps the environment of its formula

@@ -8,7 +8,9 @@ defined_functions <- function(file) {
 }
 # Names a helper file assigns at its top level.
 helper_names <- function(file) {
-  unlist(lapply(as.list(parse(file)), function(e) if (is.call(e) && identical(e[[1L]], quote(`<-`))) as.character(e[[2L]])))
+  unlist(lapply(as.list(parse(file)), function(e) {
+    if (is.call(e) && identical(e[[1L]], quote(`<-`)) && is.name(e[[2L]])) as.character(e[[2L]])
+  }))
 }
 sources_helper <- function(file) {
   if (!any(grepl("helper-", readLines(file), fixed = TRUE))) return(FALSE)
