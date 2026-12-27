@@ -1,5 +1,14 @@
 # vennabers (development version)
 
+## Fewer errors
+
+- A `calibrate_workflow()` fit whose workflow contains a Tailor postprocessor
+  now predicts after `readRDS()` in a new R session without `library(tailor)`.
+  Before, `predict()` and `venn_abers_details()` stopped with "no applicable
+  method for 'predict' applied to an object of class "tailor"".
+  `calibrate_workflow()` failed in the same way on a fitted workflow restored
+  with `readRDS()`. If tailor is not installed, the error now names it.
+
 ## Performance
 
 - `venn_abers_details()` scores each source once for binary and regression
