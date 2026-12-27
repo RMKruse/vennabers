@@ -19,14 +19,14 @@ check_schema <- function(result, rows) {
 
 testthat::test_that("cross regression matches hand-worked components and fold weights", {
   expect_close(as.matrix(details$prediction),
-                   cbind(prediction = c(9, 99 / 14, 4.5),
-                         lower = c(0, 4.5, 4.5), upper = c(9, 9, 15)), scale = 1)
+               cbind(prediction = c(9, 99 / 14, 4.5),
+                     lower = c(0, 4.5, 4.5), upper = c(9, 9, 15)), scale = 1)
   stopifnot(identical(names(details$folds), c("tied", "constant")),
             identical(predict(fit, newdata), details$prediction))
 
   for (column in names(details$prediction)) {
     expect_close(details$prediction[[column]],
-                     (details$folds$tied[[column]] + details$folds$constant[[column]]) / 2, scale = 1)
+                 (details$folds$tied[[column]] + details$folds$constant[[column]]) / 2, scale = 1)
   }
   stopifnot(abs(details$prediction$prediction[2] - (5 * 29 / 7 + 3 * 10) / 8) > .1,
             abs(details$prediction$prediction[2] - 6.75) > .1)
@@ -80,7 +80,7 @@ testthat::test_that("cross regression rejects invalid input", {
   expect_error_text(cross_venn_abers_regression(truth, prediction, fold, m = 2),
     "Fold 'constant': `m` must be a whole number with 1 <= m <= floor((k - 1) / 2)")
   expect_error_text(cross_venn_abers_regression(1:9, 1:9, rep(c(1, 1e17, 1e17 + 16), each = 3)),
-               "share the text label '1e+17'")
+                    "share the text label '1e+17'")
   expect_error_text(cross_venn_abers_regression(1:7, 1:7, rep(c("valid", "too small"), c(5, 2))),
     "Fold 'too small': `m` must be a whole number with 1 <= m <= floor((k - 1) / 2)")
   expect_error_text(cross_venn_abers_regression(truth, prediction, fold, epsilon = .4),
@@ -162,7 +162,7 @@ testthat::test_that("cross regression uses literal fold identities and row posit
   permutation <- c(8, 1, 6, 3, 5, 2, 7, 4)
   permuted <- cross_venn_abers_regression(truth[permutation], prediction[permutation], fold[permutation])
   expect_close(as.matrix(predict(permuted, newdata[3:1, 2:1])),
-                   as.matrix(details$prediction[3:1, ]), scale = 1)
+               as.matrix(details$prediction[3:1, ]), scale = 1)
   before <- serialize(fit, NULL)
   for (rows in list(integer(), 2L, c(3L, 1L, 2L))) {
     input <- newdata[rows, , drop = FALSE]
@@ -192,7 +192,7 @@ testthat::test_that("cross regression stays exact for zero weights and extreme m
                                        c(1:4, rep(0, 5)), rep(c("zero", "tiny"), c(4, 5)))
     output <- predict(zero, cbind(zero = 2.5, tiny = 0), type = "details")
     expect_close(as.matrix(output$prediction),
-                     matrix(c((1 + 116 / 33) / 2, 2 / 3, 3), 1) * scale, scale)
+                 matrix(c((1 + 116 / 33) / 2, 2 / 3, 3), 1) * scale, scale)
     for (component in c(list(output$prediction), output$folds)) check_schema(component, 1)
   }
   for (constants in list(c(0, 0), c(-7, -7), c(5e-324, 5e-324),

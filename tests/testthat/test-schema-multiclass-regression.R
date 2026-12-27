@@ -102,7 +102,7 @@ testthat::test_that("encoded multiclass workflows match the manual cores", {
         expect_close(decoded$probability, expected$prediction)
         diagnostics <- if (classification == "ovo") expected$pairs else expected$classes
         expect_close(as.matrix(decoded$details[c("lower", "upper", "probability")]),
-              as.matrix(diagnostics[c("lower", "upper", "probability")]))
+                     as.matrix(diagnostics[c("lower", "upper", "probability")]))
         stopifnot(identical(decoded$details$row, diagnostics$row),
                   identical(decoded$details$event_class, diagnostics$event),
                   identical(decoded$probability, venn_abers_decode(predict(fit, new, type = "prob", loss = loss), schema)$probability))

@@ -97,7 +97,7 @@ testthat::test_that("multiclass-workflow", {
         d <- details$details
         part <- if (method == "ovo") expected$pairs else expected$classes
         expect_close(as.matrix(d[c("lower", "upper", "probability")]),
-              as.matrix(part[c("lower", "upper", "probability")]))
+                     as.matrix(part[c("lower", "upper", "probability")]))
         stopifnot(all(d$fold == "Inductive1"), all(d$method == method),
                   identical(d$event_class, part$event))
         reconstructed <- matrix(if (method == "ovo") 2 - k else 0, nrow(new), k,
@@ -179,7 +179,7 @@ testthat::test_that("multiclass-workflow", {
     one_class <- which(data$truth == classes[1L])[1:4]
     plan <- rsample::make_splits(list(analysis = one_class, assessment = setdiff(1:120, one_class)), data)
     expect_error_text(generics::fit(calibrated_workflow(base, "truth", classification = method, splits = plan), data),
-          "Inductive1 base workflow training")
+                      "Inductive1 base workflow training")
     for (output in c("missing", "duplicate", "unknown", "nonfinite", "nonnumeric", "range", "sum")) {
       bad <- workflows::update_model(base, parsnip::set_engine(spec, "reference", output = output))
       expect_error_text(generics::fit(calibrated_workflow(bad, "truth", classification = method, seed = 32), data),

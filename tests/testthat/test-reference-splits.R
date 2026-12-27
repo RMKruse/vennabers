@@ -267,7 +267,7 @@ testthat::test_that("invalid plans fail before learning and a failed fit is not 
         absent$truth[state$folds[[1L]]$assessment] <- levels(data$truth)[1L]
         if (method == "inductive" || kind == "ovo") {
           expect_error_text(generics::fit(make_model(method, resolve), absent),
-                if (method == "inductive") "Every class in `truth` must be observed in the calibration set" else "Empty calibration for pair [b, c] in fold [Block1].")
+                            if (method == "inductive") "Every class in `truth` must be observed in the calibration set" else "Empty calibration for pair [b, c] in fold [Block1].")
         }
       }
     }

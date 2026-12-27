@@ -42,7 +42,7 @@ assert_conditions(identical(graphics::par("mfrow"), layout))
 for (bad in list(character(), NA_character_, c("observed", NA), "map", c("observed", "observed"),
                  1, list("observed"), factor("observed"))) {
   expect_error_text(regression_plot(truth, prediction, which = bad),
-        "`which` must be one or more distinct values of: observed, residual.")
+                    "`which` must be one or more distinct values of: observed, residual.")
 }
 
 # Inputs are finite numeric vectors of equal nonzero length, without `na.rm`.

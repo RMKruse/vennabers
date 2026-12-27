@@ -49,7 +49,7 @@ for (case in unique(options$case_id)) {
     expect_close(as.matrix(actual$folds[[id]]), as.matrix(expected[columns]), opt$scale)
     valid <- expected$direct_valid == 1
     expect_close(as.matrix(actual$folds[[id]][valid, ]),
-          as.matrix(expected[valid, paste0("direct_", columns)]), opt$scale)
+                 as.matrix(expected[valid, paste0("direct_", columns)]), opt$scale)
     # Fit the stored IVAR inputs independently through its public interface.
     rows <- cal$fold == id
     ivar <- do.call(venn_abers_regression, c(list(truth = cal$truth[rows], prediction = cal$prediction[rows]), requested))
@@ -65,7 +65,7 @@ for (case in unique(options$case_id)) {
   if (option$parameter[1] != "default") reversed[[option$parameter[1]]] <- arguments[[option$parameter[1]]]
   reordered <- do.call(cross_venn_abers_regression, reversed)
   expect_close(as.matrix(predict(reordered, newdata[7:1, , drop = FALSE])),
-        as.matrix(actual$prediction[7:1, ]), option$scale[1])
+               as.matrix(actual$prediction[7:1, ]), option$scale[1])
 }
 
   testthat::expect_true(TRUE)

@@ -57,7 +57,7 @@ for (i in seq_len(nrow(options))) {
                       c(list(truth = cal$truth[permutation], prediction = cal$prediction[permutation]),
                         setNames(list(option$requested), option$parameter)))
   expect_close(as.matrix(predict(permuted, rev(wanted$input))),
-        as.matrix(actual[nrow(actual):1L, ]), option$scale)
+               as.matrix(actual[nrow(actual):1L, ]), option$scale)
   if (endsWith(option$case_id, "_ordinary")) {
     lower <- vapply(wanted$input, function(new) isotonic_at(cal$lower_truth, cal$prediction, new, option$a), 0)
     upper <- vapply(wanted$input, function(new) isotonic_at(cal$upper_truth, cal$prediction, new, option$b), 0)

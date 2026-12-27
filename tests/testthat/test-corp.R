@@ -122,22 +122,22 @@ for (bad in list("bootstrap", c("none", "confidence"), NA_character_, 1)) {
 }
 for (bad in list(0, 1, -.1, NA_real_, c(.8, .9), "0.9", Inf)) {
   expect_error_text(corp_plot(c(0, 1), c(.1, .2), band = "none", level = bad),
-        "`level` must be one number strictly between 0 and 1.")
+                    "`level` must be one number strictly between 0 and 1.")
 }
 for (bad in list(0, 1.5, -1, NA_real_, c(1000, 2000), "1000", Inf)) {
   expect_error_text(corp_plot(c(0, 1), c(.1, .2), band = "none", replicates = bad),
-        "`replicates` must be one finite whole number of at least 1.")
+                    "`replicates` must be one finite whole number of at least 1.")
 }
 for (case in list(c(19, .9), c(1000, .999), c(1, .5))) {
   expect_error_text(corp_plot(c(0, 1), c(.1, .2), band = "none", replicates = case[1L], level = case[2L]),
-        "`replicates * (1 - level) / 2` must be at least 1; increase `replicates` or lower `level`.")
+                    "`replicates * (1 - level) / 2` must be at least 1; increase `replicates` or lower `level`.")
 }
 # Exactly one replicate beyond each quantile is enough.
 assert_conditions(nrow(corp_plot(c(0, 1), c(.1, .2), band = "none", replicates = 20)) == 2L,
                   nrow(corp_plot(c(0, 1), c(.1, .2), band = "none", replicates = 2000, level = .999)) == 2L)
 for (bad in list(1.5, NA_real_, c(1, 2), "1", .Machine$integer.max + 1, -.Machine$integer.max - 1)) {
   expect_error_text(corp_plot(c(0, 1), c(.1, .2), band = "none", seed = bad),
-        "`seed` must be NULL or one integer in R's seed range.")
+                    "`seed` must be NULL or one integer in R's seed range.")
 }
 
 # Bands: limits in [0, 1] around the estimate, one row per unique

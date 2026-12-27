@@ -76,7 +76,7 @@ testthat::test_that("frozen-multiclass-regression", {
           expect_close(as.matrix(actual$prediction), expected$prediction)
           parts <- if (method == "ovo") expected$pairs else expected$classes
           expect_close(as.matrix(actual$details[c("lower", "upper", "probability")]),
-                as.matrix(parts[c("lower", "upper", "probability")]))
+                       as.matrix(parts[c("lower", "upper", "probability")]))
           cls <- predict(fit, new, type = "class", loss = loss)$.pred_class
           assert_conditions(identical(actual$prediction, predict(fit, new, loss = loss)),
                     identical(names(actual$prediction), paste0(".pred_", classes)),
@@ -264,7 +264,7 @@ testthat::test_that("frozen-multiclass-regression", {
         expect_close(as.matrix(actual$prediction), expected$prediction)
         parts <- if (method == "ovo") expected$pairs else expected$classes
         expect_close(as.matrix(actual$details[c("lower", "upper", "probability")]),
-              as.matrix(parts[c("lower", "upper", "probability")]))
+                     as.matrix(parts[c("lower", "upper", "probability")]))
         if (output == "tie" && is.null(precision)) stopifnot(all(predict(fit, new, type = "class", loss = loss)$.pred_class == levels(cal$truth)[1L]))
       }
     }
@@ -294,13 +294,13 @@ testthat::test_that("frozen-multiclass-regression", {
   fit <- calibrate_workflow(reference, cal, "truth")
   actual <- venn_abers_details(fit, data.frame(x = 0, z = 0))
   expect_close(as.matrix(actual$details[c("prediction", "lower", "upper")]),
-        matrix(c(-1e16 / 2 - 3 / 2, -1e16, -3), 1), 1)
+               matrix(c(-1e16 / 2 - 3 / 2, -1e16, -3), 1), 1)
   for (s in c(1e-9, 1, 1e9)) for (shift in c(0, 100)) {
     cal <- data.frame(x = rep(s * shift, 5), z = 0, truth = s * (c(0, 0, 0, 4, 10) + shift))
     fit <- calibrate_workflow(reference, cal, "truth")
     actual <- venn_abers_details(fit, cal[1L, c("x", "z")])
     expect_close(as.matrix(actual$details[c("prediction", "lower", "upper")]),
-          matrix(s * (c(116 / 33, 4 / 3, 4) + shift), 1), s)
+                 matrix(s * (c(116 / 33, 4 / 3, 4) + shift), 1), s)
   }
 
   skip_if_no_packages("tailor", "probably", "mgcv")
@@ -430,7 +430,7 @@ testthat::test_that("fit diagnoses of frozen and trained workflows show their VA
     expect_error_text(plot(broken), "`x` must be a fitted calibrated_workflow() or calibrate_workflow().")
   }
   expect_error_text(plot(structure(list(), class = "vennabers_fit")),
-        "`x` must be a fitted calibrated_workflow() or calibrate_workflow().")
+                    "`x` must be a fitted calibrated_workflow() or calibrate_workflow().")
 
   testthat::expect_true(TRUE)
 })

@@ -138,7 +138,7 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
                     stopifnot(identical(decoded$details$class, decoded$details$event_class))
                 }
                 expect_close(as.matrix(decoded$details[c("lower", "upper", "probability")]),
-                      as.matrix(parts[c("lower", "upper", "probability")]))
+                             as.matrix(parts[c("lower", "upper", "probability")]))
                 stopifnot(identical(decoded$details[c("row", "fold")], native$details[c("row", "fold")]),
                           identical(colnames(decoded$probability), schema$class_levels))
               }

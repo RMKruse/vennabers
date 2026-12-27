@@ -8,8 +8,8 @@ fit <- venn_abers_regression(c(-10, 0, 2, 6, 20), rep(0, 5))
 
 testthat::test_that("regression matches hand-worked bounds and resolves the moderation", {
   expect_close(as.matrix(predict(fit, c(-1, 0, 1))),
-                   cbind(prediction = c(8, 29 / 7, -1),
-                         lower = c(-10, -1, -1), upper = c(8, 8, 20)), scale = 1)
+               cbind(prediction = c(8, 29 / 7, -1),
+                     lower = c(-10, -1, -1), upper = c(8, 8, 20)), scale = 1)
 
   assert_conditions(identical(fit$requested, list()), fit$m == 1, fit$epsilon == 1 / 3,
             fit$a == -10, fit$b == 20, fit$observations == 5)
@@ -21,8 +21,8 @@ testthat::test_that("regression matches hand-worked bounds and resolves the mode
   # At the tie, weights 1 and 2 give point 3; the midpoint would be 2.5.
   maximum <- venn_abers_regression(c(-10, 0, 2, 6, 20), rep(0, 5), m = 2)
   expect_close(as.matrix(predict(maximum, c(-1, 0, 1))),
-                   cbind(prediction = c(4, 3, 1),
-                         lower = c(0, 1, 1), upper = c(4, 4, 6)), scale = 1)
+               cbind(prediction = c(4, 3, 1),
+                     lower = c(0, 1, 1), upper = c(4, 4, 6)), scale = 1)
   for (epsilon in c(1 / 3, 2 / 3 - 1e-12, 2 / 3, 2 / 3 + 1e-12)) {
     fit_e <- venn_abers_regression(1:5, 1:5, epsilon = epsilon)
     stopifnot(identical(fit_e$requested, list(epsilon = epsilon)),
@@ -41,7 +41,7 @@ testthat::test_that("regression calibrators reject invalid input", {
                    factor(.5), list(.5), matrix(.5), numeric(), c(.4, .5),
                    0, -1, 1, 1.1, 1 / 3 - 1e-12)) {
     expect_error_text(venn_abers_regression(1:5, 1:5, epsilon = bad),
-                 if (identical(bad, 1 / 3 - 1e-12)) "`m` must be a whole number with 1 <= m" else "`epsilon` must be one number strictly between 0 and 1.")
+                      if (identical(bad, 1 / 3 - 1e-12)) "`m` must be a whole number with 1 <= m" else "`epsilon` must be one number strictly between 0 and 1.")
   }
   expect_error_text(venn_abers_regression(1:4, 1:4, epsilon = .9), "`m` must be a whole number with 1 <= m <= floor((k - 1) / 2)")
   expect_error_text(venn_abers_regression(1:5, 1:5, m = 1, epsilon = .5), "Supply only one of `m` and `epsilon`.")

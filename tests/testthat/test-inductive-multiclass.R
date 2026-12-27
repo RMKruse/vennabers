@@ -229,7 +229,7 @@ testthat::test_that("scores and the calibration plot accept class matrices", {
   expect_close(log_loss(assessment, prob), -log(.5) / 2)
   stopifnot(identical(log_loss(assessment, prob[2:1, ]), Inf))
   expect_close(brier_score(two_truth, cbind(z = c(.8, .3), a = c(.2, .7))),
-        2 * brier_score(c(0, 1), c(.2, .7)))
+               2 * brier_score(c(0, 1), c(.2, .7)))
   expect_close(brier_score(assessment, prob[, rev(classes)]), brier_score(assessment, prob))
   expect_close(log_loss(assessment, prob[, rev(classes)]), log_loss(assessment, prob))
   local({
