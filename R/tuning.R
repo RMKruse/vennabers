@@ -153,7 +153,7 @@
     stop("`tuning$", label, "$primary_metric` must be one yardstick metric.", call. = FALSE)
   }
   reports <- search$report_metrics
-  if (inherits(reports, "metric_set")) reports <- attr(reports, "metrics")
+  if (inherits(reports, "metric_set")) reports <- .metric_set_metrics(reports)
   if (inherits(reports, "metric")) reports <- list(reports)
   if (is.null(reports)) reports <- list()
   if (!is.list(reports) || !all(vapply(reports, inherits, logical(1), "metric"))) {
@@ -188,7 +188,7 @@
     stop("`tuning$", label, "$primary_metric` must be one yardstick metric.", call. = FALSE)
   }
   reports <- search$report_metrics
-  if (inherits(reports, "metric_set")) reports <- attr(reports, "metrics")
+  if (inherits(reports, "metric_set")) reports <- .metric_set_metrics(reports)
   if (inherits(reports, "metric")) reports <- list(reports)
   if (is.null(reports)) reports <- list()
   if (!is.list(reports) || !all(vapply(reports, inherits, logical(1), "metric"))) {

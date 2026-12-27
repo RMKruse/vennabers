@@ -62,7 +62,8 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
   if (!is.null(schema)) {
     if (!identical(mode, schema$mode)) stop("Base workflow mode must agree with `schema`.", call. = FALSE)
     pre <- workflows::extract_preprocessor(workflow)
-    if (inherits(pre, "recipe") && !is.null(pre$template)) .schema_encoded_data(pre$template, schema, truth = TRUE)
+    template <- if (inherits(pre, "recipe")) .recipe_template(pre)
+    if (!is.null(template)) .schema_encoded_data(template, schema, truth = TRUE)
   }
   regression <- mode == "regression"
   if ((regression || classification == "binary") && explicit[["model_training"]]) {
@@ -220,19 +221,6 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
   outcome
 }
 
-# workflows exports no case-weights getter; its public remove_case_weights()
-# warns "no case weights" exactly when the workflow has none. Only that
-# warning counts as absence, so a changed or additional warning rejects the
-# workflow instead of letting weights through.
-.has_case_weights <- function(workflow) {
-  absent <- FALSE
-  withCallingHandlers(workflows::remove_case_weights(workflow), warning = function(w) {
-    absent <<- absent || grepl("no case weights", conditionMessage(w), fixed = TRUE)
-    invokeRestart("muffleWarning")
-  })
-  !absent
-}
-
 .validate_base_workflow <- function(workflow, outcome, classification, allow_tune = FALSE, postprocessing = NULL) {
   if (!inherits(workflow, "workflow")) stop("`workflow` must be an unfitted workflow.", call. = FALSE)
   fitted <- tryCatch(workflows::extract_fit_parsnip(workflow), error = function(e) NULL)
@@ -256,19 +244,21 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
   if (inherits(pre, "recipe")) {
     # ADR 0005 again: recipes gives a weight column this role by itself. Steps
     # would learn weighted while the engine does not, and predict() would need it.
-    weight_columns <- pre$var_info$variable[pre$var_info$role %in% "case_weights"]
+    variables <- .recipe_variables(pre)
+    weight_columns <- variables$variable[variables$role %in% "case_weights"]
     if (length(weight_columns)) {
       stop("The base recipe must not carry case weights, but column ", sQuote(weight_columns[1L]),
            " has the role \"case_weights\". To remove it from the recipe, build the recipe ",
            "from data without this column. To calibrate a model fitted with case weights, ",
            "adopt it with `calibrate_workflow()`.", call. = FALSE)
     }
-    if (recipes::fully_trained(pre) || any(vapply(pre$steps, function(x) isTRUE(recipes::is_trained(x)), logical(1)))) {
+    if (recipes::fully_trained(pre) || any(vapply(.recipe_steps(pre), function(x) isTRUE(recipes::is_trained(x)), logical(1)))) {
       stop("The base workflow recipe is already prepped/trained.", call. = FALSE)
     }
-    targets <- pre$var_info$variable[pre$var_info$role == "outcome"]
+    targets <- variables$variable[variables$role == "outcome"]
     if (!identical(targets, outcome)) stop("Base recipe outcome must be ", sQuote(outcome), ".", call. = FALSE)
-    if (outcome %in% names(pre$template)) .validate_truth(pre$template[[outcome]], outcome, classification, spec$mode)
+    template <- .recipe_template(pre)
+    if (outcome %in% names(template)) .validate_truth(template[[outcome]], outcome, classification, spec$mode)
   } else if (inherits(pre, "formula")) {
     if (length(pre) != 3L || !identical(pre[[2L]], as.name(outcome))) {
       stop("Base formula outcome must be the raw column ", sQuote(outcome), ".", call. = FALSE)

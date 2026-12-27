@@ -36,8 +36,8 @@
 # session finds the model registered by an earlier load, whose fit functions
 # name this package.
 .owns_model <- function(model) {
-  any(vapply(parsnip::get_fit(model)$value,
-             function(fit) isTRUE(unname(fit$func["pkg"]) == "vennabers"), logical(1)))
+  any(vapply(.registered_functions(model),
+             function(func) isTRUE(unname(func["pkg"]) == "vennabers"), logical(1)))
 }
 
 # All package models share the data.frame fit interface, untouched predictors
@@ -93,9 +93,7 @@
 
 #' @export
 update.vennabers_grid <- function(object, ..., fresh = FALSE) {
-  replacements <- rlang::enquos(...)
-  object$eng_args[names(replacements)] <- replacements
-  object
+  .replace_engine_arguments(object, rlang::enquos(...))
 }
 
 # tune finalizes every model spec, also one without parameters. Callback

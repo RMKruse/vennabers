@@ -190,6 +190,9 @@ gh workflow run tidymodels-main.yaml -f ref=<ref>     # or of another ref
   manual runs included, comment on it while it is open. Close it once a run
   passes. `verify.R` also fails on warnings and skips, so an upstream
   deprecation counts as a failure.
+- An error `Unsupported <package> <version>: ... has no ...` means that an
+  undocumented part changed that vennabers reads. All these reads are in
+  `R/tidymodels_internals.R`, one section per package (ADR 0003).
 - GitHub starts schedules only for the file on `main`, and stops them after 60
   days without repository activity. If the newest run is older than a week, run
   `gh workflow enable tidymodels-main.yaml`.

@@ -7,8 +7,7 @@
     if (!inherits(spec, "logistic_reg") || !identical(spec$engine, "glm")) {
       stop("sigmoid glm_link B requires a binomial GLM workflow with logit link.", call. = FALSE)
     }
-    family <- parsnip::translate(spec)$method$fit$args$family
-    family <- rlang::eval_tidy(family)
+    family <- rlang::eval_tidy(.engine_family(spec))
     if (is.character(family)) family <- get(family, envir = asNamespace("stats"), mode = "function")
     if (is.function(family)) family <- family()
     if (!identical(family$family, "binomial") || !identical(family$link, "logit")) {

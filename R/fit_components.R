@@ -67,7 +67,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
   predictors <- setdiff(names(raw), outcome)
   pre <- workflows::extract_preprocessor(base_workflow)
   if (inherits(pre, "workflow_variables") &&
-      !identical(names(tidyselect::eval_select(pre$outcomes, raw)), outcome)) {
+      !identical(names(tidyselect::eval_select(.variables_outcomes(pre), raw)), outcome)) {
     stop("Base workflow outcome must be ", sQuote(outcome), ".", call. = FALSE)
   }
   effective <- settings

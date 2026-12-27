@@ -74,8 +74,10 @@ testthat::test_that("local plans are bound to the selected raw data", {
   fit_same <- generics::fit(calibrated_workflow(base, "truth", predictors = "x", splits = split), same)
   stopifnot(identical(predict(explicit, data, type = "prob"), predict(fit_same, data, type = "prob")))
   bad <- split
-  bad$data <- NULL
+  bad$data <- as.list(bad$data)
   expect_error_text(generics::fit(calibrated_workflow(base, "truth", splits = bad), data), "Split data binding must be a data frame.")
+  bad$data <- NULL
+  expect_error_text(generics::fit(calibrated_workflow(base, "truth", splits = bad), data), "a split has no `data`")
   for (indices in list(c(1, 1), c(0, 1), c(1, 81), c(1, NA), c(1, Inf), c(1, 2.5), numeric())) {
     bad <- split
     bad$in_id <- indices
