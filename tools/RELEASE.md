@@ -386,8 +386,8 @@ Rscript --vanilla tools/archive-comparison.R <previous> /absolute/path/to/vennab
 local source tarball. While the previous release is not on CRAN, pass its
 durable candidate archive. The tool installs both versions into their own
 libraries under the output directory; parsnip, workflows, hardhat, rsample,
-tibble and generics come from the caller's libraries. It is not part of
-`R CMD check`.
+tibble, generics, recipes, tailor, probably, tune, dials and yardstick come
+from the caller's libraries. It is not part of `R CMD check`.
 
 A fresh process per version runs the catalog in
 `archive-comparison-cases.R`: every manual kernel (binary, OvO and OvR, each
@@ -396,22 +396,36 @@ Inductive and Cross, with and without `precision`; IVAR and CVAR with default,
 details, CVAR with outcomes so large that the averaging over folds overflows,
 one workflow per target (binary, OvO, OvR, regression), and a regression
 workflow with `prediction_model = "full"` and an `isotonic_numeric`
-postprocessing ensemble. Workflow cases start at the handover of the scores: a
-`model_adapter()` returns fixed score columns and explicit splits fix the
-folds, so engine fits and dependencies stay outside the comparison.
+postprocessing ensemble. These workflow cases start at the handover of the
+scores: a `model_adapter()` returns fixed score columns and explicit splits fix
+the folds, so engine fits and dependencies stay outside the comparison.
+
+Since 1.2, four more cases start from a full workflow fit, with splits made
+from a seed, recipes and real engines: pairwise training with a full model,
+tuning (Bayes for a recipe step, Grid for `m`), a Tailor supplied with the base
+workflow, and a frozen workflow with a trained recipe and Tailor. Both versions
+use the same installed dependencies, and the engines (`stats::glm()`,
+`stats::lm()`) draw no random numbers, so a difference still comes from
+vennabers.
+
 `tools/test-archive-comparison.R` fails when no case reaches one of the numeric
-functions that 1.1 changed; when a release changes another one, add it to that
-list, with a case if none reaches it. This check needs vennabers built from the
-candidate sources, workflows and rsample in the library; without them the tool
-test says that it skipped the catalog. Each case records its predictions,
+functions that 1.1 changed, or when a full-fit case misses the functions of its
+own path, warns, or changes with the session's random numbers. When a release
+changes another numeric function, add it to the list, with a case if none
+reaches it; when it renames a listed function, update the list. This check
+needs vennabers built from the candidate sources and the packages above in the
+library; without them the tool test says that it skipped the catalog, and names
+what is missing. Each case records its predictions,
 `venn_abers_details()` (workflows), `print()` output, warnings, the class of the
 fitted object (for workflows also that of the engine state) and stored object
 fields. Every case must produce all of these on both versions: an
 error (with the operation that raised it; after a failed fit, every output
 carries the fit error) or a missing or `NULL` output fails that row even when
 both versions fail alike. Stored fields leave out recorded package versions,
-parsnip's engine fit timings (`elapsed`), functions and environments; these
-differ between releases or processes without a changed result.
+the timings of engine fits (parsnip's `elapsed`) and Bayes searches
+(`elapsed_seconds`), functions and environments, also those of a formula inside
+a stored engine call; these differ between releases or processes without a
+changed result.
 
 The remaining outputs are compared with `identical(num.eq = FALSE, single.NA =
 FALSE)`, so a single changed bit counts. The output directory holds
