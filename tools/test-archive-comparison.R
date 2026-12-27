@@ -5,10 +5,11 @@ source(file.path(tools, "archive-comparison.R"))
 
 # Stored fields keep the data and drop versions, timings, functions and environments.
 fit <- list(calibrator = list(knots = c(.1, .4), upper = c(.2, .5, 1)), versions = c(vennabers = "1.0.0"),
-            model = list(elapsed = list(elapsed = 0.001), predict = function(x) x, formula = y ~ x))
+            model = list(elapsed = list(elapsed = 0.001), predict = function(x) x, formula = y ~ x),
+            cost = list(observed_base_fits = 3L, elapsed_seconds = 0.2))
 fields <- archive_fields(fit)
-stopifnot(identical(names(fields), c("calibrator", "model")),
-  identical(fields$calibrator, fit$calibrator),
+stopifnot(identical(names(fields), c("calibrator", "model", "cost")),
+  identical(fields$calibrator, fit$calibrator), identical(fields$cost, list(observed_base_fits = 3L)),
   identical(names(fields$model), c("predict", "formula")),
   identical(fields$model$predict, "<function>"),
   is.null(attr(fields$model$formula, ".Environment")),
@@ -16,6 +17,12 @@ stopifnot(identical(names(fields), c("calibrator", "model")),
   identical(archive_fields(list(e = new.env())), list(e = "<environment>")),
   identical(archive_fields(structure(list(a = 1, versions = "1.0.0"), class = "venn_abers", n = 2L)),
             structure(list(a = 1), class = "venn_abers", n = 2L)))
+# So does a formula inside a stored call, as in glm(); the rest of the call counts.
+engine_call <- function(formula, data = quote(d[, 1])) as.call(list(quote(stats::glm), formula = formula, data = data))
+stopifnot(!identical(engine_call(local(y ~ x)), engine_call(y ~ x)),
+  identical(archive_fields(engine_call(local(y ~ x))), archive_fields(engine_call(y ~ x))),
+  !identical(archive_fields(engine_call(y ~ x)), archive_fields(engine_call(y ~ z))),
+  !identical(archive_fields(engine_call(y ~ x)), archive_fields(engine_call(y ~ x, quote(d[, 2])))))
 
 # A one-ulp change in one stored value is reported with case, output and path.
 record <- list(binary = list(predict.log = data.frame(probability = c(.25, 1 / 3)), fields = fields),
@@ -172,8 +179,11 @@ invisible(file.create(tarball))
 stopifnot(identical(archive_source(tarball, tempdir()), normalizePath(tarball)))
 unlink(tarball)
 
-# The catalog covers every manual kernel and one workflow per target.
-if (all(vapply(c("vennabers", "workflows", "rsample"), requireNamespace, logical(1), quietly = TRUE))) {
+# The catalog covers every manual kernel, one workflow per target and one full
+# workflow fit each for pairwise training, tuning, Tailor and a frozen workflow.
+needed <- c("vennabers", "workflows", "rsample", "recipes", "tailor", "probably", "tune", "dials", "yardstick")
+unavailable <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
+if (!length(unavailable)) {
   source(file.path(tools, "archive-comparison-cases.R"))
   cases <- archive_cases()
   stopifnot(!anyDuplicated(names(cases)),
@@ -204,6 +214,32 @@ if (all(vapply(c("vennabers", "workflows", "rsample"), requireNamespace, logical
   coverage <- vapply(cases, reached, logical(length(changed)), names = changed)
   missed <- changed[!apply(coverage, 1L, any)]
   if (length(missed)) stop("No catalog case reaches ", paste(missed, collapse = ", "), ".", call. = FALSE)
+  # Each full workflow case reaches the code of its own path, so moving that
+  # code or fitting it with weights cannot leave the comparison silent.
+  paths <- list(workflow_pairwise = c(".fit_pairwise", ".fit_component_full", ".couple_pairs"),
+    workflow_tuned = c(".bayes_select", ".grid_select"),
+    workflow_tailor = c(".configure_tailor_workflow", ".fit_tailor_workflow", "predict.vennabers_tailor_workflow"),
+    workflow_frozen = c(".frozen_tailor_adjustments", ".frozen_data"))
+  stopifnot(all(names(paths) %in% names(cases)))
+  for (name in names(paths)) {
+    missed <- paths[[name]][!reached(cases[[name]], paths[[name]])]
+    if (length(missed)) stop("Case ", name, " does not reach ", paste(missed, collapse = ", "), ".", call. = FALSE)
+    # Its engine fits are deterministic: no output depends on the session's
+    # random numbers, and no fit warns.
+    runs <- lapply(1:2, function(seed) {
+      set.seed(seed)
+      list(case = archive_outputs(cases[[name]]))
+    })
+    repeated <- archive_compare(runs[[1L]], runs[[2L]])
+    if (archive_status(repeated) || length(runs[[1L]]$case$warnings)) {
+      stop("Case ", name, " is not deterministic or warns: ",
+           paste(c(repeated$detail[repeated$status != "identical"], runs[[1L]]$case$warnings), collapse = "; "), call. = FALSE)
+    }
+  }
+  # Both searches choose between candidates instead of taking the only usable one.
+  tuned <- venn_abers_tuning(cases$workflow_tuned$fit())
+  stopifnot(identical(tuned$calibration$candidates$status, rep("eligible", 2L)),
+    sum(tuned$models$Inductive1$candidates$status == "eligible") >= 2L)
   # Every manual probability kernel runs with and without `precision`.
   kernels <- c(outer(c("binary", "ovo", "ovr"), c("inductive", "cross"), paste, sep = "_"))
   stopifnot(all(c(kernels, paste0(kernels, "_precision")) %in% names(cases)))
@@ -226,6 +262,6 @@ if (all(vapply(c("vennabers", "workflows", "rsample"), requireNamespace, logical
     identical(engine$output, "class"),
     identical(engine$detail, "$engine_state[1]: vennabers_fit vs extra/vennabers_fit"))
 } else {
-  cat("Catalog checks skipped: vennabers, workflows or rsample is not installed.\n")
+  cat("Catalog checks skipped, not installed: ", paste(unavailable, collapse = ", "), ".\n", sep = "")
 }
 cat("Archive comparison checks passed.\n")

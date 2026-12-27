@@ -39,6 +39,9 @@ archive_cases <- function() {
   per_fold <- function(values) matrix(rep(values, 4L), length(values), dimnames = list(NULL, ids))
   per_fold_matrix <- function(values) stats::setNames(rep(list(values), 4L), ids)
 
+  # Drawn after everything above, so that the older cases keep their data.
+  full <- archive_full_data()
+
   probability <- list(log = list(), brier = list(loss = "brier"), class = list(type = "class"))
   cross_probability <- c(probability, list(details = list(type = "details")))
   regression <- list(default = list())
@@ -84,7 +87,11 @@ archive_cases <- function() {
     # function fixes the inner folds for Q and for all rows alike.
     workflow_regression_full_ensemble = archive_workflow_case("regression", p, y, x, truth, pm, ym, method = "cross",
       prediction_model = "full", postprocessing = list(method = "isotonic_numeric", strategy = "ensemble",
-                                                       splits = function(data) archive_folds(data, 3L))))
+                                                       splits = function(data) archive_folds(data, 3L))),
+    workflow_pairwise = archive_pairwise_case(full$multiclass),
+    workflow_tuned = archive_tuned_case(full$regression),
+    workflow_tailor = archive_tailor_case(full$binary),
+    workflow_frozen = archive_frozen_case(full$binary))
 }
 
 # A fixed fold plan: the rows of `data` go to the `v` folds in turn.
@@ -134,4 +141,83 @@ archive_workflow_case <- function(target, p, y, x, truth, pm, ym, method, ...) {
   archive_case(function(...) {
     generics::fit(do.call(calibrated_workflow, c(list(base, "truth"), options, list(...))), fit_data)
   }, new_data, predict, details = TRUE)
+}
+
+# The four cases below start from a full workflow fit instead: vennabers makes
+# the splits from a seed, runs recipes and engines, tunes and postprocesses.
+# Both versions use the same installed dependencies, and the engines
+# (stats::glm() and stats::lm()) draw no random numbers, so a difference still
+# comes from vennabers.
+archive_full_data <- function(n = 240L) {
+  x <- round(stats::rnorm(n), 2)
+  s <- round(stats::runif(n), 2)
+  noise <- stats::rnorm(n)
+  outcomes <- list(
+    binary = factor(ifelse(x + s + noise > .5, "yes", "no"), c("yes", "no")),
+    multiclass = cut(x + s + noise, c(-Inf, 0, 1, Inf), c("a", "b", "c")),
+    regression = 3 + x - x^2 / 2 + s + noise / 2)
+  lapply(outcomes, function(truth) data.frame(x = x, s = s, truth = truth))
+}
+archive_fit_rows <- function(data) data[1:200, ]
+archive_new_rows <- function(data) data[201:240, c("x", "s")]
+archive_probabilities <- list(prob = list(type = "prob"), brier = list(type = "prob", loss = "brier"),
+                              class = list(type = "class"))
+
+# Pairwise OvO with a full model. The recipe is retargeted to each class pair;
+# its blueprint is not the default one, so losing it changes the stored fields.
+archive_pairwise_case <- function(data) {
+  base <- workflows::workflow() |>
+    workflows::add_recipe(recipes::recipe(truth ~ ., data) |> recipes::step_normalize(recipes::all_numeric_predictors()),
+      blueprint = hardhat::default_recipe_blueprint(allow_novel_levels = TRUE)) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+  archive_case(function(...) {
+    generics::fit(calibrated_workflow(base, "truth", classification = "ovo", model_training = "pairwise",
+      method = "cross", v = 3L, prediction_model = "full", seed = 177, ...), archive_fit_rows(data))
+  }, archive_new_rows(data), archive_probabilities, details = TRUE)
+}
+
+# Both searches in one fit: Bayes chooses the degree of a recipe step, Grid the
+# moderation `m`. The degree is a whole number, so the last bits of the
+# Gaussian process behind Bayes do not reach the result.
+archive_tuned_case <- function(data) {
+  base <- workflows::workflow() |>
+    workflows::add_recipe(recipes::recipe(truth ~ ., data) |> recipes::step_poly(x, degree = tune::tune("degree"))) |>
+    workflows::add_model(parsnip::linear_reg(engine = "lm"))
+  folds <- function(data) archive_folds(data, 2L)
+  tuning <- list(strategy = "joint", selection_prop = .4,
+    model = list(method = "bayes", initial = 2L, iter = 1L, resamples = folds,
+                 param_info = dials::parameters(list(degree = dials::degree_int(c(1L, 5L))))),
+    calibration = list(method = "grid", grid = data.frame(m = c(1, 2)), resamples = folds))
+  archive_case(function(...) {
+    generics::fit(calibrated_workflow(base, "truth", calibration_prop = .3, m = tune::tune("m"), tuning = tuning,
+      seed = 177, ...), archive_fit_rows(data))
+  }, archive_new_rows(data), list(numeric = list(type = "numeric")), details = TRUE)
+}
+
+# A Tailor supplied with the base workflow learns on a holdout of each fold.
+archive_tailor_case <- function(data) {
+  base <- workflows::workflow() |>
+    workflows::add_formula(truth ~ x + s) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm")) |>
+    workflows::add_tailor(archive_logistic_tailor())
+  archive_case(function(...) {
+    generics::fit(calibrated_workflow(base, "truth", method = "cross", v = 3L, seed = 177,
+      postprocessing = list(method = "tailor_logistic", strategy = "holdout", prop = .4), ...), archive_fit_rows(data))
+  }, archive_new_rows(data), archive_probabilities, details = TRUE)
+}
+
+archive_logistic_tailor <- function() {
+  tailor::tailor() |> tailor::adjust_probability_calibration(method = "logistic", smooth = FALSE)
+}
+
+# A fitted workflow with a trained recipe and Tailor, adopted unchanged.
+archive_frozen_case <- function(data) {
+  base <- workflows::workflow() |>
+    workflows::add_recipe(recipes::recipe(truth ~ ., data) |> recipes::step_normalize(recipes::all_numeric_predictors())) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm")) |>
+    workflows::add_tailor(archive_logistic_tailor())
+  archive_case(function(...) {
+    fitted <- generics::fit(base, data[1:80, ], data_calibration = data[81:130, ])
+    calibrate_workflow(fitted, data[131:200, ], "truth", ...)
+  }, archive_new_rows(data), archive_probabilities, details = TRUE)
 }

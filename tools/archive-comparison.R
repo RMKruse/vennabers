@@ -18,13 +18,13 @@
 # has are listed as added and do not fail the run. Not part of R CMD check.
 
 # Stored fields without what may differ between two releases or processes
-# without a changed result: recorded package versions, parsnip's timing of
-# each engine fit, functions and environments (model_adapter() callbacks,
-# formula environments).
+# without a changed result: recorded package versions, the timings of engine
+# fits (parsnip) and searches (vennabers), functions and environments
+# (model_adapter() callbacks, formula environments).
 archive_fields <- function(x) {
   if (is.function(x)) return("<function>")
   if (is.environment(x) || typeof(x) %in% c("externalptr", "weakref")) return(paste0("<", typeof(x), ">"))
-  drop <- is.list(x) & names(x) %in% c("versions", "elapsed")
+  drop <- is.list(x) & names(x) %in% c("versions", "elapsed", "elapsed_seconds")
   if (any(drop)) {
     # `[` would also drop the class and every other attribute.
     kept <- attributes(x)
@@ -33,6 +33,8 @@ archive_fields <- function(x) {
     attributes(x) <- kept
   }
   if (is.list(x)) x[] <- lapply(x, archive_fields)
+  # An engine's stored call can hold a formula with its environment.
+  if (is.call(x)) for (i in seq_along(x)) if (is.call(x[[i]])) x[[i]] <- archive_fields(x[[i]])
   keep <- attributes(x)
   if (length(keep)) {
     keep <- keep[names(keep) != ".Environment"]
@@ -249,7 +251,8 @@ if (sys.nframe() == 0L) {
     loaded <- normalizePath(dirname(find.package("vennabers")))
     if (!identical(loaded, normalizePath(lib))) stop("vennabers loaded from ", loaded, ", not ", lib, call. = FALSE)
     outputs <- lapply(cases, archive_outputs, candidate = role == "candidate")
-    integration <- c("parsnip", "workflows", "hardhat", "rsample", "tibble", "generics")
+    integration <- c("parsnip", "workflows", "hardhat", "rsample", "tibble", "generics",
+                     "recipes", "tailor", "probably", "tune", "dials", "yardstick")
     saveRDS(list(role = role, vennabers = format(utils::packageVersion("vennabers")),
                  r = R.version.string, platform = R.version$platform, os = utils::sessionInfo()$running,
                  packages = vapply(integration, function(p) format(utils::packageVersion(p)), ""),

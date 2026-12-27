@@ -143,7 +143,9 @@ Nachweis auf zwei Wegen:
    aus dem CRAN-Archiv und den Kandidaten in getrennte Bibliotheken. Auf
    jeder CI-Plattform vergleicht es einen festen Fallkatalog mit
    `identical()`: alle manuellen Kerne sowie je Ziel (binär, OvO, OvR,
-   Regression) einen Workflow-Fall ab der Übergabe der Scores. Ausgaben sind
+   Regression) einen Workflow-Fall ab der Übergabe der Scores. Ab 1.2 kommen
+   vier Fälle ab dem vollen Workflow-Fit mit deterministischen Engines hinzu:
+   paarweise, getunt, mit Tailor und eingefroren. Ausgaben sind
    `predict()`, `venn_abers_details()`, `print()` und die gespeicherten
    Objektfelder. Gebaut wird das Skript in 1.1. Jedes Minor ergänzt den
    Katalog um die Standardwerte seiner neuen Optionen. Ein Feld, das nur der
