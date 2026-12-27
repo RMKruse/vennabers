@@ -52,21 +52,8 @@ pairwise_reference <- function(model = "va_pair_reference") {
     local$truth <- factor(local$truth, levels = pair)
     local
   }), paste0("pair_", seq_len(choose(nlevels(data$truth), 2))))
-  couple <- function(q, classes) {
-    pairs <- combn(classes, 2, simplify = FALSE)
-    p <- vapply(classes, function(cl) {
-      relevant <- which(vapply(pairs, function(pair) cl %in% pair, logical(1)))
-      odds <- lapply(relevant, function(j) {
-        prob <- if (cl == pairs[[j]][2L]) q[, j] else 1 - q[, j]
-        (1 - prob) / prob
-      })
-      1 / (1 + Reduce(`+`, odds))
-    }, numeric(nrow(q)))
-    p <- matrix(p, nrow(q), length(classes))
-    p / rowSums(p)
-  }
   list(audit = audit, pair_fit = pair_fit, pair_prob = pair_prob, spec = spec,
-       make_base = make_base, pair_data = pair_data, couple = couple)
+       make_base = make_base, pair_data = pair_data)
 }
 
 # Fresh-process script lines for a script holding `s$replay` and `s$snapshot`:
@@ -179,13 +166,14 @@ run_vennabers_process <- function(code, args = character(), libraries = .libPath
   invisible(output)
 }
 
-# Environment of an example shipped in inst/examples. Running one can take many
-# seconds, so the blocks of a test file share a single run of it.
+# Environment of an example shipped in inst/examples, run below the global
+# environment as a user would. Running one can take many seconds, so the blocks
+# of a test file share a single run of it.
 shipped_example <- local({
   loaded <- list()
   function(file) {
     if (is.null(loaded[[file]])) {
-      example <- new.env()
+      example <- new.env(parent = globalenv())
       sys.source(system.file("examples", file, package = "vennabers"), example)
       loaded[[file]] <<- example
     }

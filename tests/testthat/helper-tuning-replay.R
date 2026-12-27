@@ -30,22 +30,22 @@ run_guarded_replay <- function(saved, metrics, packages, info = "", checks = cha
 # native predictions, B/P/C plans with seeds and RNG kind, costs and roles.
 postprocessing_replay_snapshot <- function(fit, new, schema = NULL) {
   state <- workflows::extract_fit_engine(fit)
-  tuning <- venn_abers_tuning(fit)
+  tuning <- vennabers::venn_abers_tuning(fit)
   selection <- function(x) c(x[c("chosen", "selected", "candidates", "grid", "resamples", "seed",
     "search_seed", "budget", "cost", "scores", "report_metrics", "decisions",
     "bayes_seed", "steps", "notes", "attempts", "stop_reason", "no_improve")],
     list(predictions = tune::collect_predictions(x$native)))
   list(outputs = lapply(c(0L, 1L, 7L), function(n) {
     batch <- new[seq_len(n), , drop = FALSE]
-    list(prediction = predict(fit, batch), details = venn_abers_details(fit, batch))
+    list(prediction = predict(fit, batch), details = vennabers::venn_abers_details(fit, batch))
   }), models = lapply(tuning$models, function(path) lapply(path, selection)),
     plans = state$postprocessing, cost = tuning$cost, roles = tuning$fit_roles, sources = tuning$sources)
 }
+environment(postprocessing_replay_snapshot) <- globalenv() # see helper-snapshots.R
 
 # Shared checks for the independently scheduled search/domain replay tests.
 check_tuning_replay <- function(search, domain) {
   skip_if_no_integration("tune", "yardstick", "future", "rpart")
-  source("helper-helpers.R", local = TRUE)
   snapshot <- function(fit, new, schema = NULL) {
     tuning <- venn_abers_tuning(fit)
     selection <- function(x) {

@@ -30,11 +30,6 @@ testthat::test_that("16 shared multinomial compositions equal public Tailor work
   predictors <- c("x", "z", "w")
   canonical <- multinomial_canonical_tailor()
   public <- function(p) generics::fit(workflows::add_tailor(base, canonical), d[p$B, ], data_calibration = d[p$P, ])
-  probability <- function(model, data) {
-    p <- as.matrix(predict(model, data, type = "prob")[paste0(".pred_", classes)])
-    colnames(p) <- classes
-    p
-  }
   audit <- new.env(); audit$fits <- audit$post <- audit$predictions <- audit$tailor <- 0L
   original_fit <- getS3method("fit", "workflow", envir = asNamespace("generics"))
   original_predict <- getS3method("predict", "workflow", envir = asNamespace("stats"))
@@ -92,15 +87,15 @@ testthat::test_that("16 shared multinomial compositions equal public Tailor work
         testthat::expect_identical(p$method, "tailor_multinomial")
         testthat::expect_identical(p$rank, 3L)
         testthat::expect_true(p$converged)
-        testthat::expect_lte(max(abs(probability(public(p), d) - probability(models[[j]], d))), 1e-10)
+        testthat::expect_lte(max(abs(probability_matrix(public(p), d, classes) - probability_matrix(models[[j]], d, classes))), 1e-10)
       }
-      composed[[id]] <- probability(state$models[[id]], d)
-      testthat::expect_lte(max(abs(composed[[id]] - Reduce(`+`, lapply(models, probability, data = d)) / J)), 1e-10)
+      composed[[id]] <- probability_matrix(state$models[[id]], d, classes)
+      testthat::expect_lte(max(abs(composed[[id]] - Reduce(`+`, lapply(models, probability_matrix, data = d, classes = classes)) / J)), 1e-10)
     }
     # Held C values come from the source compositions only, also in full mode.
     for (id in sources) {
       ps <- plans(id); C <- ps[[1L]]$C
-      expected <- Reduce(`+`, lapply(ps, function(p) probability(public(p), d[C, ]))) / J
+      expected <- Reduce(`+`, lapply(ps, function(p) probability_matrix(public(p), d[C, ], classes))) / J
       testthat::expect_lte(max(abs(expected - state$calibration[[id]]$probability)), 1e-10)
     }
     # Unchanged manual VA core on the stored held C values and composed inputs.

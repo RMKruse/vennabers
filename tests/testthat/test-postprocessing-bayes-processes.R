@@ -4,14 +4,8 @@ testthat::test_that("Bayes postprocessing examples evaluate natively and predict
   sys.source(system.file("examples", "postprocessing-bayes.R", package = "vennabers"), example)
   testthat::expect_named(example$cases, c("binary_sigmoid_joint", "pairwise_tailor_two_stage",
     "ovr_multinomial_options", "regression_linear_joint"))
-  snapshot <- function(fit, new) lapply(c(0L, 1L, 7L), function(n) {
-    batch <- new[seq_len(n), , drop = FALSE]
-    regression <- identical(workflows::extract_fit_engine(fit)$parameters$requested$mode, "regression")
-    list(prediction = predict(fit, batch, type = if (regression) "numeric" else "prob"),
-      details = venn_abers_details(fit, batch), tuning = venn_abers_tuning(fit)[c("models", "calibration", "joint", "cost")])
-  })
   records <- lapply(example$cases, function(r) {
-    r$expected <- snapshot(r$fit, r$new)
+    r$expected <- tuned_replay_snapshot(r$fit, r$new)
     r
   })
   saved <- tempfile(fileext = ".rds")
@@ -26,7 +20,7 @@ testthat::test_that("Bayes postprocessing examples evaluate natively and predict
     "trace('prep.recipe', where=asNamespace('recipes'), tracer=quote(guard()), print=FALSE)",
     "for (f in c('initial_split', 'vfold_cv')) trace(f, where=asNamespace('rsample'), tracer=quote(guard()), print=FALSE)",
     "for (f in c('tune_grid', 'tune_bayes')) trace(f, where=asNamespace('tune'), tracer=quote(guard()), print=FALSE)",
-    paste0("snapshot <- ", paste(deparse(snapshot), collapse = "\n")),
+    paste0("snapshot <- ", paste(deparse(tuned_replay_snapshot), collapse = "\n")),
     paste0("records <- readRDS(", deparse(saved), ")"),
     "for (r in records) stopifnot(identical(r$expected, snapshot(r$fit, r$new)))"
   ))
@@ -68,7 +62,6 @@ testthat::test_that("outer parallel workers reproduce sequential Bayes postproce
 
 testthat::test_that("postprocessed Bayes ensembles replay search, failure and cost histories on outer workers", {
   skip_if_no_integration("tune", "dials", "yardstick", "future", "rpart", "tailor", "probably")
-  source("helper-helpers.R", local = TRUE)
   # z has four distinct values, so step_poly(z) fails for degree 4 in every B.
   # The space-filling initial points 1/1, 2/2, 3/1 and 4/2 (degree/depth)
   # leave the three complete points the GP needs; proposal 4/1 fails as well.
@@ -81,8 +74,6 @@ testthat::test_that("postprocessed Bayes ensembles replay search, failure and co
     recipes::step_normalize(x) |> recipes::step_poly(z, degree = tune::tune("degree"))) |>
     workflows::add_model(parsnip::decision_tree(tree_depth = tune::tune("depth"), min_n = 10) |>
       parsnip::set_mode("regression") |> parsnip::set_engine("rpart"))
-  integer_param <- function(id, upper) dials::new_quant_param(type = "integer", range = c(1L, upper),
-    inclusive = c(TRUE, TRUE), label = stats::setNames(id, id))
   search <- list(method = "bayes", initial = 4L, iter = 2L,
     param_info = dials::parameters(integer_param("degree", 4L), integer_param("depth", 2L)),
     resamples = function(d) rsample::vfold_cv(d, v = 2),

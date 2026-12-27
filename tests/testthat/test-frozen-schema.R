@@ -46,15 +46,6 @@ testthat::test_that("an encoded frozen workflow calibrates under its schema", {
 
 testthat::test_that("encoded frozen fits keep outputs, options and state across modes, processes and workers", {
   skip_if_no_integration("nnet")
-  error <- function(expr, text) {
-    e <- tryCatch(force(expr), error = identity)
-    stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
-  }
-  close <- function(actual, expected, regression = FALSE) {
-    assert_conditions(identical(dim(actual), dim(expected)), length(actual) == length(expected),
-              all(is.finite(actual)), all(is.finite(expected)),
-              all(abs(actual - expected) <= if (regression) 1e-10 + 1e-10 * abs(expected) else 1e-10))
-  }
   outputs <- function(fit, new) {
     native <- if (fit$schema$mode == "regression") list(predict(fit, new), venn_abers_details(fit, new)) else
       unlist(lapply(c("log", "brier"), function(loss) list(
@@ -128,26 +119,26 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
                         identical(attr(native$prediction, "vennabers_schema"), schema))
               if (k == 1L) {
                 expected <- predict(manual, final_new$.pred)
-                close(decoded$prediction, expected$prediction, TRUE)
-                close(as.matrix(decoded$details[c("prediction", "lower", "upper")]), as.matrix(expected), TRUE)
+                expect_close(decoded$prediction, expected$prediction, TRUE)
+                expect_close(as.matrix(decoded$details[c("prediction", "lower", "upper")]), as.matrix(expected), TRUE)
                 stopifnot(is.null(decoded$probability), is.null(decoded$class))
               } else {
                 expected <- if (method == "binary") predict(manual, final_new[, fit$event_class], loss = loss) else
                   predict(manual, final_new, type = "details", loss = loss)
                 if (method == "binary") {
-                  close(decoded$probability[, schema$event_class], expected$probability)
+                  expect_close(decoded$probability[, schema$event_class], expected$probability)
                   parts <- expected
                   stopifnot(all(decoded$details$event_class == schema$event_class))
                 } else {
-                  close(unname(decoded$probability), unname(expected$prediction))
+                  expect_close(unname(decoded$probability), unname(expected$prediction))
                   parts <- if (method == "ovo") expected$pairs else expected$classes
                   stopifnot(identical(decoded$details$event_class, schema$class_levels[match(parts$event, schema$classes)]))
                   if (method == "ovo") stopifnot(identical(decoded$details$class_1, schema$class_levels[match(parts$non_event, schema$classes)]),
                                                  identical(decoded$details$class_2, decoded$details$event_class)) else
                     stopifnot(identical(decoded$details$class, decoded$details$event_class))
                 }
-                close(as.matrix(decoded$details[c("lower", "upper", "probability")]),
-                      as.matrix(parts[c("lower", "upper", "probability")]))
+                expect_close(as.matrix(decoded$details[c("lower", "upper", "probability")]),
+                             as.matrix(parts[c("lower", "upper", "probability")]))
                 stopifnot(identical(decoded$details[c("row", "fold")], native$details[c("row", "fold")]),
                           identical(colnames(decoded$probability), schema$class_levels))
               }
@@ -182,43 +173,43 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
           foreign <- schema
           names(foreign$columns)[1L] <- foreign$original_columns[1L] <- "another predictor"
           bound <- calibration; attr(bound, "vennabers_schema") <- foreign
-          error(calibrate_workflow(frozen, bound, schema$encoded_outcome, schema = schema),
+          expect_error_text(calibrate_workflow(frozen, bound, schema$encoded_outcome, schema = schema),
             "Object is bound to a different schema.")
-          error(calibrate_workflow(frozen, calibration, schema$encoded_outcome, schema = foreign),
+          expect_error_text(calibrate_workflow(frozen, calibration, schema$encoded_outcome, schema = foreign),
             "Object is bound to a different schema.")
-          error(calibrate_workflow(frozen, calibration, schema$encoded_outcome), if (k <= 2L) "Object is bound to a different schema." else
+          expect_error_text(calibrate_workflow(frozen, calibration, schema$encoded_outcome), if (k <= 2L) "Object is bound to a different schema." else
             "Frozen workflow must retain exactly two classes in the trained outcome order.")
-          error(calibrate_workflow(frozen, calibration, ".pred_class", schema = schema),
+          expect_error_text(calibrate_workflow(frozen, calibration, ".pred_class", schema = schema),
             "Outcome, classification and event_level must agree with `schema`.")
-          error(calibrate_workflow(frozen, calibration[-1L], schema$encoded_outcome, schema = schema),
+          expect_error_text(calibrate_workflow(frozen, calibration[-1L], schema$encoded_outcome, schema = schema),
             "Data must contain the schema's encoded columns")
-          error(calibrate_workflow(frozen, calibration[-2L], schema$encoded_outcome, schema = schema),
+          expect_error_text(calibrate_workflow(frozen, calibration[-2L], schema$encoded_outcome, schema = schema),
             "Data must contain the schema's encoded columns")
-          error(calibrate_workflow(frozen, calibration[0, ], schema$encoded_outcome, schema = schema),
+          expect_error_text(calibrate_workflow(frozen, calibration[0, ], schema$encoded_outcome, schema = schema),
             "Frozen calibration data must be nonempty.")
           wrong_columns <- "New data must contain the schema's encoded predictor columns and no others"
           for (case in list(list(bound, "Object is bound to a different schema."), list(calibration[-2L], wrong_columns),
                             list(original[321:360, ], wrong_columns), list(transform(new, unknown = 1), wrong_columns))) {
-            error(predict(fit, case[[1L]]), case[[2L]])
-            error(venn_abers_details(fit, case[[1L]]), case[[2L]])
+            expect_error_text(predict(fit, case[[1L]]), case[[2L]])
+            expect_error_text(venn_abers_details(fit, case[[1L]]), case[[2L]])
           }
-          error(venn_abers_decode(predict(fit, new), foreign), "Object is bound to a different schema.")
-          error(venn_abers_decode(venn_abers_details(fit, new), foreign), "Object is bound to a different schema.")
-          error(calibrate_workflow(frozen, calibration, schema$encoded_outcome, schema = schema,
+          expect_error_text(venn_abers_decode(predict(fit, new), foreign), "Object is bound to a different schema.")
+          expect_error_text(venn_abers_decode(venn_abers_details(fit, new), foreign), "Object is bound to a different schema.")
+          expect_error_text(calibrate_workflow(frozen, calibration, schema$encoded_outcome, schema = schema,
                                    classification = if (method == "ovo") "ovr" else "ovo"),
                                      "Outcome, classification and event_level must agree with `schema`.")
-          error(calibrate_workflow(frozen, calibration, schema$encoded_outcome, schema = schema,
+          expect_error_text(calibrate_workflow(frozen, calibration, schema$encoded_outcome, schema = schema,
                                    event_level = if (event == "first") "second" else "first"),
                                      "Outcome, classification and event_level must agree with `schema`.")
           bad <- calibration
           bad$vaV0003[1L] <- NA
-          error(calibrate_workflow(frozen, bad, schema$encoded_outcome, schema = schema), "Outcome 'vaV0003' must be nonmissing")
+          expect_error_text(calibrate_workflow(frozen, bad, schema$encoded_outcome, schema = schema), "Outcome 'vaV0003' must be nonmissing")
           if (k > 1L) {
             bad$vaV0003 <- factor(rep("unknown", nrow(bad)))
-            error(calibrate_workflow(frozen, bad, schema$encoded_outcome, schema = schema),
+            expect_error_text(calibrate_workflow(frozen, bad, schema$encoded_outcome, schema = schema),
               "Encoded outcome must be a factor with class order and ordered status matching the schema")
             bad <- original[221:320, ]; bad$.pred_class <- factor(rep("unknown", 100))
-            error(venn_abers_encode(bad, schema), "Unknown outcome classes")
+            expect_error_text(venn_abers_encode(bad, schema), "Unknown outcome classes")
           }
         })
       }
@@ -251,10 +242,6 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
 
 testthat::test_that("a frozen workflow and its calibration rows must carry the same schema", {
   skip_if_no_integration()
-  error <- function(expr, text) {
-    e <- tryCatch(force(expr), error = identity)
-    stopifnot(inherits(e, "error"), grepl(text, conditionMessage(e), fixed = TRUE))
-  }
   original <- data.frame(x = sin(1:100), z = cos(1:100),
                          y = factor(rep(c("yes", "no", "no", "yes"), 25), levels = c("yes", "no")))
   names(original) <- c("vaV0002", "a b", ".pred_class")
@@ -267,14 +254,14 @@ testthat::test_that("a frozen workflow and its calibration rows must carry the s
   adopted <- calibrate_workflow(legacy, original[41:80, ], ".pred_class")
   stopifnot(identical(adopted$models[[1L]], legacy), is.null(adopted$schema),
             identical(names(predict(adopted, original[81:100, ])), c(".pred_yes", ".pred_no")))
-  error(calibrate_workflow(legacy, encoded[41:80, ], schema$encoded_outcome, schema = schema),
+  expect_error_text(calibrate_workflow(legacy, encoded[41:80, ], schema$encoded_outcome, schema = schema),
     "Frozen workflow outcome must be '.pred_class'")
-  error(calibrate_workflow(legacy, original[41:80, ], ".pred_class", schema = schema),
+  expect_error_text(calibrate_workflow(legacy, original[41:80, ], ".pred_class", schema = schema),
     "Outcome, classification and event_level must agree with `schema`.")
-  error(predict(adopted, encoded[81:100, ]), "Object is bound to a different schema.")
+  expect_error_text(predict(adopted, encoded[81:100, ]), "Object is bound to a different schema.")
   detached <- encoded; attr(detached, "vennabers_schema") <- NULL
-  error(predict(adopted, detached[81:100, ]), "Frozen prediction is missing original column 'a b'.")
-  error(venn_abers_details(adopted, detached[81:100, ]), "Frozen prediction is missing original column 'a b'.")
+  expect_error_text(predict(adopted, detached[81:100, ]), "Frozen prediction is missing original column 'a b'.")
+  expect_error_text(venn_abers_details(adopted, detached[81:100, ]), "Frozen prediction is missing original column 'a b'.")
 
   # Formula fits can lose bindings. Validate every piece of retained metadata,
   # while documenting that matching detached codes cannot establish provenance.
@@ -294,9 +281,9 @@ testthat::test_that("a frozen workflow and its calibration rows must carry the s
   for (name in c("venn_abers", "venn_abers_regression")) trace(name, where = asNamespace("vennabers"),
     tracer = quote(stop("Unexpected calibration learning")), print = FALSE)
   on.exit(for (name in c("venn_abers", "venn_abers_regression")) untrace(name, where = asNamespace("vennabers")), add = TRUE)
-  for (model in models) error(calibrate_workflow(model, encoded[41:80, ], schema$encoded_outcome, schema = schema),
+  for (model in models) expect_error_text(calibrate_workflow(model, encoded[41:80, ], schema$encoded_outcome, schema = schema),
     "Frozen workflow mode, input columns and trained class order must agree with `schema`")
-  error(calibrate_workflow(foreign, encoded[41:80, ], schema$encoded_outcome, schema = schema),
+  expect_error_text(calibrate_workflow(foreign, encoded[41:80, ], schema$encoded_outcome, schema = schema),
     "Object is bound to a different schema.")
 
   testthat::expect_true(TRUE)
