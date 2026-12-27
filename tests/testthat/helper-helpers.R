@@ -59,8 +59,7 @@ pairwise_reference <- function(model = "va_pair_reference") {
 # Fresh-process script lines for a script holding `s$replay` and `s$snapshot`:
 # two multisession workers, each a process other than the script's own, must
 # rebuild the saved outer evaluation (or a sequential run of it) and every state.
-worker_replay <- function(metrics, packages, untraced) c(
-  sprintf('untrace("%s", where = asNamespace("%s"))', untraced, names(untraced)),
+worker_replay <- function(metrics, packages) c(
   'Sys.setenv(OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1", MKL_NUM_THREADS = "1")',
   'r <- s$replay',
   paste0('control <- function(extract) tune::control_resamples(save_pred = TRUE, extract = extract, parallel_over = "resamples", pkgs = ',
@@ -135,12 +134,56 @@ vennabers_test_library <- function() {
   normalizePath(test_library, winslash = "/")
 }
 
+# Makes every later call of the functions in `calls` stop with an error, for
+# example c(workflows = "fit.workflow", stats = "optim"), and returns the
+# function that lifts the block. It works in the test session and in the code
+# of run_vennabers_process(). A name must be the function that really runs:
+# workflows fit regression calibrators with .venn_abers_regression(), not with
+# the exported venn_abers_regression().
+# trace() alone would miss an S3 method that was dispatched before, so a method
+# is also registered again. A package that is not loaded yet stays so. Its
+# functions are blocked when it loads, because loading registers its methods anew.
+# A caller that catches errors can still hide the stop: vennabers' Bayes search
+# records it as a failed step, and probably tries smooth fits with try().
+block_calls <- function(calls) {
+  packages <- unique(names(calls))
+  if (!length(packages) || !all(nzchar(packages))) stop("`calls` must name the package of each function.", call. = FALSE)
+  for (i in seq_along(calls)) {
+    # Reads the names from the installed package, without loading it.
+    known <- if (isNamespaceLoaded(names(calls)[i])) ls(asNamespace(names(calls)[i]), all.names = TRUE) else
+      names(readRDS(system.file("R", paste0(names(calls)[i], ".rdx"), package = names(calls)[i], mustWork = TRUE))$variables)
+    if (!calls[[i]] %in% known) stop(names(calls)[i], " has no function ", calls[[i]], call. = FALSE)
+  }
+  active <- TRUE
+  set <- function(package, block) {
+    namespace <- asNamespace(package)
+    methods <- getNamespaceInfo(namespace, "S3methods")
+    for (name in calls[names(calls) == package]) {
+      suppressMessages(if (block) {
+        message <- paste0("Blocked call of ", package, "::", name, "()")
+        trace(name, where = namespace, tracer = bquote(stop(.(message), call. = FALSE)), print = FALSE)
+      } else untrace(name, where = namespace))
+      method <- methods[methods[, 3L] == name, , drop = FALSE]
+      if (nrow(method)) registerS3method(method[1L, 1L], method[1L, 2L], name, envir = namespace)
+    }
+  }
+  for (package in packages) local({
+    package <- package
+    if (isNamespaceLoaded(package)) set(package, TRUE) else
+      setHook(packageEvent(package, "onLoad"), function(...) if (active) set(package, TRUE))
+  })
+  invisible(function() {
+    if (active) for (package in packages) if (isNamespaceLoaded(package)) set(package, FALSE)
+    active <<- FALSE
+  })
+}
+
 # Runs `code` in a fresh `Rscript --vanilla` that puts vennabers_test_library()
 # ahead of `libraries`, stops unless vennabers resolves to the copy under test
-# there, and attaches it unless `attach = FALSE`. Future multisession workers
-# inherit these library paths. `args` reach commandArgs(TRUE). Expects exit
-# status 0, reporting `info` and the process output otherwise; returns the
-# output lines invisibly.
+# there, and attaches it unless `attach = FALSE`. `code` can call
+# block_calls(). Future multisession workers inherit these library paths.
+# `args` reach commandArgs(TRUE). Expects exit status 0, reporting `info` and
+# the process output otherwise; returns the output lines invisibly.
 run_vennabers_process <- function(code, args = character(), libraries = .libPaths(), attach = TRUE, info = NULL) {
   test_library <- vennabers_test_library()
   version <- format(packageVersion("vennabers", lib.loc = test_library))
@@ -157,6 +200,7 @@ run_vennabers_process <- function(code, args = character(), libraries = .libPath
     "}",
     "rm(found)",
     if (attach) "library(vennabers)",
+    paste0("block_calls <- ", paste(deparse(block_calls), collapse = "\n")),
     code), script)
   status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script), shQuote(args)),
     stdout = log, stderr = log)

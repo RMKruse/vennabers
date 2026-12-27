@@ -132,12 +132,9 @@ testthat::test_that("all 80 fixed compositions preserve calibration and survive 
   saveRDS(records, saved)
   run_vennabers_process(c(
     "loadNamespace('workflows')",
-    "guard <- function(...) stop('Unexpected learning or planning')",
-    "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
-    "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
-    "for (f in c('optim', 'glm.fit', 'isoreg')) trace(f, where=asNamespace('stats'), tracer=quote(guard()), print=FALSE)",
-    "trace('prep.recipe', where=asNamespace('recipes'), tracer=quote(guard()), print=FALSE)",
-    "for (f in c('initial_split', 'vfold_cv')) trace(f, where=asNamespace('rsample'), tracer=quote(guard()), print=FALSE)",
+    "block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', tailor = 'fit.tailor',",
+    "  stats = 'optim', stats = 'glm.fit', stats = 'isoreg', vennabers = 'venn_abers', vennabers = '.venn_abers_regression',",
+    "  rsample = 'initial_split', rsample = 'vfold_cv'))",
     paste0("snapshot <- ", paste(deparse(snapshot), collapse = "\n")),
     paste0("records <- readRDS(", deparse(saved), ")"),
     "for (r in records) stopifnot(identical(r$expected, snapshot(r$fit, r$new, r$schema)))"

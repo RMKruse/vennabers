@@ -336,9 +336,8 @@ testthat::test_that("pairwise and shared multiclass F compositions keep B/P role
     list(prob = predict(fit, new, type = "prob"), details = venn_abers_details(fit, new)))), saved)
   run_vennabers_process(c(
     "loadNamespace('workflows'); Sys.setenv(VENNABERS_PLAN_GUARD = '1')",
-    "guard <- function(...) stop('Unexpected learning')",
-    "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
-    "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
+    "block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', tailor = 'fit.tailor', stats = 'optim',",
+    "  vennabers = 'venn_abers', rsample = 'initial_split', rsample = 'vfold_cv'))",
     paste0("saved <- readRDS(", deparse(saved), ")"),
     "for (name in names(saved$fits)) {",
     "  fit <- saved$fits[[name]]",

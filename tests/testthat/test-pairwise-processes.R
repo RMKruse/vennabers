@@ -50,12 +50,11 @@ for (example_name in c("pairwise-inductive.R", "pairwise-cross.R")) testthat::te
         evaluation = if (mode == "matched") objects$result, schema = schema, new = new)), saved)
     run_vennabers_process(c(
       paste0('s <- readRDS(', deparse(saved), ')'),
-      'trace("fit.workflow", where = asNamespace("workflows"), tracer = quote(stop("Unexpected model fit")), print = FALSE)',
-      'trace("prep.recipe", where = asNamespace("recipes"), tracer = quote(stop("Unexpected preprocessing")), print = FALSE)',
-      'trace("venn_abers", where = asNamespace("vennabers"), tracer = quote(stop("Unexpected calibrator fit")), print = FALSE)',
+      "unblock <- block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', vennabers = 'venn_abers',",
+      "  rsample = 'initial_split', rsample = 'vfold_cv'))",
       'stopifnot(identical(s$expected, s$snapshot(s$fit, s$new, s$schema)))',
-      if (workers) worker_replay("yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)",
-        c("vennabers", "stats"), c(workflows = "fit.workflow", recipes = "prep.recipe", vennabers = "venn_abers"))
+      if (workers) c("unblock()", worker_replay("yardstick::metric_set(yardstick::brier_class, yardstick::mn_log_loss)",
+        c("vennabers", "stats")))
     ))
   }
 

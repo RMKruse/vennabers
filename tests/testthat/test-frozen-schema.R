@@ -54,9 +54,8 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
     list(native = native, decoded = lapply(native, venn_abers_decode, schema = fit$schema))
   }
   post_available <- packages_available("tailor", "probably", "mgcv")
-  guards <- list(c("stats", "glm.fit"), c("stats", "lm.fit"), c("nnet", "multinom"),
-                 c("workflows", "fit.workflow"), c("recipes", "prep.recipe"))
-  if (post_available) guards <- c(guards, list(c("tailor", "fit.tailor"), c("mgcv", "gam")))
+  learning <- c(workflows = "fit.workflow", recipes = "prep.recipe", stats = "glm.fit", stats = "lm.fit", nnet = "multinom",
+    if (post_available) c(tailor = "fit.tailor", mgcv = "gam"))
   saved <- list()
   for (method in c("binary", "ovo", "ovr", "regression")) {
     for (k in if (method == "regression") 1L else if (method == "binary") 2L else 2:4) {
@@ -90,8 +89,8 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
                               as.matrix(predict(with_post, encoded[321:360, ], type = type)))) > 1e-5)
             frozen <- with_post
           }
-          for (g in guards) trace(g[2L], where = asNamespace(g[1L]), tracer = quote(stop("Unexpected learning")), print = FALSE)
-          on.exit(for (g in guards) untrace(g[2L], where = asNamespace(g[1L])), add = TRUE)
+          unblock_learning <- block_calls(learning)
+          on.exit(unblock_learning(), add = TRUE)
           calibration <- original[221:320, 3:1]
           if (k > 1L) calibration$.pred_class <- factor(calibration$.pred_class, levels = rev(schema$class_levels))
           calibration <- venn_abers_encode(calibration, schema)[3:1]
@@ -167,9 +166,8 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
           stopifnot(identical(same$calibrator, fit$calibrator),
                     identical(predict(fit, new), predict(fit, new[2:1])))
           # All detectable schema errors must precede calibrator learning.
-          for (name in c("venn_abers", "venn_abers_regression")) trace(name, where = asNamespace("vennabers"),
-            tracer = quote(stop("Unexpected calibration learning")), print = FALSE)
-          on.exit(for (name in c("venn_abers", "venn_abers_regression")) untrace(name, where = asNamespace("vennabers")), add = TRUE)
+          unblock_calibration <- block_calls(c(vennabers = "venn_abers", vennabers = ".venn_abers_regression"))
+          on.exit(unblock_calibration(), add = TRUE)
           foreign <- schema
           names(foreign$columns)[1L] <- foreign$original_columns[1L] <- "another predictor"
           bound <- calibration; attr(bound, "vennabers_schema") <- foreign
@@ -220,16 +218,15 @@ testthat::test_that("encoded frozen fits keep outputs, options and state across 
   saveRDS(saved, path)
   workers <- packages_available("future")
   run_vennabers_process(c(paste0("outputs <- ", paste(deparse(outputs), collapse = "\n")),
-    # The main process and each worker restore the saved fits under the same learning guards.
-    paste0("guard <- function() {", paste(vapply(guards, function(g) paste0("trace(", deparse(g[2L]),
-      ", where = asNamespace(", deparse(g[1L]), "), tracer = quote(stop('Unexpected learning')), print = FALSE)"), ""),
-      collapse = "; "), "; for (name in c('venn_abers', 'venn_abers_regression')) trace(name, where = asNamespace('vennabers'),",
-      " tracer = quote(stop('Unexpected calibration learning')), print = FALSE) }"),
-    "guard()",
+    # The main process and each worker restore the saved fits while the same calls are blocked.
+    paste0("learning <- ", paste(deparse(c(learning, vennabers = "venn_abers", vennabers = ".venn_abers_regression")), collapse = " ")),
+    "block_calls(learning)",
+    # A restored frozen fit does not load tailor for its own postprocessor yet (#204).
+    if (post_available) "loadNamespace('tailor')",
     paste0("saved <- readRDS(", deparse(path), ")"),
     'for (s in saved) stopifnot(identical(s$expected, outputs(s$fit, s$new)), identical(s$empty, outputs(s$fit, s$new[0, ])), identical(s$single, outputs(s$fit, s$new[1, , drop = FALSE])), identical(s$fit$schema, s$schema), identical(s$fit$parameters, s$parameters))',
     if (workers) c('future::plan(future::multisession, workers = 2)',
-      'jobs <- lapply(saved, function(s) future::future({ suppressMessages(guard()); list(pid = Sys.getpid(), expected = outputs(s$fit, s$new), empty = outputs(s$fit, s$new[0, ]), single = outputs(s$fit, s$new[1, , drop = FALSE])) }, globals = list(s = s, outputs = outputs, guard = guard), packages = "vennabers", seed = NULL))',
+      'jobs <- lapply(saved, function(s) future::future({ block_calls(learning); if ("tailor" %in% names(learning)) loadNamespace("tailor"); list(pid = Sys.getpid(), expected = outputs(s$fit, s$new), empty = outputs(s$fit, s$new[0, ]), single = outputs(s$fit, s$new[1, , drop = FALSE])) }, globals = list(s = s, outputs = outputs, block_calls = block_calls, learning = learning), packages = "vennabers", seed = NULL))',
       'found <- lapply(jobs, future::value)',
       'future::plan(future::sequential)',
       'pids <- vapply(found, function(x) x$pid, 0L)',
@@ -278,9 +275,8 @@ testthat::test_that("a frozen workflow and its calibration rows must carry the s
   models[[4L]] <- generics::fit(workflows::update_model(base, parsnip::linear_reg(engine = "lm")), changed[1:40, ])
   correct <- generics::fit(base, detached[1:40, ])
   foreign <- correct; attr(foreign, "vennabers_schema") <- venn_abers_schema(original, ".pred_class", event_level = "second")
-  for (name in c("venn_abers", "venn_abers_regression")) trace(name, where = asNamespace("vennabers"),
-    tracer = quote(stop("Unexpected calibration learning")), print = FALSE)
-  on.exit(for (name in c("venn_abers", "venn_abers_regression")) untrace(name, where = asNamespace("vennabers")), add = TRUE)
+  unblock <- block_calls(c(vennabers = "venn_abers", vennabers = ".venn_abers_regression"))
+  on.exit(unblock(), add = TRUE)
   for (model in models) expect_error_text(calibrate_workflow(model, encoded[41:80, ], schema$encoded_outcome, schema = schema),
     "Frozen workflow mode, input columns and trained class order must agree with `schema`")
   expect_error_text(calibrate_workflow(foreign, encoded[41:80, ], schema$encoded_outcome, schema = schema),

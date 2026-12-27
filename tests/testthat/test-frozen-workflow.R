@@ -45,12 +45,9 @@ testthat::test_that("frozen-workflow", {
 
   # Activate after the original fits. All subsequent calibration/prediction must
   # retain these learned components; predicting must not even fit another VA.
-  guards <- list(c("stats", "glm.fit"), c("workflows", "fit.workflow"),
-                 c("recipes", "prep.recipe"))
-  if (length(workflows_to_test) == 2L) guards <- c(guards, list(c("tailor", "fit.tailor")))
-  for (g in guards) trace(g[2L], where = asNamespace(g[1L]),
-                          tracer = quote(stop("Unexpected learning")), print = FALSE)
-  on.exit(for (g in guards) untrace(g[2L], where = asNamespace(g[1L])), add = TRUE)
+  unblock_learning <- block_calls(c(workflows = "fit.workflow", recipes = "prep.recipe", stats = "glm.fit",
+    if (length(workflows_to_test) == 2L) c(tailor = "fit.tailor")))
+  on.exit(unblock_learning(), add = TRUE)
   for (workflow in workflows_to_test) {
     final_calibration <- predict(workflow, calibration[c("x", "z")], type = "prob")
     final_new <- predict(workflow, new, type = "prob")
@@ -61,8 +58,7 @@ testthat::test_that("frozen-workflow", {
         calibrated <- calibrate_workflow(workflow, calibration, "truth",
           event_level = event, precision = precision, loss = default_loss)
         manual <- venn_abers(calibration$truth == event_class, as.double(final_calibration[[column]]), precision = precision)
-        trace("venn_abers", where = asNamespace("vennabers"),
-              tracer = quote(stop("Unexpected calibration learning")), print = FALSE)
+        unblock <- block_calls(c(vennabers = "venn_abers"))
         for (loss in c("log", "brier")) {
           expected <- predict(manual, final_new[[column]], loss = loss)
           actual <- venn_abers_details(calibrated, new, loss = loss)
@@ -94,7 +90,7 @@ testthat::test_that("frozen-workflow", {
                   identical(calibrated$parameters$effective$event_level, event),
                   identical(predict(calibrated, new),
                     do.call(rbind, lapply(seq_len(nrow(new)), function(i) predict(calibrated, new[i, ])))))
-        untrace("venn_abers", where = asNamespace("vennabers"))
+        unblock()
       }
     }
     changed <- calibration

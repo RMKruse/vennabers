@@ -1,25 +1,19 @@
 # Replays the saved `s$replay` on two fresh workers in a fresh process, then
-# restores every worker fit from RDS under guards against learning, planning
-# or search; `s$snapshot` must match the sequential reference throughout.
+# restores every worker fit from RDS and predicts while the functions in
+# `blocked` cannot be called, see block_calls(); `s$snapshot` must match the
+# sequential reference throughout.
 # Optional `checks` are script lines run last on the `restored` worker fits.
-run_guarded_replay <- function(saved, metrics, packages, info = "", checks = character()) {
+run_guarded_replay <- function(saved, metrics, packages, blocked, info = "", checks = character()) {
   fitted <- tempfile(fileext = ".rds")
   on.exit(unlink(fitted), add = TRUE)
   run_vennabers_process(c(
     paste0("s <- readRDS(", deparse(saved), ")"),
-    worker_replay(metrics, packages, character()),
+    worker_replay(metrics, packages),
     "checker <- new.env(); sys.source(system.file('examples', 'check-encoded-evaluation.R', package = 'vennabers'), checker)",
     "checker$check_outer_identities(parallel, r$outer, metrics = 1L)",
     paste0("saveRDS(found, ", deparse(fitted), ")"),
     paste0("restored <- readRDS(", deparse(fitted), ")"),
-    "guard <- function(...) stop('Unexpected learning, planning or search')",
-    "registerS3method('fit', 'workflow', guard, envir = asNamespace('generics'))",
-    "registerS3method('fit', 'tailor', guard, envir = asNamespace('generics'))",
-    "for (f in c('venn_abers', 'venn_abers_regression')) trace(f, where = asNamespace('vennabers'), tracer = quote(guard()), print = FALSE)",
-    "trace('isoreg', where = asNamespace('stats'), tracer = quote(guard()), print = FALSE)",
-    "trace('prep.recipe', where = asNamespace('recipes'), tracer = quote(guard()), print = FALSE)",
-    "for (f in c('initial_split', 'vfold_cv')) trace(f, where = asNamespace('rsample'), tracer = quote(guard()), print = FALSE)",
-    "for (f in c('tune_grid', 'tune_bayes')) trace(f, where = asNamespace('tune'), tracer = quote(guard()), print = FALSE)",
+    paste0("block_calls(", paste(deparse(blocked), collapse = " "), ")"),
     "for (i in seq_along(restored)) stopifnot(identical(s$snapshot(restored[[i]]$workflow, r$new), s$snapshot(expected[[i]], r$new)))",
     checks
   ), info = info)
@@ -109,6 +103,9 @@ check_tuning_replay <- function(search, domain) {
     saveRDS(list(snapshot = snapshot, replay = list(model = model, outer = outer, new = data[1:7, ], schema = NULL)), saved)
     metrics <- if (domain == "regression") "yardstick::metric_set(yardstick::rmse)" else
       "yardstick::metric_set(yardstick::mn_log_loss)"
-    run_guarded_replay(saved, metrics, c("vennabers", "rpart"), info = paste(search, domain, strategy))
+    run_guarded_replay(saved, metrics, c("vennabers", "rpart"), info = paste(search, domain, strategy),
+      blocked = c(workflows = "fit.workflow", recipes = "prep.recipe", tailor = "fit.tailor", stats = "isoreg",
+        vennabers = "venn_abers", vennabers = ".venn_abers_regression", rsample = "initial_split", rsample = "vfold_cv",
+        tune = "tune_grid", tune = "tune_bayes"))
   }
 }

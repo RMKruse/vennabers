@@ -256,14 +256,14 @@ testthat::test_that("16 numeric compositions restore saved outer states and repr
   saved <- tempfile(fileext = ".rds")
   on.exit(unlink(saved), add = TRUE)
   saveRDS(records, saved)
-  guarded <- c(workflows = "fit.workflow", recipes = "prep.recipe", tailor = "fit.tailor", stats = "isoreg")
   output <- run_vennabers_process(c(
     paste0("records <- readRDS(", deparse(saved), ")"),
-    sprintf("trace('%s', where = asNamespace('%s'), tracer = quote(stop('Unexpected learning')), print = FALSE)", guarded, names(guarded)),
+    "unblock <- block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', tailor = 'fit.tailor', stats = 'isoreg',",
+    "  vennabers = '.venn_abers_regression', rsample = 'initial_split', rsample = 'vfold_cv'))",
     "for (s in records) stopifnot(identical(s$expected, lapply(tune::collect_extracts(s$replay$evaluation)$.extracts, s$snapshot, new = s$replay$new, schema = NULL)))",
-    sprintf("untrace('%s', where = asNamespace('%s'))", guarded, names(guarded)),
+    "unblock()",
     "for (s in records) {",
-    worker_replay(metrics, packages, character()),
+    worker_replay(metrics, packages),
     "}",
     "cat('replayed', length(records), 'numeric compositions\\n')"
   ))

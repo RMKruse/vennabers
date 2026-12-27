@@ -13,13 +13,9 @@ testthat::test_that("Bayes postprocessing examples evaluate natively and predict
   saveRDS(records, saved)
   run_vennabers_process(c(
     "loadNamespace('workflows')",
-    "guard <- function(...) stop('Unexpected learning, planning or search')",
-    "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
-    "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
-    "for (f in c('optim', 'glm.fit', 'isoreg')) trace(f, where=asNamespace('stats'), tracer=quote(guard()), print=FALSE)",
-    "trace('prep.recipe', where=asNamespace('recipes'), tracer=quote(guard()), print=FALSE)",
-    "for (f in c('initial_split', 'vfold_cv')) trace(f, where=asNamespace('rsample'), tracer=quote(guard()), print=FALSE)",
-    "for (f in c('tune_grid', 'tune_bayes')) trace(f, where=asNamespace('tune'), tracer=quote(guard()), print=FALSE)",
+    "block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', tailor = 'fit.tailor',",
+    "  stats = 'optim', stats = 'glm.fit', stats = 'isoreg', vennabers = 'venn_abers', vennabers = '.venn_abers_regression',",
+    "  rsample = 'initial_split', rsample = 'vfold_cv', tune = 'tune_grid', tune = 'tune_bayes'))",
     paste0("snapshot <- ", paste(deparse(tuned_replay_snapshot), collapse = "\n")),
     paste0("records <- readRDS(", deparse(saved), ")"),
     "for (r in records) stopifnot(identical(r$expected, snapshot(r$fit, r$new)))"
@@ -95,6 +91,9 @@ testthat::test_that("postprocessed Bayes ensembles replay search, failure and co
     saveRDS(list(snapshot = postprocessing_replay_snapshot,
       replay = list(model = model, outer = outer, new = data[1:7, ], schema = NULL)), saved)
     run_guarded_replay(saved, "yardstick::metric_set(yardstick::rmse)", c("vennabers", "rpart", "probably"),
+      blocked = c(workflows = "fit.workflow", recipes = "prep.recipe", tailor = "fit.tailor", stats = "isoreg",
+        vennabers = "venn_abers", vennabers = ".venn_abers_regression", rsample = "initial_split", rsample = "vfold_cv",
+        tune = "tune_grid", tune = "tune_bayes"),
       info = paste(method, strategy), checks = failed)
   }
 })

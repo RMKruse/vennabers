@@ -47,11 +47,9 @@ testthat::test_that("frozen-multiclass-regression", {
   }
 
   # Guard learning only after the complete original procedures have been fitted.
-  guards <- list(c("stats", "glm.fit"), c("stats", "lm.fit"), c("nnet", "multinom"),
-                 c("workflows", "fit.workflow"), c("recipes", "prep.recipe"))
-  if (post_available) guards <- c(guards, list(c("tailor", "fit.tailor"), c("mgcv", "gam")))
-  for (g in guards) trace(g[2L], where = asNamespace(g[1L]), tracer = quote(stop("Unexpected learning")), print = FALSE)
-  on.exit(for (g in guards) untrace(g[2L], where = asNamespace(g[1L])), add = TRUE)
+  unblock_learning <- block_calls(c(workflows = "fit.workflow", recipes = "prep.recipe", stats = "glm.fit", stats = "lm.fit", nnet = "multinom",
+    if (post_available) c(tailor = "fit.tailor", mgcv = "gam")))
+  on.exit(unblock_learning(), add = TRUE)
 
   for (case in cases) {
     model <- case$model
@@ -68,8 +66,7 @@ testthat::test_that("frozen-multiclass-regression", {
                                   precision = precision, loss = default_loss)
         manual <- venn_abers(factor(calibration$truth, levels = classes), final_cal,
                              method = method, precision = precision)
-        trace("venn_abers", where = asNamespace("vennabers"),
-              tracer = quote(stop("Unexpected calibration learning")), print = FALSE)
+        unblock <- block_calls(c(vennabers = "venn_abers"))
         for (loss in c("log", "brier")) {
           expected <- predict(manual, final_new, type = "details", loss = loss)
           actual <- venn_abers_details(fit, new, loss = loss)
@@ -102,7 +99,7 @@ testthat::test_that("frozen-multiclass-regression", {
                   identical(fit$parameters$effective$precision, precision), fit$loss == default_loss,
                   is.null(fit$event_class), is.null(fit$parameters$effective$event_level),
                   identical(predict(fit, new), do.call(rbind, lapply(seq_len(nrow(new)), function(i) predict(fit, new[i, ])))))
-        untrace("venn_abers", where = asNamespace("vennabers"))
+        unblock()
       }
       changed <- calibration
       changed$truth <- rev(changed$truth)
@@ -131,8 +128,7 @@ testthat::test_that("frozen-multiclass-regression", {
       fit <- do.call(calibrate_workflow, c(list(model, cal, "truth"), options))
       manual <- do.call(venn_abers_regression, c(list(cal$truth, predict(model, cal[c("x", "z")])$.pred),
                                                options[!vapply(options, is.null, logical(1))]))
-      trace("venn_abers_regression", where = asNamespace("vennabers"),
-            tracer = quote(stop("Unexpected calibration learning")), print = FALSE)
+      unblock <- block_calls(c(vennabers = ".venn_abers_regression"))
       expected <- predict(manual, predict(model, new)$.pred)
       actual <- venn_abers_details(fit, new)
       expect_close(actual$prediction$.pred, expected$prediction, scale)
@@ -155,7 +151,7 @@ testthat::test_that("frozen-multiclass-regression", {
         stopifnot(identical(detail$prediction, predict(fit, small)), nrow(detail$details) == n,
                   identical(names(detail$details), names(actual$details)), is.double(detail$prediction$.pred))
       }
-      untrace("venn_abers_regression", where = asNamespace("vennabers"))
+      unblock()
     }
   }
   model <- regressors[[1L]]

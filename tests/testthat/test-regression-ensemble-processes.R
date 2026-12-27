@@ -24,11 +24,8 @@ testthat::test_that("numeric ensembles survive native evaluation and fresh R wit
   saveRDS(records, saved)
   run_vennabers_process(c(
     "loadNamespace('workflows')",
-    "guard <- function(...) stop('Unexpected learning')",
-    "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
-    "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
-    "trace('prep.recipe', where=asNamespace('recipes'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
-    "trace('isoreg', where=asNamespace('stats'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
+    "block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', tailor = 'fit.tailor', stats = 'isoreg',",
+    "  vennabers = '.venn_abers_regression', rsample = 'initial_split', rsample = 'vfold_cv'))",
     paste0("snapshot <- ", paste(deparse(numeric_replay_snapshot), collapse = "\n")),
     paste0("records <- readRDS(", deparse(saved), ")"),
     "for (r in records) stopifnot(identical(r$expected, snapshot(r$fit, r$new, r$schema)))"

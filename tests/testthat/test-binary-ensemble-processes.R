@@ -33,13 +33,9 @@ testthat::test_that("Ensemble schemas and full predictive state survive fresh R 
   on.exit(unlink(rds), add = TRUE)
   saveRDS(records, rds)
   run_vennabers_process(c(
-    "guard <- function(...) stop('Unexpected learning or plan resolution')",
     "loadNamespace('workflows')",
-    "registerS3method('fit', 'workflow', guard, envir=asNamespace('generics'))",
-    "registerS3method('fit', 'tailor', guard, envir=asNamespace('generics'))",
-    "registerS3method('prep', 'recipe', guard, envir=asNamespace('recipes'))",
-    "trace('optim', where=asNamespace('stats'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
-    "trace('glm.fit', where=asNamespace('stats'), tracer=quote(stop('Unexpected learning')), print=FALSE)",
+    "block_calls(c(workflows = 'fit.workflow', recipes = 'prep.recipe', tailor = 'fit.tailor', stats = 'optim', stats = 'glm.fit',",
+    "  vennabers = 'venn_abers', rsample = 'initial_split', rsample = 'vfold_cv'))",
     paste0("outputs <- ", paste(deparse(class_outputs), collapse = "\n")),
     paste0("records <- readRDS(", deparse(rds), ")"),
     "for (r in records) stopifnot(identical(r$expected, outputs(r$fit, r$new)))"
