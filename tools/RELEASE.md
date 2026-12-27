@@ -164,10 +164,38 @@ Before each 1.x minor candidate, record in the release log
 3. Recheck preprint validity statements and update their labels in the help
    pages and `inst/PARITY.md` once they are peer reviewed.
 4. From 1.2 on, review the weekly CI run against tidymodels `main` and file
-   breaks of the fenced internals as tickets.
+   breaks of the fenced internals as tickets. See "Weekly run against
+   tidymodels (1.x)" below.
 
 Also run the archive comparison against the previous CRAN release
 (`RELEASE-ROADMAP-1.x.md` §3.2) on every CI platform; see below.
+
+## Weekly run against tidymodels (1.x)
+
+The `tidymodels-main` workflow runs the complete suite every Monday against
+GitHub `main` of tailor, probably, workflows, tune, parsnip, hardhat, recipes
+and yardstick; every other dependency is the CRAN release. It is an early
+warning, never a required check. At the minor checkpoint, read the result here:
+
+```sh
+gh run list --workflow tidymodels-main.yaml --limit 5
+gh issue list --label tidymodels-main --state all
+gh workflow run tidymodels-main.yaml                  # a fresh run of the development branch
+gh workflow run tidymodels-main.yaml -f ref=<ref>     # or of another ref
+```
+
+- Record the date, the tested ref and the result of the newest run. Its step
+  "Install and name the development versions" lists the upstream commits.
+- A failure opens one issue with the label `tidymodels-main`; later failures,
+  manual runs included, comment on it while it is open. Close it once a run
+  passes. `verify.R` also fails on warnings and skips, so an upstream
+  deprecation counts as a failure.
+- GitHub starts schedules only for the file on `main`, and stops them after 60
+  days without repository activity. If the newest run is older than a week, run
+  `gh workflow enable tidymodels-main.yaml`.
+- The workflow tests the branch in `DEVELOPMENT_BRANCH`, or `dev` while that
+  branch does not exist. Set it to the next minor's branch when that is opened;
+  the change takes effect once it is on `main`.
 
 ## Sigmoid procedure reference (1.x)
 

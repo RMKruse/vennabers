@@ -1,5 +1,14 @@
 # vennabers (development version)
 
+## Performance
+
+- `venn_abers_details()` scores each source once for binary and regression
+  workflows and for pairwise multiclass workflows. It used to compute the
+  prediction and then score every source again for the detail rows.
+- `predict()` on a multiclass workflow with a shared model no longer builds
+  the detail table that only `venn_abers_details()` returns. No result
+  changes.
+
 # vennabers 1.1.0
 
 No function, argument or default changes: code written for 1.0.0 runs
