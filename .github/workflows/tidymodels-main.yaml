@@ -1,0 +1,127 @@
+# Early warning from RELEASE-ROADMAP-1.x.md, sections 5 and 9.1: the complete
+# test suite against GitHub main of the tidymodels packages whose internals or
+# behaviour vennabers depends on (ADR 0003). Never a required check.
+#
+# GitHub starts schedules only from the default branch, so this file takes
+# effect on main and checks out the development branch itself. How the suite
+# runs is up to tools/ of that branch; only the package list, the name of the
+# branch and the reporting are kept here, and change on main.
+name: tidymodels-main
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref of vennabers to test; empty for the development branch
+        default: ""
+
+permissions:
+  contents: read
+
+# One run at a time, so that two failures cannot both open an issue.
+concurrency:
+  group: tidymodels-main
+  cancel-in-progress: false
+
+jobs:
+  suite:
+    name: Complete suite against tidymodels main
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # The branch of the next minor; dev is tested while it does not exist.
+      DEVELOPMENT_BRANCH: v1.2.0
+    steps:
+      - name: Choose the ref to test
+        id: ref
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ -z "$REF" ]; then
+            found=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/heads/$DEVELOPMENT_BRANCH")
+            if [ -n "$found" ]; then REF="$DEVELOPMENT_BRANCH"; else REF=dev; fi
+          fi
+          echo "Testing vennabers $REF"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"all"'
+          # The development versions below go into the same library; a cache of
+          # it could reach the release matrix on main.
+          cache: false
+      # Installed on their own, because extra-packages would also bring in
+      # everything these eight packages suggest.
+      - name: Install and name the development versions
+        shell: Rscript {0}
+        run: |
+          packages <- c("tailor", "probably", "workflows", "tune", "parsnip", "hardhat", "recipes", "yardstick")
+          pak::pkg_install(paste0("github::tidymodels/", packages), upgrade = FALSE, ask = FALSE)
+          fields <- c("Package", "Version", "RemoteType", "RemoteSha")
+          tested <- do.call(rbind, lapply(packages, function(package) {
+            read.dcf(system.file("DESCRIPTION", package = package), fields = fields)
+          }))
+          print(as.data.frame(tested), row.names = FALSE)
+          # A release from CRAN would make a green run meaningless.
+          stopifnot(nrow(tested) == length(packages), tested[, "RemoteType"] %in% "github")
+      - name: Record package versions
+        run: Rscript --vanilla tools/ci-environment.R "$RUNNER_TEMP/evidence"
+      # A step that times out fails the job and is reported; a job that times
+      # out, after 360 minutes, may count as cancelled. The suite of 1.1.0 took
+      # up to two hours on this runner.
+      - name: Run the complete test suite
+        timeout-minutes: 300
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: Rscript --vanilla tools/verify.R 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tidymodels-main
+          path: |
+            ${{ runner.temp }}/evidence
+            ${{ runner.temp }}/vennabers-verify-*/*.log
+            ${{ runner.temp }}/vennabers-verify-*/*.csv
+
+  # A job of its own, so that upstream code never runs with a token that can
+  # write to issues.
+  report:
+    name: Report the failure
+    needs: suite
+    if: failure()
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open the issue or comment on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ needs.suite.outputs.ref }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create tidymodels-main --force --color FBCA04 \
+            --description "Failure of the weekly run against tidymodels main."
+          # Not gh issue list: with a label it asks the search index, which can
+          # miss an issue that was opened a moment ago.
+          number=$(gh api "repos/$GH_REPO/issues?labels=tidymodels-main&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again on \`$REF\`: $RUN"
+          else
+            gh issue create --label tidymodels-main --label needs-triage \
+              --title "Tests fail against the development versions of tidymodels" \
+              --body "First failing run, on \`$REF\`: $RUN
+
+          The step \"Install and name the development versions\" lists the upstream commits, the artifact \`tidymodels-main\` holds the test logs and all package versions. Later failures are added as comments while this issue is open."
+          fi
