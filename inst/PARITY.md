@@ -161,10 +161,11 @@ randomized sets) with 17,444 new rows, the 105 Cross cases with their folds
 -1 and 4, tolerance `1e-10` absolute. As a control, the main reference matches
 vennabers everywhere (at most `1.22e-15`) when multiclass rows are normalized as
 vennabers normalizes them; MAPIE and the main reference do not normalize rows
-themselves. Last checked on 2026-10-29 at the 1.1 minor checkpoint with the
-vennabers 1.1 development sources, R 4.6.1 and Python 3.12 (NumPy 2.5.4) on
-macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
-2026-10-28 gave identical results.
+themselves. Last checked on 2026-12-27 with the vennabers 1.2 development
+sources, R 4.6.1 and Python 3.12 (NumPy 2.5.4) on macOS arm64; the earlier
+runs with calibrated-explanations 1.0.2, on 2026-10-25 with vennabers 1.0.0,
+on 2026-10-28 and on 2026-10-29 at the 1.1 minor checkpoint, gave identical
+results.
 
 ### MAPIE
 
@@ -206,9 +207,9 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
 
 ### calibrated-explanations
 
-- **Version:** calibrated-explanations 1.0.2, tag `v1.0.2`, commit
-  `609d7b728b76b7bfc1e831a9ca7986689c1b43d1`; module SHA-256
-  `830ee7f559567cb6ff59cca7bb2befaa39967594289641db283a9611e30c9e5d`
+- **Version:** calibrated-explanations 1.1.3, tag `v1.1.3`, commit
+  `66972b716e55933867a579964fbcdcdf1514819e`; module SHA-256
+  `87bd0b435f888b7f6aa43cd9630a0f9a11da529ccf047b95b7074abe23edf326`
   (`calibrated_explanations/calibration/venn_abers.py`). The wheel has
   Windows line ends; otherwise the module is the file of that commit.
 - **Compared:** `calibration.VennAbers` with stored calibration probabilities
@@ -220,14 +221,16 @@ macOS arm64; the earlier runs on 2026-10-25 with vennabers 1.0.0 and on
   most `2.22e-16`; not bitwise, like the main reference below), with two
   explained differences. A calibration set holding only label 1 is recoded to
   label 0 and calibrated as all negative (a defect; 98 of 707 sets, 2,387 rows,
-  up to 0.99). Classes come from `np.round()`, so a point of 0.5 gives class 0
-  (a rule difference; 647 rows). Multiclass is one-vs-rest with Log:
-  `normalization = "simplex"` matches `method = "ovr"` in classes and, within
-  `1.67e-16`, in points and bounds. The default `"scale"` also divides the
-  bounds by the row sum of the points, so its bounds are not Venn-Abers values.
+  up to 0.99). Version 1.1.3 corrects this for regression thresholds only; its
+  public `calibrate()` rejects a classification set with one label. Classes
+  come from `np.round()`, so a point of 0.5 gives class 0 (a rule difference;
+  647 rows). Multiclass is one-vs-rest with Log: `normalization = "simplex"`
+  matches `method = "ovr"` in classes and, within `1.67e-16`, in points and
+  bounds. The default `"scale"` also divides the bounds by the row sum of the
+  points, so its bounds are not Venn-Abers values.
 - **Not comparable:** Brier, Cross, one-vs-one and unrounded calibration;
-  Mondrian categories, difficulty scaling and probabilistic regression
-  `P(y <= t)`, which vennabers does not offer.
+  Mondrian categories, difficulty scaling, out-of-bag calibration and
+  probabilistic regression `P(y <= t)`, which vennabers does not offer.
 - **Switching:** the binary default corresponds to
   `venn_abers(truth, probability, precision = 4)`, multiclass to
   `method = "ovr"` with `normalization = "simplex"`. At a point of exactly 0.5

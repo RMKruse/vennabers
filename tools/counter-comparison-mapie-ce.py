@@ -46,7 +46,7 @@ MODULE_SHA256 = {
     "mapie/_venn_abers.py": "ce6872a6d6cf5e830c4ae7a68db0c9d92d2a259fced8f829f165ab556cd13a78",
     "mapie/calibration.py": "e14618373eca5f67f39d3b1f40bd2f055a9dd50ed12d5cf8c4279028f8ace060",
     "calibrated_explanations/calibration/venn_abers.py":
-        "830ee7f559567cb6ff59cca7bb2befaa39967594289641db283a9611e30c9e5d",
+        "87bd0b435f888b7f6aa43cd9630a0f9a11da529ccf047b95b7074abe23edf326",
 }
 
 options = start(__doc__, lambda parser: parser.add_argument(
