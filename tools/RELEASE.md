@@ -389,12 +389,22 @@ The remaining outputs are compared with `identical(num.eq = FALSE, single.NA =
 FALSE)`, so a single changed bit counts. The output directory holds
 `comparison.csv` (one row per case and output with `status` `identical`,
 `different` or `failed`, and as `detail` the first difference or, per failing
-version, the operation and error message) and `summary.md` (platform, R
-version, both vennabers versions and sources, integration package versions,
-counts of different and failed outputs, and each such row; differences show
-both values to 17 significant digits). The tool prints the summary and exits
-with status 1 on any difference or failure. Keep only the summary in the
-release log and remove the directory afterwards.
+version, the operation and error message, plus one row per added field) and
+`summary.md` (platform, R version, both vennabers versions and sources,
+integration package versions, counts of different and failed outputs and of
+added fields, and each such row; differences show both values to 17
+significant digits). The tool prints the summary and exits with status 1 on
+any difference or failure. Keep only the summary in the release log and remove
+the directory afterwards.
+
+**Added fields.** A stored field that only the candidate has gets its own row
+with status `added` and its path, at any depth of the object. It does not fail
+the comparison, but the release log names every added field and says why it is
+there. Fields that both versions have are compared as before. A removed,
+renamed or reordered field, a new column in a stored data frame and a changed
+attribute stay differences. A new field can still change another output: the
+manual regression kernels have no `print()` method, so R prints every field
+they store.
 
 On CI, start the `archive-comparison` workflow by hand on the candidate ref
 (it must also exist on `main` to be offered). It runs the eight required
@@ -424,8 +434,9 @@ option. Each minor adds its new options' defaults as explicit calls: add a
 case with a new name whose `new_options` lists them, as
 `list(fit = list(option = default), predict = list(option = default))`. The
 candidate passes them, the previous release (which lacks them) does not. If a
-stored field records that an option was passed explicitly, compare the
-outputs and justify the expected field difference in the release log. Never
+stored field records that an option was passed explicitly, it is an added
+field when it is new; when an existing field changes instead, compare the
+outputs and justify the expected difference in the release log. Never
 edit an existing case; the only exception is a documented defect correction
 under §3.2, which adjusts the affected case with its reason.
 

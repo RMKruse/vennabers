@@ -32,6 +32,42 @@ stopifnot(identical(names(same), c("case", "output", "status", "detail")),
   identical(different$detail[different$status != "identical"],
             "$calibrator$upper[2]: 0.5 vs 0.50000000000000011"))
 
+# A stored field that only the candidate has is reported as "added", each with
+# its path, and does not fail the comparison. All other fields still count.
+stored <- function(...) list(case = list(print = "x", fields = list(...)))
+base <- stored(calibrator = structure(list(knots = 1), class = "va"), options = list())
+grown <- stored(truth = 1:2, calibrator = structure(list(knots = 1, folds = list(a = 1)), class = "va"),
+                options = list(level = .9))
+added <- archive_compare(base, grown)
+stopifnot(identical(added$output, c("print", rep("fields", 4L))),
+  identical(added$status, c("identical", "identical", rep("added", 3L))),
+  identical(added$detail, c(NA, NA, "$truth", "$calibrator$folds", "$options$level")),
+  identical(archive_status(added), 0L))
+fields_of <- function(a, b) {
+  result <- archive_compare(a, b)
+  result[result$output == "fields", c("status", "detail")]
+}
+# A changed value next to an added field, a removed, renamed or reordered
+# field, a new column of a stored data frame and a new attribute all fail.
+grown$case$fields$calibrator$knots <- 2
+stopifnot(identical(fields_of(base, grown)$status, c("different", rep("added", 3L))),
+  identical(fields_of(base, grown)$detail[1], "$calibrator$knots[1]: 1 vs 2"),
+  identical(archive_status(archive_compare(base, grown)), 1L),
+  identical(fields_of(stored(a = 1, b = 2), stored(a = 1))$status, "different"),
+  identical(fields_of(stored(a = 1, b = 2), stored(a = 1, c = 2))$status, c("different", "added")),
+  identical(fields_of(stored(a = 1, b = 2), stored(b = 2, a = 1))$status, "different"),
+  identical(fields_of(stored(1), stored(a = 1))$status, "different"),
+  identical(fields_of(stored(d = data.frame(a = 1)), stored(d = data.frame(a = 1, b = 2)))$status, "different"),
+  identical(fields_of(stored(a = 1), stored(a = structure(1, unit = "s")))$status, "different"),
+  identical(fields_of(stored(a = NULL, b = 1), stored(a = NULL, b = 1, c = NULL))$detail, c(NA, "$c")),
+  identical(fields_of(stored(folds = list(list(m = 1), list(m = 2))),
+                      stored(folds = list(list(m = 1, truth = 0), list(m = 2, truth = 1))))$detail,
+            c(NA, "$folds[[1]]$truth", "$folds[[2]]$truth")),
+  identical(fields_of(stored(folds = list(1)), stored(folds = list(1, 2)))$status, "different"))
+# Only stored fields can be added: a new column in a prediction is a change.
+stopifnot(identical(archive_compare(list(case = list(details = list(a = 1))),
+                                    list(case = list(details = list(a = 1, b = 2))))$status, "different"))
+
 # Bitwise: signed zero differs, and so does NA from NaN.
 stopifnot(!is.na(archive_first_difference(0, -0)),
   identical(archive_first_difference(c(1, NA), c(1, NaN)), "[2]: NA vs NaN"),
@@ -112,13 +148,16 @@ stopifnot(identical(failed_compare$status, c(rep("failed", 7L), "identical")),
 info <- function(role) list(role = role, vennabers = "1.0.0", source = paste0(role, ".tar.gz"),
   r = R.version.string, platform = R.version$platform, os = "test OS", packages = c(parsnip = "1.6.0"))
 summary <- archive_summary(different, info("previous"), info("candidate"))
-stopifnot(any(grepl("Result: DIFFERENT (2 cases, 4 outputs, 1 different, 0 failed)", summary, fixed = TRUE)),
+stopifnot(any(grepl("Result: DIFFERENT (2 cases, 4 outputs, 1 different, 0 failed, 0 added fields)", summary, fixed = TRUE)),
   any(grepl(R.version.string, summary, fixed = TRUE)), any(grepl("parsnip 1.6.0", summary, fixed = TRUE)),
   any(grepl("| previous | 1.0.0 | `previous.tar.gz` |", summary, fixed = TRUE)),
   any(grepl("| binary | fields | different | `$calibrator$upper[2]", summary, fixed = TRUE)))
 summary <- archive_summary(failed_compare, info("previous"), info("candidate"))
-stopifnot(any(grepl("Result: FAILED (1 cases, 8 outputs, 0 different, 7 failed)", summary, fixed = TRUE)),
+stopifnot(any(grepl("Result: FAILED (1 cases, 8 outputs, 0 different, 7 failed, 0 added fields)", summary, fixed = TRUE)),
   any(grepl("| case | predict.plain | failed | `previous 1.0.0: error in fit: no fit;", summary, fixed = TRUE)))
+summary <- archive_summary(added, info("previous"), info("candidate"))
+stopifnot(any(grepl("Result: identical (1 cases, 2 outputs, 0 different, 0 failed, 3 added fields)", summary, fixed = TRUE)),
+  any(grepl("| case | fields | added | `$calibrator$folds` |", summary, fixed = TRUE)))
 # Messages cannot break the table.
 odd <- archive_compare(list(a = list(print = archive_error("print", "x | `y`\nz"))), list(a = list(print = 1)),
                        labels)
