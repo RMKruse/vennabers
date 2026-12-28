@@ -243,11 +243,12 @@ testthat::test_that("every class needs positive weight in the base training set"
 
 testthat::test_that("print() states the case weights of a weighted fit only", {
   skip_if_no_integration()
-  data <- weighted_data(hardhat::importance_weights(c(rep(1:4, 15), rep(c(0, 1), 10))))
+  data <- weighted_data(hardhat::importance_weights(c(rep(c(0, 1:3, 2), 12), rep(c(0, 1), 10))))
   plan <- function(d) rsample::make_splits(list(analysis = 1:60, assessment = 61:80), d)
   weighted <- state_of(fit_weighted(data, splits = plan))
   shown <- trimws(utils::capture.output(print(weighted)))
   testthat::expect_true("case weights: model fits only; calibrated for rows as sampled" %in% shown)
+  # The 12 rows with weight zero in the training set do not count.
   testthat::expect_true("Calibration rows with case weight zero: 10" %in% shown)
   unweighted <- state_of(generics::fit(calibrated_workflow(unweighted_base(), "truth", splits = plan, seed = 1), data[c("x", "z", "truth")]))
   testthat::expect_false("case_weights" %in% names(unweighted))

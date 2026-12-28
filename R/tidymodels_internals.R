@@ -130,7 +130,8 @@
 # therefore taken from a recipe that has only this column.
 .recipe_with_weights <- function(recipe, column) {
   weights <- hardhat::importance_weights(rep(1, nrow(.recipe_template(recipe))))
-  row <- .recipe_variables(recipes::recipe(tibble::tibble(!!column := hardhat::importance_weights(1))))
+  only <- tibble::as_tibble(stats::setNames(list(hardhat::importance_weights(1)), column))
+  row <- .recipe_variables(recipes::recipe(only))
   if (!identical(row$role, "case_weights")) .layout_error("recipes", "a recipe of a weight column", "case_weights", " role")
   for (table in c("var_info", "term_info")) {
     recipe[[table]] <- rbind(.upstream_element(recipe, table, "recipes", "a recipe"), row)
