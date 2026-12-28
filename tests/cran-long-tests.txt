@@ -62,6 +62,7 @@ test-schema-resampling.R
 test-schema-workflow.R
 test-seed-rng-kind.R
 test-sigmoid-processes.R
+test-tailor-component-processes.R
 test-tailor-logistic-contract.R
 test-tailor-multiclass-processes.R
 test-tailor-multiclass.R

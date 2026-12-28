@@ -147,8 +147,57 @@
 
 # The calibration a trained adjustment has learned; tailor has no extractor.
 .adjustment_fit <- function(adjustment) {
-  results <- .upstream_element(adjustment, "results", "tailor", "an adjustment")
-  .upstream_element(results, "fit", "tailor", "a trained adjustment")
+  .upstream_element(.adjustment_results(adjustment), "fit", "tailor", "a trained adjustment")
+}
+
+# "numeric", "probability_class", "class" or "everything".
+.adjustment_output <- function(adjustment) {
+  .upstream_element(adjustment, "outputs", "tailor", "an adjustment")
+}
+
+.adjustment_trained <- function(adjustment) {
+  .upstream_element(adjustment, "trained", "tailor", "an adjustment")
+}
+
+.adjustment_results <- function(adjustment) {
+  .upstream_element(adjustment, "results", "tailor", "an adjustment")
+}
+
+# The columns a tailor is fitted for, by role: outcome, estimate, probabilities.
+# Absent class probabilities are no change of the layout.
+.tailor_columns <- function(tailor) {
+  columns <- .tailor_layout(tailor)$columns
+  for (role in c("outcome", "estimate")) .upstream_element(columns, role, "tailor", "the columns of a fitted tailor")
+  columns
+}
+
+# tailor does not export the constructor of its adjustments. A public adjustment
+# without a fit shows the elements of the installed version; every element that
+# tailor reads is set here, and a renamed one stops.
+.new_adjustment <- function(class, inputs, outputs, arguments) {
+  step <- .tailor_layout(tailor::adjust_predictions_custom(tailor::tailor()))$adjustments[[1L]]
+  values <- list(inputs = inputs, outputs = outputs, arguments = arguments,
+                 results = list(), trained = FALSE, requires_fit = TRUE)
+  for (element in names(values)) .upstream_element(step, element, "tailor", "an adjustment")
+  step[names(values)] <- values
+  structure(step, class = c(class, "adjustment"))
+}
+
+.trained_adjustment <- function(adjustment, results) {
+  adjustment$results <- results
+  adjustment$trained <- TRUE
+  adjustment
+}
+
+# Like the adjust_*() functions of tailor, sets the type and forgets the columns
+# of an earlier fit. tailor checks the order of its own steps in a constructor
+# it does not export, so the caller checks what stands before `step`.
+.append_adjustment <- function(tailor, step, type) {
+  layout <- .tailor_layout(tailor)
+  if (identical(layout$type, "unknown")) tailor$type <- type
+  tailor$adjustments <- c(layout$adjustments, list(step))
+  tailor["columns"] <- list(NULL)
+  tailor
 }
 
 # probably --------------------------------------------------------------------
