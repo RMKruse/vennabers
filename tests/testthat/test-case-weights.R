@@ -57,19 +57,6 @@ testthat::test_that("an engine without weight support is named before the first 
   testthat::expect_identical(fits, 1L)
 })
 
-testthat::test_that("no fit ignores case weights", {
-  skip_if_no_integration()
-  unused <- "calibrated_workflow() does not use case weights yet"
-  data <- weighted_data()
-  # Zero is a valid weight, so it reaches the same stop as any other.
-  zero <- weighted_data(hardhat::importance_weights(rep(c(0, 1, 2, 0), 20)))
-  sigmoid <- list(method = "sigmoid", sigmoid_input = "probability", strategy = "holdout", prop = .3)
-  for (method in c("inductive", "cross")) for (model in c("matched", "full")) {
-    expect_error_text(fit_weighted(data, method = method, prediction_model = model, postprocessing = sigmoid), unused, info = paste(method, model))
-    expect_error_text(fit_weighted(zero, method = method, prediction_model = model, postprocessing = sigmoid), unused, info = paste(method, model))
-  }
-})
-
 testthat::test_that("tuning and model_adapter() do not ignore case weights", {
   skip_if_no_integration("tune")
   data <- weighted_data()
@@ -81,8 +68,7 @@ testthat::test_that("tuning and model_adapter() do not ignore case weights", {
                  model = list(method = "grid", grid = data.frame(degree = 1:2), resamples = resamples))
   expect_error_text(fit_weighted(data, base = base, tuning = tuning), "does not use case weights yet")
   # An outer resampling records the error of every fit instead of a result.
-  sigmoid <- list(method = "sigmoid", sigmoid_input = "probability", strategy = "holdout", prop = .3)
-  spec <- workflows::add_case_weights(calibrated_workflow(unweighted_base(), "truth", postprocessing = sigmoid, seed = 1), w)
+  spec <- workflows::add_case_weights(calibrated_workflow(base, "truth", tuning = tuning, seed = 1), w)
   outer <- suppressWarnings(suppressMessages(tune::fit_resamples(spec, resamples(data))))
   testthat::expect_match(tune::collect_notes(outer)$note, "does not use case weights yet", fixed = TRUE)
 
@@ -208,7 +194,7 @@ testthat::test_that("a base recipe with a weight column needs the same column ou
   expect_error_text(other(predictors = c("x", "z")), message)
   expect_error_text(generics::fit(calibrated_workflow(base, "truth", seed = 1), data), message)
   expect_error_text(generics::fit(calibrated_workflow(base, "truth", predictors = c("x", "z"), seed = 1), data), message)
-  # Also when the data have no such column, and before the stop of a path without weights.
+  # Also when the data have no such column, and with postprocessing.
   sigmoid <- list(method = "sigmoid", sigmoid_input = "probability", strategy = "holdout", prop = .3)
   expect_error_text(generics::fit(calibrated_workflow(base, "truth", postprocessing = sigmoid, seed = 1), data[c("x", "z", "truth")]), message)
 })
@@ -514,4 +500,203 @@ testthat::test_that("pairwise training takes a base recipe with the weight colum
   without <- fit_weighted(data, base = unweighted_base(audit$spec, truth ~ .), classification = "ovo", model_training = "pairwise", prediction_model = "full")
   new <- data[1:7, c("id", "x")]
   testthat::expect_identical(predict(fitted, new, type = "prob"), predict(without, new, type = "prob"))
+})
+
+# Base fits under postprocessing ----------------------------------------------
+
+# B and P of every inner pair as rows of the data: for each component its folds,
+# then the full models.
+postprocessing_roles <- function(parts) {
+  pairs <- function(part, ids) {
+    unlist(lapply(unname(part$postprocessing[ids]), function(one) {
+      inner <- if (one$strategy == "ensemble") unname(one$inner_folds) else list(one)
+      lapply(inner, function(pair) lapply(pair[c("B", "P")], function(rows) part$rows[rows]))
+    }), recursive = FALSE)
+  }
+  unlist(c(lapply(unname(parts), function(part) pairs(part, names(part$folds))),
+    lapply(unname(parts), function(part) pairs(part, setdiff(names(part$postprocessing), names(part$folds))))), recursive = FALSE)
+}
+
+testthat::test_that("base fits under postprocessing get the weights of B, and the postprocessor none", {
+  skip_if_no_integration("tailor", "probably", "nnet")
+  tasks <- audit_tasks()
+  sigmoid <- list(method = "sigmoid", sigmoid_input = "probability")
+  posts <- list(binary = list(sigmoid, list(method = "tailor_logistic")), ovo = list(list(method = "tailor_multinomial")),
+    ovr = list(list(method = "tailor_multinomial")), pairwise = list(sigmoid, list(method = "tailor_logistic")),
+    regression = list(list(method = "isotonic_numeric"), list(method = "tailor_linear")))
+  # Matched and full models take the same path in both methods.
+  procedures <- list(list(method = "inductive"), list(method = "cross", v = 2, prediction_model = "full"))
+  for (task in names(tasks)) {
+    data <- audit_data(rep(tasks[[task]]$truth, 2))
+    plain <- data[setdiff(names(data), "w")]
+    w <- as.double(data$w)
+    audit <- weight_audit(if (task == "regression") "regression" else "classification")
+    base <- unweighted_base(audit$spec, truth ~ .)
+    for (post in posts[[task]]) for (inner in list(list(strategy = "holdout", prop = .4), list(strategy = "ensemble", v = 2))) {
+      for (procedure in procedures) {
+        label <- paste(task, post$method, inner$strategy, procedure$method)
+        spec <- do.call(calibrated_workflow, c(list(base, "truth", postprocessing = c(post, inner), seed = 1), tasks[[task]][-1L], procedure))
+        audit$fits <- list()
+        fitted <- generics::fit(workflows::add_case_weights(spec, w), data)
+        fits <- audit$fits
+        state <- state_of(fitted)
+        parts <- parts_of(state, nrow(data))
+
+        roles <- postprocessing_roles(parts)
+        members <- if (inner$strategy == "ensemble") 2L else 1L
+        folds <- if (procedure$method == "cross") 3L else 1L
+        testthat::expect_length(roles, length(parts) * folds * members)
+        testthat::expect_identical(lapply(fits, `[[`, "id"), lapply(roles, function(role) data$id[role$B]), info = label)
+        testthat::expect_identical(lapply(fits, `[[`, "weights"), lapply(roles, function(role) w[role$B]), info = label)
+        # P keeps its rows with weight zero.
+        testthat::expect_true(any(w[unlist(lapply(roles, `[[`, "P"))] == 0), info = label)
+
+        # The engine predicts the same with and without weights, so the
+        # postprocessor and the calibrator must not differ.
+        audit$fits <- list()
+        unweighted <- generics::fit(spec, plain)
+        testthat::expect_identical(lapply(audit$fits, `[`, c("id", "y")), lapply(fits, `[`, c("id", "y")), info = label)
+        testthat::expect_true(all(vapply(audit$fits, function(one) is.null(one$weights), NA)), info = label)
+        reference <- state_of(unweighted)
+        testthat::expect_identical(setdiff(names(state), names(reference)), "case_weights", info = label)
+        for (part in seq_along(parts)) {
+          same <- c("folds", "sources", "calibration", "calibrator", "postprocessing")
+          testthat::expect_identical(parts[[part]][same], parts_of(reference, nrow(data))[[part]][same], info = label)
+        }
+        new <- plain[c(1:5, 40:45), c("id", "x")]
+        testthat::expect_identical(predict(fitted, new), predict(unweighted, new), info = label)
+        testthat::expect_identical(venn_abers_details(fitted, new), venn_abers_details(unweighted, new), info = label)
+      }
+    }
+  }
+})
+
+testthat::test_that("postprocessors of real weighted base models equal direct unweighted ones", {
+  skip_if_no_integration("tailor", "probably")
+  data <- weighted_data(hardhat::importance_weights(rep(c(0, 1, 2, 5, 1), 16)))
+  w <- as.double(data$w)
+  yes <- data$truth == "yes"
+  # The base model learns weighted on B and predicts P; glm models the second class, "no".
+  on_P <- function(pair, formula, family) {
+    local <- cbind(data[c("x", "z", "truth")], w = w)
+    base <- suppressWarnings(stats::glm(formula, family, local[pair$B, ], weights = w))
+    list(base = base, link = unname(stats::predict(base, local[pair$P, ])))
+  }
+  expect_same <- function(found, expected, info, tolerance = 1e-8) {
+    testthat::expect_equal(unname(found), unname(expected), tolerance = tolerance, info = info)
+  }
+  for (inner in list(list(strategy = "holdout", prop = .4), list(strategy = "ensemble", v = 2))) {
+    fit_post <- function(..., base = unweighted_base(), outcome = "truth") {
+      fitted <- suppressWarnings(fit_weighted(data, base = base, outcome = outcome, predictors = c("x", "z", "truth")[c("x", "z", "truth") != outcome],
+        postprocessing = c(list(...), inner)))
+      state <- state_of(fitted)
+      record <- state$postprocessing$Inductive1
+      model <- state$models$Inductive1
+      if (inner$strategy == "holdout") list(list(pair = record, model = model)) else
+        Map(function(pair, model) list(pair = pair, model = model), record$inner_folds, model$models)
+    }
+    engine <- function(one) stats::coef(workflows::extract_fit_engine(one$model$workflow))
+
+    for (one in fit_post(method = "tailor_logistic")) {
+      direct <- on_P(one$pair, truth ~ x + z, stats::binomial())
+      expect_same(engine(one), stats::coef(direct$base), "tailor_logistic base")
+      platt <- stats::glm(yes[one$pair$P] ~ stats::plogis(-direct$link), stats::binomial())
+      expect_same(abs(one$pair$coefficients), abs(stats::coef(platt)), "tailor_logistic")
+    }
+    for (one in fit_post(method = "sigmoid", sigmoid_input = "glm_link")) {
+      direct <- on_P(one$pair, truth ~ x + z, stats::binomial())
+      expect_same(engine(one), stats::coef(direct$base), "sigmoid base")
+      no <- !yes[one$pair$P]
+      target <- ifelse(no, (sum(no) + 1) / (sum(no) + 2), 1 / (sum(!no) + 2))
+      platt <- stats::glm(target ~ direct$link, stats::quasibinomial())
+      expect_same(one$pair$coefficients, -rev(stats::coef(platt)), "sigmoid", tolerance = 1e-4)
+    }
+    linear <- unweighted_base(parsnip::linear_reg(engine = "lm"), z ~ x)
+    for (one in fit_post(method = "tailor_linear", base = linear, outcome = "z")) {
+      direct <- on_P(one$pair, z ~ x, stats::gaussian())
+      expect_same(engine(one), stats::coef(direct$base), "tailor_linear base")
+      expect_same(one$pair$coefficients, stats::coef(stats::lm(data$z[one$pair$P] ~ direct$link)), "tailor_linear")
+    }
+    for (one in fit_post(method = "isotonic_numeric", base = linear, outcome = "z")) {
+      direct <- on_P(one$pair, z ~ x, stats::gaussian())
+      expect_same(engine(one), stats::coef(direct$base), "isotonic_numeric base")
+      expect_same(one$model$isotonic$y, stats::isoreg(direct$link, data$z[one$pair$P])$yf, "isotonic_numeric")
+    }
+  }
+})
+
+testthat::test_that("the weight rule holds in every B, not only in B and P together", {
+  skip_if_no_integration()
+  # The 60 rows of B and P start at row 31. P is their first or their second half.
+  va <- function(d) rsample::make_splits(list(analysis = 31:90, assessment = 1:30), d)
+  halves <- function(d) lapply(list(1:30, 31:60), function(P) rsample::make_splits(list(analysis = setdiff(1:60, P), assessment = P), d))
+  holdout <- list(strategy = "holdout", splits = function(d) halves(d)[[2L]])
+  ensemble <- list(strategy = "ensemble", splits = function(d) rsample::manual_rset(halves(d), c("one", "two")))
+  audit <- weight_audit("classification")
+  refused <- function(w, text, post, truth = audit_tasks()$binary$truth, before = 0L, ...) {
+    data <- audit_data(truth)
+    data$w <- hardhat::importance_weights(w)
+    audit$fits <- list()
+    expect_error_text(fit_weighted(data, base = unweighted_base(audit$spec, truth ~ .), postprocessing = post, ...), text)
+    testthat::expect_length(audit$fits, before)
+  }
+  truth <- audit_tasks()$binary$truth
+  only <- function(rows) ifelse(truth == "yes" & !seq_along(truth) %in% rows, 0, 1)
+  absent <- paste("has no row of class", sQuote("yes"), "with a positive case weight.")
+  sigmoid <- list(method = "sigmoid", sigmoid_input = "probability")
+  refused(only(61:90), paste("Inductive1 / Holdout1 sigmoid B/P plan: B (30 rows)", absent), c(sigmoid, holdout), splits = va)
+  refused(only(31:60), paste("Inductive1 / one sigmoid B/P plan: B (30 rows)", absent), c(sigmoid, ensemble), splits = va)
+  refused(only(61:90), paste("Inductive1 / two sigmoid B/P plan: B (30 rows)", absent), c(sigmoid, ensemble), splits = va)
+  # P and C learn without weights, so a class may weigh nothing there.
+  data <- audit_data(truth)
+  data$w <- hardhat::importance_weights(only(31:60))
+  testthat::expect_s3_class(fit_weighted(data, base = unweighted_base(audit$spec, truth ~ .), postprocessing = c(sigmoid, holdout), splits = va), "workflow")
+
+  # The full model draws its B after the source fits, so its check comes then.
+  late <- list(strategy = "holdout", splits = function(d) {
+    P <- 31:60
+    rsample::make_splits(list(analysis = setdiff(seq_len(nrow(d)), P), assessment = P), d)
+  })
+  refused(only(31:60), paste("Full1 / Holdout1 sigmoid B/P plan: B (60 rows)", absent), c(sigmoid, late), splits = va,
+    prediction_model = "full", before = 1L)
+
+  # A class pair names itself. Class c weighs something only in P of pair_2.
+  truth <- three_classes()
+  plan <- function(d) rsample::make_splits(list(analysis = 21:60, assessment = 1:20), d)
+  inner <- list(strategy = "holdout", splits = function(d) rsample::make_splits(list(analysis = 1:20, assessment = 21:40), d))
+  a_c <- which(truth != "b")
+  w <- ifelse(truth == "c" & !seq_along(truth) %in% a_c[41:60], 0, 1)
+  refused(w, paste("pair_2 Inductive1 / Holdout1 sigmoid B/P plan: B (20 rows) has no row of class", sQuote("c")), c(sigmoid, inner),
+    truth = truth, splits = plan, classification = "ovo", model_training = "pairwise")
+
+  audit <- weight_audit("regression")
+  refused(rep(c(1, 0, 1), each = 30), "Inductive1 / Holdout1 isotonic_numeric B/P plan: B (30 rows) has no row with a positive case weight.",
+    c(method = "isotonic_numeric", holdout), truth = audit_tasks()$regression$truth, splits = va)
+})
+
+testthat::test_that("weighted postprocessing takes recipes with weights and a base workflow with its own Tailor", {
+  skip_if_no_integration("tailor", "probably")
+  data <- weighted_data(hardhat::importance_weights(rep(1:4, 20)))
+  new <- data[1:9, c("x", "z")]
+  post <- list(method = "tailor_logistic", strategy = "ensemble", v = 2)
+  model <- parsnip::logistic_reg(engine = "glm")
+  own <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ ., data)) |> workflows::add_model(model)
+  tailored <- workflows::add_tailor(unweighted_base(), tailor::tailor() |>
+    tailor::adjust_probability_calibration(method = "logistic", smooth = FALSE))
+  expected <- fit_weighted(data, postprocessing = post)
+  prediction <- predict(expected, new, type = "prob")
+  for (base in c(weighted_bases(data), list(own = own, tailored = tailored))) {
+    fitted <- fit_weighted(data, base = base, postprocessing = post)
+    testthat::expect_identical(predict(fitted, new, type = "prob"), prediction)
+    testthat::expect_identical(predict(fitted, data[1:9, ], type = "prob"), prediction)
+  }
+  unweighted <- generics::fit(calibrated_workflow(unweighted_base(), "truth", postprocessing = post, seed = 1), data[c("x", "z", "truth")])
+  testthat::expect_gt(max(abs(predict(unweighted, new, type = "prob")$.pred_yes - prediction$.pred_yes)), 1e-3)
+
+  path <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(expected, path)
+  restored <- readRDS(path)
+  testthat::expect_identical(predict(restored, new, type = "prob"), prediction)
+  shown <- utils::capture.output(print(state_of(restored)))
+  testthat::expect_true("case weights: model fits only; calibrated for rows as sampled" %in% trimws(shown))
 })

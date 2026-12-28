@@ -3,14 +3,14 @@
 # knows its name, so every check of the encoded columns has to ask it.
 
 # Names that need a schema. Weights of zero and of very different size.
-named_data <- function(task) {
-  n <- 90L
+named_data <- function(task, n = 90L) {
   x <- sin(1:n)
   z <- cos(1:n * 1.7)
+  noise <- cos(1:n * 2.3)
   truth <- switch(task,
     regression = x + z / 2 + cos(1:n) / 3,
-    binary = factor(ifelse(x + cos(1:n * 2.3) > 0, ".pred_yes", "a b"), levels = c("a b", ".pred_yes")),
-    factor(c("a b", ".pred_yes", "class")[1L + (x > -.3) + (x + z > .4)], levels = c("a b", ".pred_yes", "class")))
+    binary = factor(ifelse(x + noise > 0, ".pred_yes", "a b"), levels = c("a b", ".pred_yes")),
+    factor(c("a b", ".pred_yes", "class")[1L + (x + noise > -.3) + (x + noise + z > .4)], levels = c("a b", ".pred_yes", "class")))
   stats::setNames(data.frame(x, z, truth), c("vaV0002", "a b", ".pred_class"))
 }
 row_weights <- hardhat::importance_weights(rep(c(0, 1, 2, 5, .5), 18))
@@ -115,6 +115,55 @@ testthat::test_that("a weighted fit with a schema equals the fit on data encoded
       testthat::expect_false(identical(learned_sources(learned_state(unweighted)), learned_sources(state)), info = label)
     }
   }
+})
+
+testthat::test_that("postprocessing with weights and a schema equals the fit on data encoded by hand", {
+  skip_if_no_integration("tune", "tailor", "probably", "nnet", "rpart")
+  sigmoid <- list(method = "sigmoid", sigmoid_input = "probability")
+  posts <- list(binary = sigmoid, ovo = list(method = "tailor_multinomial"), ovr = list(method = "tailor_multinomial"),
+    pairwise = list(method = "tailor_logistic"), regression = list(method = "isotonic_numeric"))
+  procedures <- list(list(method = "inductive", inner = list(strategy = "ensemble", v = 2)),
+    list(method = "cross", v = 2, prediction_model = "full", inner = list(strategy = "holdout", prop = .4)))
+  tasks <- schema_tasks()
+  # The records of B, P and the postprocessor, also inside the details, name the schema.
+  no_schema <- function(x) {
+    if (!is.list(x) || is.data.frame(x)) return(x)
+    x$schema <- NULL
+    lapply(x, no_schema)
+  }
+  records <- function(state) no_schema(if (is.null(state$pair_models)) state$postprocessing else lapply(state$pair_models, `[[`, "postprocessing"))
+  for (task in names(tasks)) for (procedure in procedures) {
+    label <- paste(task, procedure$method)
+    # Enough rows for all classes in every B and P.
+    original <- named_data(task, 270L)
+    options <- tasks[[task]][-1L]
+    schema <- do.call(venn_abers_schema, c(list(original, ".pred_class"), options["classification" == names(options)]))
+    encoded <- venn_abers_encode(original, schema)
+    by_hand <- encoded_by_hand(original)
+    encoded$w <- by_hand$w <- hardhat::importance_weights(rep(as.double(row_weights), 3))
+    specify <- function(...) do.call(calibrated_workflow, c(
+      list(schema_base(tasks[[task]]$model, by_hand), "vaV0003", ..., postprocessing = c(posts[[task]], procedure$inner), seed = 1),
+      options, procedure[names(procedure) != "inner"]))
+    fitted <- fit_quietly(workflows::add_case_weights(specify(schema = schema), w), encoded)
+    reference <- fit_quietly(workflows::add_case_weights(specify(), w), by_hand)
+    testthat::expect_identical(records(learned_state(fitted)), records(learned_state(reference)), info = label)
+    testthat::expect_identical(learned_state(fitted)$case_weights, learned_state(reference)$case_weights, info = label)
+    new <- by_hand[c(1:4, 41:44), ]
+    type <- if (task == "regression") "numeric" else "prob"
+    testthat::expect_identical(values_of(predict(fitted, by_hand, type = type)), predict(reference, by_hand, type = type), info = label)
+    testthat::expect_identical(no_schema(values_of(venn_abers_details(fitted, new))), no_schema(venn_abers_details(reference, new)), info = label)
+    # The weights matter here.
+    unweighted <- fit_quietly(specify(schema = schema), encoded[names(encoded) != "w"])
+    testthat::expect_false(identical(predict(unweighted, by_hand[1:2], type = type), predict(fitted, by_hand[1:2], type = type)), info = label)
+  }
+  # Outer resampling takes the same path.
+  case <- weighted_schema_case(postprocessing = c(sigmoid, strategy = "holdout", prop = .4))
+  folds <- withr::with_seed(2, rsample::vfold_cv(case$data, v = 2))
+  outer <- resample_quietly(case$spec, folds)
+  testthat::expect_false(any(tune::collect_notes(outer)$type == "error"))
+  found <- tune::collect_predictions(outer)
+  first <- predict(fit_quietly(case$spec, rsample::analysis(folds$splits[[1L]])), rsample::assessment(folds$splits[[1L]]), type = "prob")
+  testthat::expect_identical(found$.pred_vaL0001[found$id == "Fold1"], first$.pred_vaL0001)
 })
 
 testthat::test_that("predictions accept new data with and without the weight column", {

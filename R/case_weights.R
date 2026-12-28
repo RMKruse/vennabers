@@ -20,13 +20,10 @@
     stop("Engine ", sQuote(spec$engine), " of ", class(spec)[1L], "() does not support case weights. ",
          "Choose another engine, or fit without the weights.", call. = FALSE)
   }
-  # Some fits do not use the weights yet, and none may ignore them.
-  settings <- parameters$requested
-  unused <- c("`postprocessing`" = !is.null(settings$postprocessing),
-              "`tuning`" = !is.null(settings$tuning))
-  if (any(unused)) {
-    stop("calibrated_workflow() does not use case weights yet with ", paste(names(unused)[unused], collapse = ", "),
-         ". Fit without `add_case_weights()` and without the weight column.", call. = FALSE)
+  # The searches do not use the weights yet, and none may ignore them.
+  if (!is.null(parameters$requested$tuning)) {
+    stop("calibrated_workflow() does not use case weights yet with `tuning`. ",
+         "Fit without `add_case_weights()` and without the weight column.", call. = FALSE)
   }
   invisible(NULL)
 }
@@ -54,22 +51,24 @@
        "or build the recipe from data without this column.", call. = FALSE)
 }
 
-# Every local training set is checked before the first fit. A full model learns
-# on all of these rows and more, so it needs no check of its own.
+# The training rows of every fold are checked before the first fit. A full model
+# learns on all of these rows and more, so it needs no check of its own. With
+# postprocessing only B of these rows trains the base model, also in the full
+# model, and .plan_postprocessing() checks every B.
 .require_weighted_classes <- function(folds, domain) {
+  for (id in names(folds)) .require_weighted_rows(folds[[id]]$analysis, paste("The base training set of", id), domain)
+}
+
+# `rows` are positions in the domain, `label` names them in the error.
+.require_weighted_rows <- function(rows, label, domain) {
   if (is.null(domain$weights)) return(invisible(NULL))
-  for (id in names(folds)) {
-    rows <- folds[[id]]$analysis
-    counted <- domain$y[rows][domain$weights[rows] > 0]
-    if (!length(counted)) {
-      stop("The base training set of ", id, " has no row with a positive case weight.", call. = FALSE)
-    }
-    # Regression has no classes.
-    absent <- domain$classes[tabulate(counted, nbins = length(domain$classes)) == 0L]
-    if (length(absent)) {
-      stop("The base training set of ", id, " has no row of class ", paste(sQuote(absent), collapse = ", "),
-           " with a positive case weight.", call. = FALSE)
-    }
+  counted <- domain$y[rows][domain$weights[rows] > 0]
+  if (!length(counted)) stop(label, " has no row with a positive case weight.", call. = FALSE)
+  # Regression has no classes.
+  absent <- domain$classes[tabulate(counted, nbins = length(domain$classes)) == 0L]
+  if (length(absent)) {
+    stop(label, " has no row of class ", paste(sQuote(absent), collapse = ", "),
+         " with a positive case weight.", call. = FALSE)
   }
 }
 
