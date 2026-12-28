@@ -81,7 +81,8 @@ calibrator itself, and \code{vignette("method", package = "vennabers")} for the
 theory.
 }
 \examples{
-if (all(vapply(c("tailor", "probably", "workflows", "parsnip"), requireNamespace, logical(1), quietly = TRUE))) {
+packages <- c("tailor", "probably", "workflows", "parsnip")
+if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   set.seed(1)
   d <- data.frame(u = rnorm(300))
   d$y <- exp(d$u) + rnorm(300, sd = 0.3)

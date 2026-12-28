@@ -110,7 +110,8 @@ calibration in a workflow, \code{\link{venn_abers}} and
 \code{vignette("method", package = "vennabers")} for the theory.
 }
 \examples{
-if (all(vapply(c("probably", "rlang", "tibble", "tidyselect"), requireNamespace, logical(1), quietly = TRUE))) {
+packages <- c("probably", "rlang", "tibble", "tidyselect")
+if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   set.seed(1)
   u <- rnorm(300)
   score <- plogis(3 * u)
