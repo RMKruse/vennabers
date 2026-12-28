@@ -618,3 +618,32 @@ testthat::test_that("local Bayes searches stay sequential and in-process under a
   # The fit counter lives in this process: a worker fit would be missing here.
   for (name in names(parallel)) testthat::expect_identical(parallel[[name]][keys], sequential[[name]][keys], info = name)
 })
+
+testthat::test_that("probability_logit maps the logits of the B model that Grid or Bayes selected", {
+  skip_if_no_integration("tune", "dials")
+  d <- polynomial_binary_data(240L)
+  base <- polynomial_tuned_base(d)
+  searches <- list(bayes = bayes_search(),
+    grid = list(method = "grid", grid = data.frame(degree = c(1L, 2L)), resamples = stratified_selection))
+  for (name in names(searches)) for (strategy in c("two_stage", "joint")) {
+    info <- paste(name, strategy)
+    fitted <- generics::fit(calibrated_workflow(base, "truth", seed = 6, calibration_prop = .3,
+      tuning = list(strategy = strategy, model = searches[[name]]),
+      postprocessing = list(method = "sigmoid", sigmoid_input = "probability_logit", strategy = "holdout", prop = .3)), d)
+    state <- workflows::extract_fit_engine(fitted)
+    record <- state$postprocessing$Inductive1
+    testthat::expect_identical(record$input, "probability_logit", info = info)
+    reference <- generics::fit(tune::finalize_workflow(base, record$selected["degree"]), d[record$B, ])
+    logits <- function(rows) {
+      p <- predict(reference, d[rows, ], type = "prob")$.pred_yes
+      log(p / (1 - p))
+    }
+    y <- d$truth[record$P] == "yes"
+    target <- ifelse(y, (sum(y) + 1) / (sum(y) + 2), 1 / (sum(!y) + 2))
+    mapping <- stats::glm(target ~ logits(record$P), family = stats::quasibinomial(),
+      control = stats::glm.control(epsilon = 1e-12))
+    expected <- stats::plogis(stats::coef(mapping)[[1L]] + stats::coef(mapping)[[2L]] * logits(record$C))
+    actual <- predict(state$models$Inductive1, d[record$C, ], type = "prob")$.pred_yes
+    testthat::expect_lte(max(abs(actual - expected)), 1e-6, label = info)
+  }
+})
