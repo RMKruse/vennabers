@@ -86,7 +86,7 @@ testthat::test_that("full domains use their own local inner counts and fail with
   }
   inner <- function(data) withr::with_seed(9, rsample::vfold_cv(data,
     v = if (nrow(data) > 100L) 3L else 2L, strata = truth, pool = 0))
-  for (kind in c("tailor_logistic", "probability", "glm_link")) for (strategy in c("holdout", "ensemble")) {
+  for (kind in c("tailor_logistic", "probability", "glm_link", "probability_logit")) for (strategy in c("holdout", "ensemble")) {
     post <- list(method = if (kind == "tailor_logistic") kind else "sigmoid", strategy = strategy,
       splits = if (strategy == "ensemble") inner else function(data) {
         split <- inner(data)$splits[[1]]
@@ -101,6 +101,9 @@ testthat::test_that("full domains use their own local inner counts and fail with
     testthat::expect_identical(lapply(unname(counts), unname), expected)
     testthat::expect_output(print(state), paste("Base fits:", sum(unlist(expected))))
     details <- venn_abers_details(fit, d[1:7, "x", drop = FALSE])
+    rds <- withr::local_tempfile(fileext = ".rds")
+    saveRDS(fit, rds)
+    testthat::expect_identical(venn_abers_details(readRDS(rds), d[1:7, "x", drop = FALSE]), details)
     for (id in names(state$pair_models)) {
       p <- state$pair_models[[id]]$postprocessing$Full1
       sizes <- if (strategy == "ensemble") vapply(p$inner_folds, `[[`, 1L, "P_size") else p$P_size
@@ -141,13 +144,13 @@ testthat::test_that("C can change F but never its original Q fits, while F B and
       rsample::make_splits(list(analysis = setdiff(seq_len(n), P), assessment = P), data)
     }), c("one", "two", "three"))
   }
-  for (kind in c("tailor_logistic", "probability", "glm_link", "tailor_linear", "isotonic_numeric"))
+  for (kind in c("tailor_logistic", "probability", "glm_link", "probability_logit", "tailor_linear", "isotonic_numeric"))
     for (strategy in c("holdout", "ensemble")) {
     numeric <- kind %in% c("tailor_linear", "isotonic_numeric")
     d <- data.frame(x = sin(1:144), truth = if (numeric) 10 + sin(1:144) + cos(1:144) else factor(rep(c("a", "b"), 72)))
     base <- workflows::workflow() |> workflows::add_recipe(recipes::recipe(truth ~ x, d) |> recipes::step_normalize(x)) |>
       workflows::add_model(if (numeric) parsnip::linear_reg(engine = "lm") else parsnip::logistic_reg(engine = "glm"))
-    post <- list(method = if (kind %in% c("probability", "glm_link")) "sigmoid" else kind, strategy = strategy,
+    post <- list(method = if (kind %in% c("probability", "glm_link", "probability_logit")) "sigmoid" else kind, strategy = strategy,
       splits = if (strategy == "ensemble") inner else function(data) inner(data)$splits[[3]])
     if (post$method == "sigmoid") post$sigmoid_input <- kind
     spec <- calibrated_workflow(base, "truth", splits = va, seed = 42, prediction_model = "full", postprocessing = post)
