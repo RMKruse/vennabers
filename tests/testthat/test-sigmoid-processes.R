@@ -14,7 +14,7 @@ testthat::test_that("Sigmoid schemas and full predictive state survive fresh R w
   base <- workflows::workflow() |> workflows::add_formula(reformulate(setdiff(names(d), outcome), outcome)) |>
     workflows::add_model(parsnip::logistic_reg(engine = "glm"))
   records <- list()
-  for (input in c("probability", "glm_link")) for (method in c("inductive", "cross")) {
+  for (input in c("probability", "glm_link", "probability_logit")) for (method in c("inductive", "cross")) {
     fit <- generics::fit(calibrated_workflow(base, outcome, schema = schema, method = method, seed = 24,
       postprocessing = list(method = "sigmoid", sigmoid_input = input, strategy = "holdout", prop = .3)), d)
     new <- d[setdiff(names(d), outcome)]

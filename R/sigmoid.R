@@ -18,10 +18,14 @@
 }
 
 .sigmoid_input <- function(workflow, data, input, classes, role) {
-  if (input == "probability") {
+  if (input != "glm_link") {
     p <- stats::predict(workflow, data, type = "prob")
     p <- .validate_base_probabilities(p, nrow(data), classes, paste("sigmoid", role), row.names(data))
-    return(as.double(p[[paste0(".pred_", classes[2L])]]))
+    p <- as.double(p[[paste0(".pred_", classes[2L])]])
+    if (input == "probability") return(p)
+    # The clip of scikit-learn's CalibratedClassifierCV from 1.10.0 on.
+    eps <- .Machine$double.eps
+    return(stats::qlogis(pmin(pmax(p, eps), 1 - eps)))
   }
   # The public workflow path forges the recipe before requesting raw GLM links.
   x <- stats::predict(workflow, data, type = "raw", opts = list(type = "link"))

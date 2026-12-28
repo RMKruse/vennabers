@@ -4,7 +4,7 @@
   .validate_choice(post$method, c("tailor_logistic", "tailor_multinomial", "tailor_linear", "sigmoid", "isotonic_numeric"), "postprocessing$method")
   .validate_choice(post$strategy, c("holdout", "ensemble"), "postprocessing$strategy")
   if (post$method == "sigmoid") {
-    .validate_choice(post$sigmoid_input, c("probability", "glm_link"), "postprocessing$sigmoid_input")
+    .validate_choice(post$sigmoid_input, c("probability", "glm_link", "probability_logit"), "postprocessing$sigmoid_input")
   } else if ("sigmoid_input" %in% names(post)) {
     stop("`postprocessing$sigmoid_input` requires sigmoid.", call. = FALSE)
   }

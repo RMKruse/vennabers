@@ -215,15 +215,15 @@ for version in 1.7.2 <newer releases>; do
 done
 ```
 
-- `direct` is the procedure reference. The script fails if it differs from the
-  stored fixture or the pinned run by more than `1e-7` or is not finite. For a
-  newer release that is a D entry and a 2.0 candidate; for the pin itself it is
+- `direct` is the procedure reference, and `direct_logit` is the same calibrator
+  on clipped logits, the reference of `sigmoid_input = "probability_logit"`. The
+  script fails if either differs from its stored fixture or the pinned run by
+  more than `1e-7` or is not finite. For a newer release that is a D entry and a 2.0 candidate; for the pin itself it is
   a wrong environment.
 - The `public_*` paths show how `CalibratedClassifierCV` feeds the calibrator.
   Differences there are changes of scikit-learn's composition, not of the
-  procedure reference; record them for the maintainer. `direct_logit` is the
-  calibrator on clipped logits, the input `CalibratedClassifierCV` uses from
-  1.10.0 on.
+  procedure reference; record them for the maintainer. From 1.10.0 on,
+  `CalibratedClassifierCV` uses the input of `direct_logit`.
 - The script never writes the fixtures, and the pin does not move.
 
 ## Parity fixture generators (1.x)
@@ -241,7 +241,7 @@ commit, the environment and the SHA-256 of every fixture.
 | `tools/generate-full-model-fixtures.py` | `full-model-reference.csv` | `full-model-environment.json` | B |
 | `tools/generate-regression-fixtures.py` | `regression-*.csv`, `cross-regression-*.csv` | `regression-environment.json`, `cross-regression-environment.json` | B, reference from a source checkout |
 | `tools/generate-randomized-fixtures.py` | `randomized-*.csv` | `randomized-environment.json` | C |
-| `tests/testthat/extdata/generate-sigmoid-reference.py` | `sigmoid-reference.csv` | `sigmoid-environment.json` | "Sigmoid procedure reference (1.x)" |
+| `tests/testthat/extdata/generate-sigmoid-reference.py` | `sigmoid-reference.csv`, `probability-logit-reference.csv` | `sigmoid-environment.json`, `probability-logit-environment.json` | "Sigmoid procedure reference (1.x)" |
 
 `sigmoid-line-search.csv` has no generator: it was captured from a v0.9
 acceptance run, and `sigmoid-environment.json` pins its hash and states its
@@ -403,10 +403,12 @@ postprocessing ensemble. These workflow cases start at the handover of the
 scores: a `model_adapter()` returns fixed score columns and explicit splits fix
 the folds, so engine fits and dependencies stay outside the comparison.
 
-Since 1.2, four more cases start from a full workflow fit, with splits made
+Since 1.2, six more cases start from a full workflow fit, with splits made
 from a seed, recipes and real engines: pairwise training with a full model,
 tuning (Bayes for a recipe step, Grid for `m`), a Tailor supplied with the base
-workflow, and a frozen workflow with a trained recipe and Tailor. Both versions
+workflow, a frozen workflow with a trained recipe and Tailor, and Sigmoid
+postprocessing on probabilities (pairwise, inner ensemble) and on GLM links
+(Cross, full model, holdout). Both versions
 use the same installed dependencies, and the engines (`stats::glm()`,
 `stats::lm()`) draw no random numbers, so a difference still comes from
 vennabers.

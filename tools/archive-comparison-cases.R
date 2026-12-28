@@ -91,7 +91,11 @@ archive_cases <- function() {
     workflow_pairwise = archive_pairwise_case(full$multiclass),
     workflow_tuned = archive_tuned_case(full$regression),
     workflow_tailor = archive_tailor_case(full$binary),
-    workflow_frozen = archive_frozen_case(full$binary))
+    workflow_frozen = archive_frozen_case(full$binary),
+    workflow_sigmoid_probability = archive_sigmoid_case(full$multiclass, "probability", classification = "ovo",
+      model_training = "pairwise", postprocessing = list(strategy = "ensemble", v = 2L)),
+    workflow_sigmoid_link = archive_sigmoid_case(full$binary, "glm_link", method = "cross", v = 3L,
+      prediction_model = "full", postprocessing = list(strategy = "holdout", prop = .4)))
 }
 
 # A fixed fold plan: the rows of `data` go to the `v` folds in turn.
@@ -143,7 +147,7 @@ archive_workflow_case <- function(target, p, y, x, truth, pm, ym, method, ...) {
   }, new_data, predict, details = TRUE)
 }
 
-# The four cases below start from a full workflow fit instead: vennabers makes
+# The cases below start from a full workflow fit instead: vennabers makes
 # the splits from a seed, runs recipes and engines, tunes and postprocesses.
 # Both versions use the same installed dependencies, and the engines
 # (stats::glm() and stats::lm()) draw no random numbers, so a difference still
@@ -219,5 +223,17 @@ archive_frozen_case <- function(data) {
   archive_case(function(...) {
     fitted <- generics::fit(base, data[1:80, ], data_calibration = data[81:130, ])
     calibrate_workflow(fitted, data[131:200, ], "truth", ...)
+  }, archive_new_rows(data), archive_probabilities, details = TRUE)
+}
+
+# Sigmoid postprocessing on each of the inputs that 1.1.0 knows.
+archive_sigmoid_case <- function(data, input, postprocessing, ...) {
+  base <- workflows::workflow() |>
+    workflows::add_recipe(recipes::recipe(truth ~ ., data) |> recipes::step_normalize(recipes::all_numeric_predictors())) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+  options <- list(..., postprocessing = c(list(method = "sigmoid", sigmoid_input = input), postprocessing))
+  archive_case(function(...) {
+    generics::fit(do.call(calibrated_workflow, c(list(base, "truth", seed = 177), options, list(...))),
+      archive_fit_rows(data))
   }, archive_new_rows(data), archive_probabilities, details = TRUE)
 }

@@ -1,5 +1,17 @@
 # vennabers (development version)
 
+## New features
+
+- Sigmoid postprocessing accepts a third input,
+  `sigmoid_input = "probability_logit"`. It gives the calibrator the logit of
+  the base workflow's probability instead of the probability itself, for every
+  workflow that `"probability"` accepts. Probabilities of exactly 0 and 1 are
+  valid: they are clipped by the double-precision machine epsilon first. This
+  matches `CalibratedClassifierCV(method = "sigmoid")` of scikit-learn from
+  1.10.0 on for classifiers with only `predict_proba`. `"probability"` and
+  `"glm_link"` give the same results as before, and `sigmoid_input` still has no
+  default.
+
 ## Fewer errors
 
 - A `calibrate_workflow()` fit whose workflow contains a Tailor postprocessor

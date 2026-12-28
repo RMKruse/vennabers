@@ -260,6 +260,7 @@ testthat::test_that("postprocessors learn without missing P rows and pass missin
   skip_if_no_integration("tailor", "probably", "nnet")
   d <- missing_data(n = 240L)
   cases <- list(list("binary", "sigmoid", sigmoid_input = "probability"), list("binary", "sigmoid", sigmoid_input = "glm_link"),
+                list("binary", "sigmoid", sigmoid_input = "probability_logit"),
                 list("binary", "tailor_logistic"), list("multi", "tailor_multinomial"),
                 list("number", "tailor_linear"), list("number", "isotonic_numeric"))
   for (case in cases) for (strategy in c("holdout", "ensemble")) {
