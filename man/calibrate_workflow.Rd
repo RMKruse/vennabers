@@ -34,7 +34,9 @@ calibrates. \code{adjust_probability_threshold()}, \code{adjust_equivocal_zone()
 \code{adjust_numeric_range()}, custom prediction adjustments and any other
 adjustment act on the final output that Venn-Abers replaces, so their effect
 would be lost; such a workflow is an error naming the adjustment. Remove it and
-apply any threshold or range to the calibrated predictions.
+apply any threshold or range to the calibrated predictions. A workflow with
+\code{\link{adjust_venn_abers_probability}()} is already Venn-Abers calibrated and
+is refused as well.
 \code{\link{calibrated_workflow}} likewise rejects these postprocessors.}
 \item{data_calibration}{A nonempty data frame in the original learned input
 format, including the outcome. Do not pre-bake the data. Rows for which the
