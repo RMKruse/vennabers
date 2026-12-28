@@ -99,6 +99,7 @@ testthat::test_that("tuning and model_adapter() do not ignore case weights", {
   adapter <- unweighted_base(model_adapter("classification",
     fit = function(x, y) stop("a callback was called"), predict = function(object, new_data) NULL))
   expect_error_text(fit_weighted(data, base = adapter), "does not support case weights")
-  # On its own, parsnip stops for the adapter.
-  testthat::expect_error(generics::fit(workflows::add_case_weights(adapter, w), data), "Case weights are not enabled")
+  # Without vennabers around it, parsnip stops before the callback, in its own words.
+  error <- testthat::expect_error(generics::fit(workflows::add_case_weights(adapter, w), data))
+  testthat::expect_no_match(conditionMessage(error), "a callback was called", fixed = TRUE)
 })
