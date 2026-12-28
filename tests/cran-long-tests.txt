@@ -56,6 +56,7 @@ test-regression-ensemble.R
 test-regression-grid.R
 test-regression-postprocessing-compositions.R
 test-regression-workflow.R
+test-schema-case-weights.R
 test-schema-multiclass-regression.R
 test-schema-multiclass-resampling.R
 test-schema-processes.R

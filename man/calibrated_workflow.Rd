@@ -199,8 +199,15 @@ With \code{postprocessing}, every base model learns with the weights of its rows
 B. The postprocessor counts every row of P once, like the calibrator, also a row
 with weight zero.
 
-With \code{tuning} or \code{schema}, a weighted \code{fit()} currently stops
-instead of ignoring the weights.
+The weight column is no part of a \code{schema}: build the schema and encode the
+data without it, then add the column to the encoded data. New data may have the
+column or not; every other extra column stays an error. Declare the column with
+\code{add_case_weights()} on a new \code{calibrated_workflow()}. After
+\code{workflows::update_case_weights()}, resampling functions such as
+\code{tune::fit_resamples()} stop, because workflows then builds the object anew.
+
+With \code{tuning}, a weighted \code{fit()} currently stops instead of ignoring
+the weights.
 
 Weights may be zero, but not negative, missing or infinite. Every class needs a
 row with positive weight in every base training set, also in every fold, class

@@ -20,13 +20,10 @@
     stop("Engine ", sQuote(spec$engine), " of ", class(spec)[1L], "() does not support case weights. ",
          "Choose another engine, or fit without the weights.", call. = FALSE)
   }
-  # Some fits do not use the weights yet, and none may ignore them.
-  settings <- parameters$requested
-  unused <- c("`tuning`" = !is.null(settings$tuning),
-              "`schema`" = !is.null(parameters$schema))
-  if (any(unused)) {
-    stop("calibrated_workflow() does not use case weights yet with ", paste(names(unused)[unused], collapse = ", "),
-         ". Fit without `add_case_weights()` and without the weight column.", call. = FALSE)
+  # The searches do not use the weights yet, and none may ignore them.
+  if (!is.null(parameters$requested$tuning)) {
+    stop("calibrated_workflow() does not use case weights yet with `tuning`. ",
+         "Fit without `add_case_weights()` and without the weight column.", call. = FALSE)
   }
   invisible(NULL)
 }

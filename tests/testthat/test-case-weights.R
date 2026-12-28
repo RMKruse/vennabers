@@ -57,18 +57,6 @@ testthat::test_that("an engine without weight support is named before the first 
   testthat::expect_identical(fits, 1L)
 })
 
-testthat::test_that("no fit ignores case weights", {
-  skip_if_no_integration()
-  unused <- "calibrated_workflow() does not use case weights yet"
-  data <- weighted_data()
-  original <- data[c("x", "z", "truth")]
-  schema <- venn_abers_schema(original, "truth")
-  encoded <- venn_abers_encode(original, schema)
-  base <- unweighted_base(formula = stats::reformulate(setdiff(names(encoded), schema$encoded_outcome), schema$encoded_outcome))
-  encoded$w <- data$w
-  expect_error_text(fit_weighted(encoded, schema = schema, base = base, outcome = schema$encoded_outcome), unused, info = "schema")
-})
-
 testthat::test_that("tuning and model_adapter() do not ignore case weights", {
   skip_if_no_integration("tune")
   data <- weighted_data()
