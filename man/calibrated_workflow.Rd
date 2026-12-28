@@ -28,16 +28,9 @@ calibrated_workflow(workflow, outcome, ..., predictors = NULL,
 \item{workflow}{An unfitted workflows object with a classification or regression model and
 recipe, formula, or variable selection. Prepped or partly trained recipes,
 unresolved tune placeholders without \code{tuning}, and postprocessors without an
-explicit matching \code{postprocessing} request are rejected. Case weights from
-\code{workflows::add_case_weights()} are an error: the base workflow must not
-carry case weights. A base recipe with a column in the role
-\code{"case_weights"} is an error too. recipes assigns that role by itself when
-the data given to \code{recipes::recipe()} have a
-\code{hardhat::importance_weights()} or \code{hardhat::frequency_weights()}
-column that the recipe uses; build the recipe from data without this column,
-and leave it out of the fit data or of \code{predictors}, since \code{predict()}
-needs every selected column. To calibrate a model trained with case weights, fit it yourself and adopt it with
-\code{\link{calibrate_workflow}}.}
+explicit matching \code{postprocessing} request are rejected. The base workflow
+must not carry case weights from \code{workflows::add_case_weights()}; add them
+to the calibrated workflow instead, see \sQuote{Case weights}.}
 \item{outcome}{One original outcome column name, or \code{schema$encoded_outcome}
 when a schema is supplied. Fit requires a nonmissing factor
 with exactly two levels for binary or at least two for OvO/OvR. All stored levels
@@ -190,6 +183,38 @@ The fitted engine, \code{workflows::extract_fit_engine(fitted)}, is a
 map (\code{\link{plot.vennabers_fit}}). \code{plot(fitted)} on the workflow
 itself is a base R error, because the fitted workflow has no \code{plot()}
 method.
+}
+\section{Case weights}{
+Declare case weights on the calibrated workflow, not on the base workflow:
+\code{calibrated_workflow(...) |> workflows::add_case_weights(w)}, where \code{w}
+is a \code{hardhat::importance_weights()} column of the fit data. They reach
+only the fit of the preprocessing and the base model, on the rows of the base
+training set. The Venn-Abers calibrator counts every calibration row once, the
+split is the same as without weights, and \code{print()} of the fit says so.
+Prediction needs no weight column.
+
+Currently only matched Inductive fits of a binary outcome use case weights.
+With \code{method = "cross"}, a multiclass or regression outcome,
+\code{prediction_model = "full"}, \code{postprocessing}, \code{tuning} or
+\code{schema}, a weighted \code{fit()} stops instead of ignoring them.
+
+Weights may be zero, but not negative, missing or infinite, and every class
+needs a row with positive weight in the base training set.
+\code{hardhat::frequency_weights()} are an error, because calibration counts
+rows: expand the data to one row per observation. An engine that parsnip lists
+without case weights is an error too. All these errors come before the first fit.
+
+The weight column is never a predictor, also not with a formula such as
+\code{y ~ .}. A base recipe built from data with a weight column carries it in
+the role \code{"case_weights"}, which recipes assigns by itself. Such a recipe
+needs the same column in \code{add_case_weights()} of the calibrated workflow;
+otherwise \code{fit()} stops. Recipe steps must neither select nor remove the
+weight column, also when the package adds it: \code{step_select()} and selections
+such as \code{where(is.numeric)} stop the fit, \code{all_numeric_predictors()}
+works.
+
+To calibrate a model that is already trained with case weights, use
+\code{\link{calibrate_workflow}}.
 }
 \section{Learning path}{
 Start with the binary example below, then follow

@@ -90,8 +90,11 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
   spec <- parsnip::set_engine(spec, method, base_workflow = workflow,
                              outcome = outcome, parameters = list(requested = requested, explicit = explicit, schema = schema))
   selection <- if (!is.null(predictors)) predictors else if (!is.null(schema)) setdiff(unname(schema$columns), outcome) else quote(everything())
+  selected_outcome <- rlang::expr(.integration_select_outcome(!!outcome, !!classification, !!mode, !!schema))
+  # The stored call keeps its shape for every other base workflow.
+  selected_outcome$recipe_weights <- .recipe_weight_column(workflow)
   carrier <- rlang::inject(workflows::add_variables(
-    workflows::workflow(), outcomes = .integration_select_outcome(!!outcome, !!classification, !!mode, !!schema), predictors = !!selection,
+    workflows::workflow(), outcomes = !!selected_outcome, predictors = !!selection,
     blueprint = hardhat::default_xy_blueprint(intercept = FALSE, allow_novel_levels = TRUE)))
   carrier <- workflows::add_model(carrier, spec)
   # Check schema bindings before workflows::predict() discards input attributes.
@@ -213,8 +216,9 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
   NextMethod()
 }
 
-.integration_select_outcome <- function(outcome, classification, mode, schema = NULL) {
+.integration_select_outcome <- function(outcome, classification, mode, schema = NULL, recipe_weights = NULL) {
   .validate_names(tidyselect::peek_vars(), "input column")
+  .require_recipe_weights(recipe_weights, tidyselect::peek_vars())
   data <- tidyselect::peek_data()
   if (!is.null(schema)) .schema_encoded_data(data, schema, truth = TRUE)
   if (outcome %in% names(data)) .validate_truth(data[[outcome]], outcome, classification, mode)
@@ -225,10 +229,12 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
   if (!inherits(workflow, "workflow")) stop("`workflow` must be an unfitted workflow.", call. = FALSE)
   fitted <- tryCatch(workflows::extract_fit_parsnip(workflow), error = function(e) NULL)
   if (!is.null(fitted)) stop("`workflow` is already fitted.", call. = FALSE)
-  # ADR 0005: weights would reach the source models and become an outer predictor.
+  # ADR 0005: the outer workflow declares the weights, or their column would
+  # become an outer predictor.
   if (.has_case_weights(workflow)) {
-    stop("The base workflow must not carry case weights. To calibrate a model ",
-         "fitted with case weights, adopt it with `calibrate_workflow()`.", call. = FALSE)
+    stop("The base workflow must not carry case weights. Add them to the calibrated workflow with ",
+         "`workflows::add_case_weights()`. To calibrate a model already fitted with case weights, ",
+         "adopt it with `calibrate_workflow()`.", call. = FALSE)
   }
   post <- tryCatch(workflows::extract_postprocessor(workflow), error = function(e) NULL)
   if (!is.null(post)) {
@@ -242,16 +248,7 @@ predict.vennabers_workflow <- function(object, new_data, ...) {
   if (is.null(spec$engine)) stop("Configure the base workflow model engine before calibration.", call. = FALSE)
   pre <- workflows::extract_preprocessor(workflow)
   if (inherits(pre, "recipe")) {
-    # ADR 0005 again: recipes gives a weight column this role by itself. Steps
-    # would learn weighted while the engine does not, and predict() would need it.
     variables <- .recipe_variables(pre)
-    weight_columns <- variables$variable[variables$role %in% "case_weights"]
-    if (length(weight_columns)) {
-      stop("The base recipe must not carry case weights, but column ", sQuote(weight_columns[1L]),
-           " has the role \"case_weights\". To remove it from the recipe, build the recipe ",
-           "from data without this column. To calibrate a model fitted with case weights, ",
-           "adopt it with `calibrate_workflow()`.", call. = FALSE)
-    }
     if (recipes::fully_trained(pre) || any(vapply(.recipe_steps(pre), function(x) isTRUE(recipes::is_trained(x)), logical(1)))) {
       stop("The base workflow recipe is already prepped/trained.", call. = FALSE)
     }

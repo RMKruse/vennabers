@@ -365,7 +365,9 @@ are not deviations of a reference (no D entry), and NEWS lists each one under
   recipes assigns by itself to a weight column, was accepted in the same way:
   recipe steps could learn weighted while the engine did not, and `predict()`
   needed the column. It is now an error too, at the same two points, that
-  names the column (in NEWS under "New errors"). Evidence: `test-base-case-weights.R`.
+  names the column (in NEWS under "New errors"). From 1.2.0 such a recipe works
+  if the calibrated workflow names the same column with `add_case_weights()`;
+  otherwise `fit()` stops. Evidence: `test-base-case-weights.R`, `test-case-weights.R`.
 - **Extended-precision row sums in multiclass (vennabers 1.0.0, corrected in
   1.1.0).** The one-vs-one pair score, the one-vs-rest normalization and the
   one-vs-one coupling summed rows with `rowSums()`, which adds in 80-bit

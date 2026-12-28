@@ -16,9 +16,13 @@
   x[[2L]]
 }
 
-.fit_base_model <- function(workflow, data, counter) {
+# Fits a base workflow; the fits under postprocessing still call fit() themselves.
+# `weights` holds one number per row of `data`, or is NULL.
+.fit_base_model <- function(workflow, data, counter, weights = NULL) {
   if (!is.null(counter)) counter$n <- counter$n + 1L
-  generics::fit(workflow, data)
+  if (is.null(weights)) return(generics::fit(workflow, data))
+  weighted <- .with_case_weights(workflow, data, weights)
+  generics::fit(weighted$workflow, weighted$data)
 }
 
 .tuning_names <- function(x, allowed, label) {
