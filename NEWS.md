@@ -27,9 +27,11 @@
   split stays the same and the Venn-Abers calibrator counts every row once,
   which `print()` states. Weights may be zero, but every class needs a row with
   positive weight in every base training set. A base recipe built from data with
-  a weight column works if the calibrated workflow names the same column.
-  `frequency_weights()`, engines without weight support, and weights together
-  with `postprocessing`, `tuning` or `schema` stop with an error.
+  a weight column works if the calibrated workflow names the same column. With a
+  `schema`, the weight column is added after `venn_abers_encode()` and is no part
+  of the schema; new data may have it or not. `frequency_weights()`, engines
+  without weight support, and weights together with `postprocessing` or `tuning`
+  stop with an error.
 - Sigmoid postprocessing accepts a third input,
   `sigmoid_input = "probability_logit"`. It gives the calibrator the logit of
   the base workflow's probability instead of the probability itself, for every

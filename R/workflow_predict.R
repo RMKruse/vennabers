@@ -262,7 +262,9 @@ venn_abers_details <- function(object, new_data, ..., loss = NULL) {
   if (!inherits(state, "vennabers_fit")) {
     stop("`object` must be a fitted calibrated_workflow() or calibrate_workflow().", call. = FALSE)
   }
-  if (!frozen && !is.null(state$schema)) .schema_encoded_data(new_data, state$schema)
+  if (!frozen && !is.null(state$schema)) {
+    .schema_encoded_data(new_data, state$schema, weights = .case_weight_column(object, new_data))
+  }
   if (!missing(loss)) state <- .with_loss(state, loss)
   predictors <- if (frozen) .frozen_data(state, new_data) else
     hardhat::forge(new_data, blueprint = workflows::extract_mold(object)$blueprint)$predictors

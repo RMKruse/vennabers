@@ -68,12 +68,6 @@ testthat::test_that("no fit ignores case weights", {
     expect_error_text(fit_weighted(data, method = method, prediction_model = model, postprocessing = sigmoid), unused, info = paste(method, model))
     expect_error_text(fit_weighted(zero, method = method, prediction_model = model, postprocessing = sigmoid), unused, info = paste(method, model))
   }
-  original <- data[c("x", "z", "truth")]
-  schema <- venn_abers_schema(original, "truth")
-  encoded <- venn_abers_encode(original, schema)
-  base <- unweighted_base(formula = stats::reformulate(setdiff(names(encoded), schema$encoded_outcome), schema$encoded_outcome))
-  encoded$w <- data$w
-  expect_error_text(fit_weighted(encoded, schema = schema, base = base, outcome = schema$encoded_outcome), unused, info = "schema")
 })
 
 testthat::test_that("tuning and model_adapter() do not ignore case weights", {

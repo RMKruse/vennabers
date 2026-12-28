@@ -195,8 +195,15 @@ as without weights, and \code{print()} of the fit says so. It also counts the
 calibration rows with weight zero; pairwise training counts a row once in each
 class pair that calibrates with it. Prediction needs no weight column.
 
-With \code{postprocessing}, \code{tuning} or \code{schema}, a weighted
-\code{fit()} currently stops instead of ignoring the weights.
+With \code{postprocessing} or \code{tuning}, a weighted \code{fit()} currently
+stops instead of ignoring the weights.
+
+The weight column is no part of a \code{schema}: build the schema and encode the
+data without it, then add the column to the encoded data. New data may have the
+column or not; every other extra column stays an error. Declare the column with
+\code{add_case_weights()} on a new \code{calibrated_workflow()}. After
+\code{workflows::update_case_weights()}, resampling functions such as
+\code{tune::fit_resamples()} stop, because workflows then builds the object anew.
 
 Weights may be zero, but not negative, missing or infinite. Every class needs a
 row with positive weight in every base training set, also in every fold and

@@ -125,6 +125,22 @@ testthat::test_that("changed workflow actions stop the fit that reads them", {
     "workflows", "blueprint")
 })
 
+testthat::test_that("a schema fit whose weight column cannot be read stops at prediction", {
+  skip_if_no_integration("tune")
+  data <- layout_data()
+  schema <- venn_abers_schema(data, "truth")
+  data <- venn_abers_encode(data, schema)
+  data$w <- hardhat::importance_weights(rep(1:4, 30))
+  base <- workflows::workflow() |> workflows::add_formula(vaV0003 ~ vaV0001 + vaV0002) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+  spec <- workflows::add_case_weights(calibrated_workflow(base, "vaV0003", schema = schema, seed = 1), w)
+  fitted <- generics::fit(spec, data)
+  path <- list("pre", "actions", "case_weights")
+  expect_layout_error(predict(rename_at(fitted, path, "col"), data, type = "prob"), "workflows", "col")
+  expect_layout_error(venn_abers_details(rename_at(fitted, path, "col"), data), "workflows", "col")
+  expect_layout_error(tune::outcome_names(rename_at(spec, path, "col"), data = data), "workflows", "col")
+})
+
 testthat::test_that("a base recipe with a changed layout is refused at construction", {
   skip_if_no_integration()
   base <- function(recipe) workflows::workflow() |> workflows::add_recipe(recipe) |>

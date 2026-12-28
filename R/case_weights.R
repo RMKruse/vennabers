@@ -23,8 +23,7 @@
   # Some fits do not use the weights yet, and none may ignore them.
   settings <- parameters$requested
   unused <- c("`postprocessing`" = !is.null(settings$postprocessing),
-              "`tuning`" = !is.null(settings$tuning),
-              "`schema`" = !is.null(parameters$schema))
+              "`tuning`" = !is.null(settings$tuning))
   if (any(unused)) {
     stop("calibrated_workflow() does not use case weights yet with ", paste(names(unused)[unused], collapse = ", "),
          ". Fit without `add_case_weights()` and without the weight column.", call. = FALSE)

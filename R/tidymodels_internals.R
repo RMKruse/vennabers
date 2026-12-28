@@ -86,6 +86,16 @@
   !identical(removal_warnings(workflow), absent)
 }
 
+# The column of `data` that add_case_weights() names, or none. The selection is
+# stored as written and fails on data without the column.
+.case_weight_column <- function(workflow, data) {
+  if (!.has_case_weights(workflow)) return(character())
+  for (element in c("pre", "actions", "case_weights", "col")) {
+    workflow <- .upstream_element(workflow, element, "workflows", "a workflow with case weights")
+  }
+  tryCatch(names(tidyselect::eval_select(workflow, data)), error = function(e) character())
+}
+
 # The blueprint a recipe was added with; no extractor returns it before the fit.
 .recipe_blueprint <- function(workflow) {
   for (element in c("pre", "actions", "recipe", "blueprint")) {

@@ -63,7 +63,7 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
     if (!identical(mode, schema$mode)) stop("Base workflow mode must agree with `schema`.", call. = FALSE)
     pre <- workflows::extract_preprocessor(workflow)
     template <- if (inherits(pre, "recipe")) .recipe_template(pre)
-    if (!is.null(template)) .schema_encoded_data(template, schema, truth = TRUE)
+    if (!is.null(template)) .schema_encoded_data(template, schema, truth = TRUE, weights = .recipe_weight_column(workflow))
   }
   regression <- mode == "regression"
   if ((regression || classification == "binary") && explicit[["model_training"]]) {
@@ -92,13 +92,16 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
   selection <- if (!is.null(predictors)) predictors else if (!is.null(schema)) setdiff(unname(schema$columns), outcome) else quote(everything())
   selected_outcome <- rlang::expr(.integration_select_outcome(!!outcome, !!classification, !!mode, !!schema))
   # The stored call keeps its shape for every other base workflow.
-  selected_outcome$recipe_weights <- .recipe_weight_column(workflow)
+  recipe_weights <- .recipe_weight_column(workflow)
+  selected_outcome$recipe_weights <- recipe_weights
   carrier <- rlang::inject(workflows::add_variables(
     workflows::workflow(), outcomes = !!selected_outcome, predictors = !!selection,
     blueprint = hardhat::default_xy_blueprint(intercept = FALSE, allow_novel_levels = TRUE)))
   carrier <- workflows::add_model(carrier, spec)
-  # Check schema bindings before workflows::predict() discards input attributes.
-  if (!is.null(schema)) class(carrier) <- c("vennabers_workflow", class(carrier))
+  # The class checks schema bindings before workflows::predict() discards input
+  # attributes, and takes the weight column out where tune selects the outcome.
+  # Other specifications keep their stored shape.
+  if (!is.null(schema) || !is.null(recipe_weights)) class(carrier) <- c("vennabers_workflow", class(carrier))
   carrier
 }
 
@@ -212,8 +215,18 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
 
 #' @export
 predict.vennabers_workflow <- function(object, new_data, ...) {
-  .schema_encoded_data(new_data, workflows::extract_fit_engine(object)$schema)
+  schema <- workflows::extract_fit_engine(object)$schema
+  if (!is.null(schema)) .schema_encoded_data(new_data, schema, weights = .case_weight_column(object, new_data))
   NextMethod()
+}
+
+# At fit(), workflows takes the declared weight column out of the data before it
+# selects the outcome, so .integration_select_outcome() refuses one that is left.
+# tune selects the outcome in the complete data of a resample, before any fit.
+#' @exportS3Method tune::outcome_names
+outcome_names.vennabers_workflow <- function(x, data = NULL, ...) {
+  if (is.data.frame(data)) data[.case_weight_column(x, data)] <- NULL
+  NextMethod(data = data)
 }
 
 .integration_select_outcome <- function(outcome, classification, mode, schema = NULL, recipe_weights = NULL) {
