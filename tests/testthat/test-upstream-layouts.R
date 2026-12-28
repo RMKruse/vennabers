@@ -249,6 +249,28 @@ testthat::test_that("a changed parsnip registry is not taken for a foreign regis
   })
 })
 
+testthat::test_that("a changed parsnip registry stops the replacement of an earlier registration", {
+  skip_if_no_integration()
+  original <- parsnip::get_from_env
+  tables <- paste0("vennabers", c("_fit", "_encoding", "_predict"))
+  registered <- lapply(tables, original)
+  # As after an update in the same session: the entries differ from the known ones.
+  parsnip::set_env_val("vennabers_fit", registered[[1L]][-1L, ])
+  before <- lapply(tables, original)
+  for (table in tables) for (column in c("engine", "mode")) local({
+    testthat::local_mocked_bindings(get_from_env = function(items) {
+      if (identical(items, table)) rename_element(original(items), column) else original(items)
+    }, .package = "parsnip")
+    expect_layout_error(calibrated_workflow(layout_base(), "truth"), "parsnip", column)
+    # Nothing was removed before the error.
+    testthat::expect_identical(lapply(tables, original), before)
+  })
+  # With the known layout the registration is completed again.
+  testthat::expect_s3_class(calibrated_workflow(layout_base(), "truth"), "workflow")
+  testthat::expect_setequal(paste(parsnip::get_fit("vennabers")$engine, parsnip::get_fit("vennabers")$mode),
+    paste(registered[[1L]]$engine, registered[[1L]]$mode))
+})
+
 testthat::test_that("a changed parsnip translation stops the check of the GLM family", {
   skip_if_no_integration()
   original <- parsnip::translate

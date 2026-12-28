@@ -1,9 +1,10 @@
 # Public only as a parsnip engine entry point; use calibrated_workflow().
 #' @export
-fit_vennabers <- function(x, y, base_workflow, outcome, parameters, ...) {
+fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NULL, ...) {
   .validate_dots(...)
   if (inherits(parameters, "vennabers_adapter_callbacks")) return(.fit_model_adapter(x, y, parameters))
   raw <- .calibrated_fit_data(x, y, base_workflow, outcome, parameters)
+  .validate_case_weights(weights, base_workflow)
   settings <- parameters$requested
   if (!is.null(settings$seed)) .local_seed(settings$seed)
   counter <- NULL
