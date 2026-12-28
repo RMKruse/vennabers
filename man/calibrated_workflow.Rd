@@ -195,15 +195,20 @@ as without weights, and \code{print()} of the fit says so. It also counts the
 calibration rows with weight zero; pairwise training counts a row once in each
 class pair that calibrates with it. Prediction needs no weight column.
 
-With \code{postprocessing}, \code{tuning} or \code{schema}, a weighted
-\code{fit()} currently stops instead of ignoring the weights.
+With \code{postprocessing}, every base model learns with the weights of its rows
+B. The postprocessor counts every row of P once, like the calibrator, also a row
+with weight zero.
+
+With \code{tuning} or \code{schema}, a weighted \code{fit()} currently stops
+instead of ignoring the weights.
 
 Weights may be zero, but not negative, missing or infinite. Every class needs a
-row with positive weight in every base training set, also in every fold and
-class pair; regression needs one such row in each.
+row with positive weight in every base training set, also in every fold, class
+pair and postprocessing B; regression needs one such row in each.
 \code{hardhat::frequency_weights()} are an error, because calibration counts
 rows: expand the data to one row per observation. An engine that parsnip lists
-without case weights is an error too. All these errors come before the first fit.
+without case weights is an error too. All these errors come before the first fit,
+except for the B of a full model, which is drawn only after the other base fits.
 
 The weight column is never a predictor, also not with a formula such as
 \code{y ~ .}. A base recipe built from data with a weight column carries it in

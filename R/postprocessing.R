@@ -80,6 +80,7 @@
           label <- if (role == "analysis") "B" else "P"
           .validate_role_classes(local[[domain$outcome]][rows], label, domain$classes)
         }
+        .require_weighted_rows(Q[pair$analysis], paste0("B (", length(pair$analysis), " rows)"), domain)
         .validate_P_size(length(pair$assessment), post$method, k)
         pairs[[inner_id]] <- list(Q = Q, B = Q[pair$analysis], P = Q[pair$assessment],
           analysis = pair$analysis, assessment = pair$assessment)
@@ -160,7 +161,7 @@
     }
     if (!is.null(tuning_plan$counter)) tuning_plan$counter$n <- tuning_plan$counter$n + 1L
     if (method == "isotonic_numeric") {
-      base <- generics::fit(workflow, data[plan$B, , drop = FALSE])
+      base <- .fit_base_model(workflow, data[plan$B, , drop = FALSE], NULL, domain$weights[plan$B])
       prediction <- .base_numeric(base, data[plan$P, , drop = FALSE], context)
       usable <- .usable_P(prediction, data[plan$P, , drop = FALSE], domain, "isotonic_numeric")
       prediction <- prediction[usable]
@@ -174,7 +175,7 @@
       result <- .fit_sigmoid_workflow(workflow, data, plan, domain, settings$postprocessing$sigmoid_input, context)
     } else {
       result <- .fit_tailor_workflow(workflow, data[plan$B, , drop = FALSE],
-        data[plan$P, , drop = FALSE], domain, method, context)
+        data[plan$P, , drop = FALSE], domain, method, context, domain$weights[plan$B])
     }
     result
   }, warning = function(w) {
