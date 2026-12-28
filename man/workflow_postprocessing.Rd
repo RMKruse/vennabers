@@ -73,8 +73,8 @@ The three inputs differ in the scale on which the logistic mapping is learned:
 factor level from the complete public base workflow, unchanged. The mapping is
 logistic in the probability.
 \item \code{"probability_logit"} takes the same probability \eqn{p}, clips it to
-\eqn{[\epsilon, 1 - \epsilon]} with \code{.Machine$double.eps} as
-\eqn{\epsilon}, and uses its logit \eqn{\log(p / (1 - p))}. Probabilities of
+\eqn{[\epsilon, 1 - \epsilon]}{[eps, 1 - eps]} with \code{.Machine$double.eps} as
+\eqn{\epsilon}{eps}, and uses its logit \eqn{\log(p / (1 - p))}{log(p / (1 - p))}. Probabilities of
 exactly 0 and 1 are therefore valid and become about -36.04 and 36.04. It works
 for every workflow that \code{"probability"} accepts, including
 \code{\link{model_adapter}} callbacks. This input matches
