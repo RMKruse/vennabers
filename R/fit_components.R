@@ -105,7 +105,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
       function(p) as.character(utils::packageVersion(p)), ""))
   }
   if (identical(settings$model_training, "pairwise")) {
-    return(.fit_pairwise(base_workflow, raw, state, tuning_plan))
+    return(.fit_pairwise(base_workflow, raw, state, tuning_plan, weights))
   }
   domain <- list(data = raw, weights = weights, workflow = base_workflow, plan = settings$splits,
     schema = parameters$schema,
@@ -135,10 +135,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
     state$postprocessing <- component$postprocessing
   }
   # Only a weighted fit has this field.
-  if (!is.null(weights)) {
-    calibrated <- unlist(lapply(component$calibration, `[[`, "row"), use.names = FALSE)
-    state$case_weights <- list(zero_calibration_rows = sum(weights[calibrated] == 0))
-  }
+  if (!is.null(weights)) state$case_weights <- .case_weights_note(result$fitted, weights)
   if (!is.null(state$tuning)) {
     state$tuning$models <- component$model_selection
     state$tuning$sources <- component$sources
@@ -310,7 +307,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
   diagnostics <- NULL
   if (is.null(settings$postprocessing)) {
     selected <- .choose_model(domain$workflow, local, domain, settings, tuning_plan, role = "full", id)
-    model <- tryCatch(.fit_base_model(selected$workflow, local, tuning_plan$counter),
+    model <- tryCatch(.fit_base_model(selected$workflow, local, tuning_plan$counter, domain$weights),
       error = function(e) stop(.domain_label(domain, id), " base workflow training: ", conditionMessage(e), call. = FALSE))
     selection <- selected$diagnostics
   } else {

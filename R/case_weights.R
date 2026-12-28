@@ -22,11 +22,7 @@
   }
   # Some fits do not use the weights yet, and none may ignore them.
   settings <- parameters$requested
-  unused <- c("regression" = settings$mode == "regression",
-              "a multiclass outcome" = settings$mode != "regression" && settings$classification != "binary",
-              "`method = \"cross\"`" = settings$method == "cross",
-              "`prediction_model = \"full\"`" = identical(settings$prediction_model, "full"),
-              "`postprocessing`" = !is.null(settings$postprocessing),
+  unused <- c("`postprocessing`" = !is.null(settings$postprocessing),
               "`tuning`" = !is.null(settings$tuning),
               "`schema`" = !is.null(parameters$schema))
   if (any(unused)) {
@@ -59,18 +55,34 @@
        "or build the recipe from data without this column.", call. = FALSE)
 }
 
-# Every local training set is checked before the first fit.
+# Every local training set is checked before the first fit. A full model learns
+# on all of these rows and more, so it needs no check of its own.
 .require_weighted_classes <- function(folds, domain) {
-  if (is.null(domain$weights) || is.null(domain$classes)) return(invisible(NULL))
+  if (is.null(domain$weights)) return(invisible(NULL))
   for (id in names(folds)) {
     rows <- folds[[id]]$analysis
     counted <- domain$y[rows][domain$weights[rows] > 0]
+    if (!length(counted)) {
+      stop("The base training set of ", id, " has no row with a positive case weight.", call. = FALSE)
+    }
+    # Regression has no classes.
     absent <- domain$classes[tabulate(counted, nbins = length(domain$classes)) == 0L]
     if (length(absent)) {
       stop("The base training set of ", id, " has no row of class ", paste(sQuote(absent), collapse = ", "),
            " with a positive case weight.", call. = FALSE)
     }
   }
+}
+
+# What a weighted fit stores for print(). Like the stored calibration rows, a
+# row of the data counts once in every component that calibrates with it.
+.case_weights_note <- function(components, weights) {
+  zero <- vapply(components, function(part) {
+    rows <- unlist(lapply(part$calibration, `[[`, "row"), use.names = FALSE)
+    if (!is.null(part$pair_id)) rows <- part$rows[rows]
+    sum(weights[rows] == 0)
+  }, 1L)
+  list(zero_calibration_rows = sum(zero))
 }
 
 # A private copy of the base workflow and its training data with the weights as

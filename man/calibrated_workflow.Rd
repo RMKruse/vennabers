@@ -188,18 +188,19 @@ method.
 Declare case weights on the calibrated workflow, not on the base workflow:
 \code{calibrated_workflow(...) |> workflows::add_case_weights(w)}, where \code{w}
 is a \code{hardhat::importance_weights()} column of the fit data. They reach
-only the fit of the preprocessing and the base model, on the rows of the base
-training set. The Venn-Abers calibrator counts every calibration row once, the
-split is the same as without weights, and \code{print()} of the fit says so.
-Prediction needs no weight column.
+only the fits of the preprocessing and the base model: every fold, every class
+pair and the full model learn with the weights of their own training rows. The
+Venn-Abers calibrator counts every calibration row once, the split is the same
+as without weights, and \code{print()} of the fit says so. It also counts the
+calibration rows with weight zero; pairwise training counts a row once in each
+class pair that calibrates with it. Prediction needs no weight column.
 
-Currently only matched Inductive fits of a binary outcome use case weights.
-With \code{method = "cross"}, a multiclass or regression outcome,
-\code{prediction_model = "full"}, \code{postprocessing}, \code{tuning} or
-\code{schema}, a weighted \code{fit()} stops instead of ignoring them.
+With \code{postprocessing}, \code{tuning} or \code{schema}, a weighted
+\code{fit()} currently stops instead of ignoring the weights.
 
-Weights may be zero, but not negative, missing or infinite, and every class
-needs a row with positive weight in the base training set.
+Weights may be zero, but not negative, missing or infinite. Every class needs a
+row with positive weight in every base training set, also in every fold and
+class pair; regression needs one such row in each.
 \code{hardhat::frequency_weights()} are an error, because calibration counts
 rows: expand the data to one row per observation. An engine that parsnip lists
 without case weights is an error too. All these errors come before the first fit.
