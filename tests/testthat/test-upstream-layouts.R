@@ -257,6 +257,18 @@ testthat::test_that("a Venn-Abers step stops when tailor builds or reads its ste
     expect_layout_error(predict(rename_at(fitted, list("adjustments", 2L), element), data), "tailor", element)
   }
   expect_layout_error(predict(rename_at(fitted, list("columns"), "estimate"), data), "tailor", "estimate")
+
+  # The numeric step shares these readers; the last loop shows that it uses them.
+  numeric <- tibble::tibble(truth = sin(1:60), .pred = cos(1:60))
+  fit_numeric <- function(x) generics::fit(x, numeric, outcome = c(truth), estimate = c(.pred))
+  for (element in c("type", "adjustments", "columns", "ptype")) {
+    expect_layout_error(adjust_venn_abers_numeric(rename_element(tailor::tailor(), element)), "tailor", element)
+  }
+  expect_layout_error(adjust_venn_abers_numeric(rename_at(custom, list("adjustments", 1L), "outputs")), "tailor", "outputs")
+  step <- adjust_venn_abers_numeric(tailor::tailor())
+  expect_layout_error(fit_numeric(rename_at(step, list("adjustments", 1L), "arguments")), "tailor", "arguments")
+  expect_layout_error(predict(rename_at(fit_numeric(step), list("adjustments", 1L), "results"), numeric), "tailor", "results")
+  expect_layout_error(predict(rename_at(fit_numeric(step), list("columns"), "estimate"), numeric), "tailor", "estimate")
 })
 
 testthat::test_that("a changed parsnip registry is not taken for a foreign registration", {
