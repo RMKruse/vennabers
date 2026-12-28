@@ -7,6 +7,11 @@
   works in `workflows::add_tailor()` and in tune, and its values are identical
   to `venn_abers()` on the same predictions. It needs tailor, but not probably.
   `calibrate_workflow()` refuses a workflow that already contains the step.
+- `adjust_venn_abers_numeric()` does the same for the numeric predictions of a
+  regression, with the options `m` and `epsilon` of `venn_abers_regression()` and
+  identical values. It always adds the bounds as `.pred_va_lower` and
+  `.pred_va_upper`, which `augment()` and `collect_predictions()` return.
+  `tailor::adjust_numeric_range()` may follow it and leaves the bounds unchanged.
 - Sigmoid postprocessing accepts a third input,
   `sigmoid_input = "probability_logit"`. It gives the calibrator the logit of
   the base workflow's probability instead of the probability itself, for every

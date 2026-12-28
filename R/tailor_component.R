@@ -4,6 +4,10 @@
 
 .bound_columns <- c(lower = ".pred_va_lower", upper = ".pred_va_upper")
 
+# The class of each step and the function that adds it.
+.venn_abers_steps <- c(venn_abers_probability_calibration = "adjust_venn_abers_probability()",
+                       venn_abers_numeric_calibration = "adjust_venn_abers_numeric()")
+
 #' @export
 adjust_venn_abers_probability <- function(x, ..., method = "ovo", loss = "log", precision = NULL, bounds = FALSE) {
   .validate_dots(...)
@@ -18,7 +22,7 @@ adjust_venn_abers_probability <- function(x, ..., method = "ovo", loss = "log", 
     stop("adjust_venn_abers_probability() calibrates class probabilities, but the tailor already adjusts numeric predictions.",
          call. = FALSE)
   }
-  .refuse_second_calibration(layout$adjustments, 0L)
+  .refuse_second_calibration(layout$adjustments, "venn_abers_probability_calibration", 0L)
   if (any(vapply(layout$adjustments, .adjustment_output, "") == "class")) {
     stop("Add adjust_venn_abers_probability() before adjust_probability_threshold() and adjust_equivocal_zone(), ",
          "which act on its probabilities.", call. = FALSE)
@@ -35,7 +39,7 @@ adjust_venn_abers_probability <- function(x, ..., method = "ovo", loss = "log", 
 #' @exportS3Method generics::fit
 fit.venn_abers_probability_calibration <- function(object, data, tailor = NULL, ...) {
   # tailor adds a calibration behind this step without asking it.
-  .refuse_second_calibration(.tailor_layout(tailor)$adjustments, 1L)
+  .refuse_second_calibration(.tailor_layout(tailor)$adjustments, class(object)[1L], 1L)
   arguments <- .adjustment_arguments(object)
   columns <- .tailor_columns(tailor)
   truth <- data[[columns$outcome]]
@@ -62,11 +66,7 @@ fit.venn_abers_probability_calibration <- function(object, data, tailor = NULL, 
   # The event is the first level, as for the threshold and equivocal zone of tailor.
   calibrator <- if (binary) venn_abers(truth == classes[1L], unname(p[, 1L]), precision = arguments$precision) else
     venn_abers(truth, p, precision = arguments$precision, method = if (is.null(arguments$method)) "ovo" else arguments$method)
-  # predict() on a restored workflow finds the methods of tailor and vennabers
-  # only if both are loaded, and workflows loads neither. A function from a
-  # namespace is saved as a reference to it, so readRDS() loads the two.
-  .trained_adjustment(object, list(fit = calibrator, probabilities = probabilities,
-                                   namespaces = list(tailor::tailor, adjust_venn_abers_probability)))
+  .trained_adjustment(object, list(fit = calibrator, probabilities = probabilities, namespaces = .component_namespaces()))
 }
 
 #' @export
@@ -110,13 +110,87 @@ required_pkgs.venn_abers_probability_calibration <- function(x, ...) c("tailor",
 #' @exportS3Method generics::tunable
 tunable.venn_abers_probability_calibration <- function(x, ...) generics::tunable(tailor::tailor())
 
+#' @export
+adjust_venn_abers_numeric <- function(x, ..., m = 1, epsilon = NULL) {
+  .validate_dots(...)
+  .require_optional(.tailor_versions["tailor"], "adjust_venn_abers_numeric()")
+  if (!inherits(x, "tailor")) stop("`x` must be a tailor, as tailor::tailor() returns it.", call. = FALSE)
+  # As in venn_abers_regression(), an explicit option counts as given even when NULL.
+  given <- c(m = !missing(m), epsilon = !missing(epsilon))
+  .validate_moderation(m, epsilon, given)
+  layout <- .tailor_layout(x)
+  if (layout$type %in% c("binary", "multiclass")) {
+    stop("adjust_venn_abers_numeric() calibrates numeric predictions, but the tailor already adjusts class predictions.",
+         call. = FALSE)
+  }
+  .refuse_second_calibration(layout$adjustments, "venn_abers_numeric_calibration", 0L)
+  if (any(vapply(layout$adjustments, .adjustment_output, "") == "numeric")) {
+    stop("Add adjust_venn_abers_numeric() before adjust_numeric_range(), which limits its predictions.", call. = FALSE)
+  }
+  arguments <- list(m = if (given[["m"]]) m, epsilon = if (given[["epsilon"]]) epsilon)
+  step <- .new_adjustment("venn_abers_numeric_calibration", inputs = "numeric", outputs = "numeric", arguments = arguments)
+  .append_adjustment(x, step, "regression")
+}
+
+#' @exportS3Method generics::fit
+fit.venn_abers_numeric_calibration <- function(object, data, tailor = NULL, ...) {
+  .refuse_second_calibration(.tailor_layout(tailor)$adjustments, class(object)[1L], 1L)
+  arguments <- .adjustment_arguments(object)
+  columns <- .tailor_columns(tailor)
+  if (columns$estimate %in% .bound_columns) {
+    stop("adjust_venn_abers_numeric() adds the column `", columns$estimate, "`, which already holds the prediction; ",
+         "rename it.", call. = FALSE)
+  }
+  truth <- data[[columns$outcome]]
+  .validate_truth(truth, columns$outcome, mode = "regression")
+  prediction <- .validate_base_numeric(data[[columns$estimate]], .numeric_label)
+  usable <- .usable_rows(prediction, "Venn-Abers adjustment")
+  if (!all(usable)) .warn_dropped(which(!usable), length(usable))
+  calibrator <- .venn_abers_regression(truth[usable], prediction[usable], arguments$m, arguments$epsilon)
+  .trained_adjustment(object, list(fit = calibrator, namespaces = .component_namespaces()))
+}
+
+#' @export
+predict.venn_abers_numeric_calibration <- function(object, new_data, tailor, ...) {
+  estimate <- .tailor_columns(tailor)$estimate
+  prediction <- .validate_base_numeric(new_data[[estimate]], .numeric_label)
+  usable <- !.missing_rows(prediction)
+  # A row without a prediction stays without one.
+  values <- matrix(NA_real_, length(prediction), 3L, dimnames = list(NULL, c("prediction", names(.bound_columns))))
+  if (any(usable)) values[usable, ] <- as.matrix(stats::predict(.adjustment_fit(object), prediction[usable]))
+  new_data[[estimate]] <- unname(values[, "prediction"])
+  for (side in names(.bound_columns)) new_data[[.bound_columns[[side]]]] <- unname(values[, side])
+  new_data
+}
+
+#' @export
+print.venn_abers_numeric_calibration <- function(x, ...) {
+  message("* Calibrate numeric predictions with Venn-Abers (Inductive, unweighted).",
+          if (.adjustment_trained(x)) " [trained]")
+  invisible(x)
+}
+
+#' @exportS3Method generics::required_pkgs
+required_pkgs.venn_abers_numeric_calibration <- function(x, ...) c("tailor", "vennabers")
+
+#' @exportS3Method generics::tunable
+tunable.venn_abers_numeric_calibration <- function(x, ...) generics::tunable(tailor::tailor())
+
+.numeric_label <- "Venn-Abers adjustment base regression prediction"
+
+# predict() on a restored workflow finds the methods of tailor and vennabers
+# only if both are loaded, and workflows loads neither. A function from a
+# namespace is saved as a reference to it, so readRDS() loads the two.
+.component_namespaces <- function() list(tailor::tailor, adjust_venn_abers_probability)
+
 # All calibrations of a tailor learn on the same rows, so C would not be held
-# out for the second one. `allowed` counts the step that asks.
-.refuse_second_calibration <- function(adjustments, allowed) {
+# out for the second one. `kind` is the class of the step that asks, `allowed`
+# counts it.
+.refuse_second_calibration <- function(adjustments, kind, allowed) {
   kinds <- vapply(adjustments, function(step) class(step)[1L], "")
   # tailor recognizes calibrations by the same ending.
   if (sum(endsWith(kinds, "calibration")) <= allowed) return(invisible())
-  stop("A tailor with adjust_venn_abers_probability() cannot hold a second calibration: both would learn on the same rows. ",
+  stop("A tailor with ", .venn_abers_steps[[kind]], " cannot hold a second calibration: both would learn on the same rows. ",
        "To calibrate a postprocessed model, use calibrated_workflow(postprocessing = ), which holds out separate rows.",
        call. = FALSE)
 }

@@ -91,6 +91,7 @@ Large-Scale Post-Hoc Calibration Benchmark.
 \doi{10.48550/arXiv.2605.30188}
 }
 \seealso{
+\code{\link{adjust_venn_abers_numeric}} for numeric predictions,
 \code{\link{calibrated_workflow}} and \code{\link{calibrate_workflow}} for
 calibration outside a tailor, \code{\link{venn_abers}} for the calibrator itself,
 and \code{vignette("method", package = "vennabers")} for the theory.
