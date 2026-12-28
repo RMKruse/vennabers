@@ -159,6 +159,20 @@ testthat::test_that("the weight column is found however add_case_weights() selec
   }
 })
 
+testthat::test_that("a variable with the name of the weight column does not stand in for it", {
+  skip_if_no_integration()
+  withr::local_options(lifecycle_verbosity = "warning")
+  case <- weighted_schema_case()
+  # tidyselect would read a name that is no column as this variable, here as positions.
+  w <- c(1, 2, 3, 4)
+  fitted <- fit_quietly(workflows::add_case_weights(case$unweighted, w), case$data)
+  testthat::expect_no_warning(predict(fitted, case$plain, type = "prob"))
+  testthat::expect_no_warning(predict(fitted, case$data, type = "prob"))
+  extra <- case$plain
+  extra$v <- 1:90
+  expect_error_text(predict(fitted, extra, type = "prob"), "New data must contain the schema's encoded predictor columns")
+})
+
 testthat::test_that("every other extra column is still an error", {
   skip_if_no_integration("tune")
   case <- weighted_schema_case()
