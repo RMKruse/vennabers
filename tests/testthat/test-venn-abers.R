@@ -12,7 +12,7 @@ invalid_probabilities <- list(
 testthat::test_that("the namespace exports exactly the documented functions", {
   stopifnot(identical(
     sort(getNamespaceExports("vennabers")),
-    sort(c("adjust_venn_abers_probability", "adjust_venn_abers_numeric", "venn_abers", "venn_abers_regression", "cross_venn_abers_regression",
+    sort(c("adjust_venn_abers_probability", "adjust_venn_abers_numeric", "cal_estimate_venn_abers", "venn_abers", "venn_abers_regression", "cross_venn_abers_regression",
            "cross_venn_abers", "brier_score", "log_loss", "calibration_plot",
            "corp_plot", "corp_decomposition_plot", "regression_plot",
            "venn_abers_schema", "venn_abers_encode", "venn_abers_decode", "venn_abers_one_hot",

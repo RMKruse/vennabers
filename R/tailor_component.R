@@ -2,8 +2,6 @@
 # outcome, never the model: it is Inductive, and its calibration set C is the
 # `data_calibration` of a workflow fit or the rows tune holds back.
 
-.bound_columns <- c(lower = ".pred_va_lower", upper = ".pred_va_upper")
-
 # The class of each step and the function that adds it.
 .venn_abers_steps <- c(venn_abers_probability_calibration = "adjust_venn_abers_probability()",
                        venn_abers_numeric_calibration = "adjust_venn_abers_numeric()")
@@ -40,57 +38,21 @@ adjust_venn_abers_probability <- function(x, ..., method = "ovo", loss = "log", 
 fit.venn_abers_probability_calibration <- function(object, data, tailor = NULL, ...) {
   # tailor adds a calibration behind this step without asking it.
   .refuse_second_calibration(.tailor_layout(tailor)$adjustments, class(object)[1L], 1L)
-  arguments <- .adjustment_arguments(object)
   columns <- .tailor_columns(tailor)
-  truth <- data[[columns$outcome]]
-  classes <- .validate_truth(truth, columns$outcome, "multiclass", "classification")
-  binary <- length(classes) == 2L
-  if (binary && !is.null(arguments$method)) {
-    stop("`method` requires an outcome with at least three classes; ", sQuote(columns$outcome), " has two.", call. = FALSE)
-  }
-  if (!binary && arguments$bounds) {
-    stop("`bounds = TRUE` requires a binary outcome; ", sQuote(columns$outcome), " has ", length(classes), " classes.",
-         call. = FALSE)
-  }
-  probabilities <- .component_columns(columns$probabilities, classes)
-  taken <- intersect(probabilities, .bound_columns)
-  if (arguments$bounds && length(taken)) {
-    stop("`bounds = TRUE` adds the column `", taken[1L], "`, which already holds the probability of a class; ",
-         "rename the class.", call. = FALSE)
-  }
-  p <- .component_input(data, probabilities)
-  usable <- .usable_rows(p, "Venn-Abers adjustment")
-  if (!all(usable)) .warn_dropped(which(!usable), length(usable))
-  truth <- truth[usable]
-  p <- p[usable, , drop = FALSE]
-  # The event is the first level, as for the threshold and equivocal zone of tailor.
-  calibrator <- if (binary) venn_abers(truth == classes[1L], unname(p[, 1L]), precision = arguments$precision) else
-    venn_abers(truth, p, precision = arguments$precision, method = if (is.null(arguments$method)) "ovo" else arguments$method)
-  .trained_adjustment(object, list(fit = calibrator, probabilities = probabilities, namespaces = .component_namespaces()))
+  classes <- .validate_truth(data[[columns$outcome]], columns$outcome, "multiclass", "classification")
+  probabilities <- .named_class_columns(columns$probabilities, classes)
+  if (is.null(probabilities)) .stop_class_columns(columns$probabilities, classes)
+  calibrator <- .learn_probabilities(data, columns$outcome, probabilities, .adjustment_arguments(object))
+  .trained_adjustment(object, list(fit = calibrator, probabilities = probabilities,
+                                   namespaces = .component_namespaces(tailor::tailor)))
 }
 
 #' @export
 predict.venn_abers_probability_calibration <- function(object, new_data, tailor, ...) {
-  arguments <- .adjustment_arguments(object)
   probabilities <- .adjustment_results(object)$probabilities
-  classes <- names(probabilities)
-  binary <- length(classes) == 2L
-  p <- .component_input(new_data, probabilities)
-  usable <- !.missing_rows(p)
-  # A row without a prediction stays without one.
-  decision <- rep(NA_integer_, nrow(p))
-  sides <- matrix(NA_real_, nrow(p), 2L, dimnames = list(NULL, names(.bound_columns)))
-  if (any(usable)) {
-    input <- p[usable, , drop = FALSE]
-    values <- stats::predict(.adjustment_fit(object), if (binary) unname(input[, 1L]) else input, loss = arguments$loss)
-    p[usable, ] <- if (binary) cbind(values$probability, 1 - values$probability) else values
-    if (arguments$bounds) sides[usable, ] <- cbind(values$lower, values$upper)
-    decision[usable] <- as.integer(.class_decision(p[usable, , drop = FALSE], classes, if (binary) classes[1L]))
-  }
-  for (j in seq_along(classes)) new_data[[probabilities[[j]]]] <- unname(p[, j])
-  if (arguments$bounds) for (side in names(.bound_columns)) new_data[[.bound_columns[[side]]]] <- unname(sides[, side])
+  new_data <- .calibrate_probabilities(new_data, .adjustment_fit(object), probabilities, .adjustment_arguments(object))
   estimate <- .tailor_columns(tailor)$estimate
-  new_data[[estimate]] <- factor(classes[decision], levels = classes, ordered = is.ordered(new_data[[estimate]]))
+  new_data[[estimate]] <- .decide_class(new_data, probabilities, ordered = is.ordered(new_data[[estimate]]))
   new_data
 }
 
@@ -135,32 +97,15 @@ adjust_venn_abers_numeric <- function(x, ..., m = 1, epsilon = NULL) {
 #' @exportS3Method generics::fit
 fit.venn_abers_numeric_calibration <- function(object, data, tailor = NULL, ...) {
   .refuse_second_calibration(.tailor_layout(tailor)$adjustments, class(object)[1L], 1L)
-  arguments <- .adjustment_arguments(object)
   columns <- .tailor_columns(tailor)
-  if (columns$estimate %in% .bound_columns) {
-    stop("adjust_venn_abers_numeric() adds the column `", columns$estimate, "`, which already holds the prediction; ",
-         "rename it.", call. = FALSE)
-  }
-  truth <- data[[columns$outcome]]
-  .validate_truth(truth, columns$outcome, mode = "regression")
-  prediction <- .validate_base_numeric(data[[columns$estimate]], .numeric_label)
-  usable <- .usable_rows(prediction, "Venn-Abers adjustment")
-  if (!all(usable)) .warn_dropped(which(!usable), length(usable))
-  calibrator <- .venn_abers_regression(truth[usable], prediction[usable], arguments$m, arguments$epsilon)
-  .trained_adjustment(object, list(fit = calibrator, namespaces = .component_namespaces()))
+  .validate_truth(data[[columns$outcome]], columns$outcome, mode = "regression")
+  calibrator <- .learn_numbers(data, columns$outcome, columns$estimate, .adjustment_arguments(object))
+  .trained_adjustment(object, list(fit = calibrator, namespaces = .component_namespaces(tailor::tailor)))
 }
 
 #' @export
 predict.venn_abers_numeric_calibration <- function(object, new_data, tailor, ...) {
-  estimate <- .tailor_columns(tailor)$estimate
-  prediction <- .validate_base_numeric(new_data[[estimate]], .numeric_label)
-  usable <- !.missing_rows(prediction)
-  # A row without a prediction stays without one.
-  values <- matrix(NA_real_, length(prediction), 3L, dimnames = list(NULL, c("prediction", names(.bound_columns))))
-  if (any(usable)) values[usable, ] <- as.matrix(stats::predict(.adjustment_fit(object), prediction[usable]))
-  new_data[[estimate]] <- unname(values[, "prediction"])
-  for (side in names(.bound_columns)) new_data[[.bound_columns[[side]]]] <- unname(values[, side])
-  new_data
+  .calibrate_numbers(new_data, .adjustment_fit(object), .tailor_columns(tailor)$estimate)
 }
 
 #' @export
@@ -176,13 +121,6 @@ required_pkgs.venn_abers_numeric_calibration <- function(x, ...) c("tailor", "ve
 #' @exportS3Method generics::tunable
 tunable.venn_abers_numeric_calibration <- function(x, ...) generics::tunable(tailor::tailor())
 
-.numeric_label <- "Venn-Abers adjustment base regression prediction"
-
-# predict() on a restored workflow finds the methods of tailor and vennabers
-# only if both are loaded, and workflows loads neither. A function from a
-# namespace is saved as a reference to it, so readRDS() loads the two.
-.component_namespaces <- function() list(tailor::tailor, adjust_venn_abers_probability)
-
 # All calibrations of a tailor learn on the same rows, so C would not be held
 # out for the second one. `kind` is the class of the step that asks, `allowed`
 # counts it.
@@ -193,24 +131,4 @@ tunable.venn_abers_numeric_calibration <- function(x, ...) generics::tunable(tai
   stop("A tailor with ", .venn_abers_steps[[kind]], " cannot hold a second calibration: both would learn on the same rows. ",
        "To calibrate a postprocessed model, use calibrated_workflow(postprocessing = ), which holds out separate rows.",
        call. = FALSE)
-}
-
-# The probability column of each class. parsnip and tune name them
-# `.pred_<class>`; a data frame of predictions may use the class alone.
-.component_columns <- function(given, classes) {
-  expected <- paste0(".pred_", classes)
-  for (columns in list(expected, classes)) if (setequal(given, columns)) return(stats::setNames(columns, classes))
-  stop("The Venn-Abers adjustment needs one probability column per class, ", paste(sQuote(expected), collapse = ", "),
-       "; received ", if (length(given)) paste(sQuote(given), collapse = ", ") else "none", ".", call. = FALSE)
-}
-
-# One column per class; a row without a complete prediction is NA throughout.
-.component_input <- function(data, columns) {
-  classes <- names(columns)
-  p <- as.data.frame(data)[columns]
-  names(p) <- paste0(".pred_", classes)
-  p <- as.matrix(.validate_base_probabilities(p, nrow(p), classes, "Venn-Abers adjustment"))
-  storage.mode(p) <- "double"
-  dimnames(p) <- list(NULL, classes)
-  p
 }

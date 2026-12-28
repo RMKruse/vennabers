@@ -56,6 +56,7 @@ reference:
   - calibrate_workflow
   - adjust_venn_abers_probability
   - adjust_venn_abers_numeric
+  - cal_estimate_venn_abers
   - model_adapter
   - local_calibration_splits
   - venn_abers_schema

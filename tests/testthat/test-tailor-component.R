@@ -2,26 +2,10 @@
 # values come from venn_abers() on the same predictions; a tailor hands its
 # steps the calibration set C.
 
-# Predictions as parsnip names them, with ties and with rows at 0 and 1.
-component_predictions <- function(classes, n = 90L) {
-  raw <- vapply(seq_along(classes), function(j) round(exp(sin(seq_len(n) * (j + .3)) + cos(j * seq_len(n) / 7)), 1), numeric(n))
-  raw[1:3, ] <- diag(length(classes))[rep_len(seq_along(classes), 3L), ]
-  p <- raw / rowSums(raw)
-  truth <- classes[1L + (seq_len(n) * 7L + (p[, 1L] < .4)) %% length(classes)]
-  data <- data.frame(truth = factor(truth, levels = classes),
-    .pred_class = factor(classes[max.col(p, "first")], levels = classes), p)
-  names(data)[-(1:2)] <- paste0(".pred_", classes)
-  tibble::as_tibble(data)
-}
 fit_component <- function(adjusted, data) {
   classes <- levels(data$truth)
   generics::fit(adjusted, data, outcome = c(truth), estimate = c(.pred_class),
     probabilities = tidyselect::all_of(paste0(".pred_", classes)))
-}
-class_matrix <- function(data, classes) {
-  p <- as.matrix(as.data.frame(data)[paste0(".pred_", classes)])
-  dimnames(p) <- list(NULL, classes)
-  p
 }
 
 testthat::test_that("a binary step returns the values of venn_abers() for every loss and precision", {

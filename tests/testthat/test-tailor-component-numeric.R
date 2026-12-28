@@ -2,11 +2,6 @@
 # values come from venn_abers_regression() on the same predictions; a tailor
 # hands its steps the calibration set C.
 
-# Tied, negative and positive predictions, and outcomes beyond their range.
-numeric_predictions <- function(n = 90L) {
-  prediction <- round(3 * sin(seq_len(n) * 1.3) + cos(seq_len(n) / 7), 1)
-  tibble::tibble(truth = prediction^2 / 2 + prediction + 2 * sin(seq_len(n) * 7.7), .pred = prediction)
-}
 fit_numeric_step <- function(adjusted, data) {
   generics::fit(adjusted, data, outcome = c(truth), estimate = c(.pred))
 }

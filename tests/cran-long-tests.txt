@@ -47,6 +47,7 @@ test-postprocessing-bayes-processes.R
 test-postprocessing-bayes.R
 test-postprocessing-grid-processes.R
 test-postprocessing-grid.R
+test-probably-component-processes.R
 test-reference-splits.R
 test-registration-processes.R
 test-regression-bayes.R

@@ -18,6 +18,31 @@ probability_matrix <- function(model, data, classes = NULL) {
   p
 }
 
+# Class predictions as parsnip names them, with ties and with rows at 0 and 1,
+# and an outcome that depends on them. For the components of tailor and probably.
+component_predictions <- function(classes, n = 90L) {
+  raw <- vapply(seq_along(classes), function(j) round(exp(sin(seq_len(n) * (j + .3)) + cos(j * seq_len(n) / 7)), 1), numeric(n))
+  raw[1:3, ] <- diag(length(classes))[rep_len(seq_along(classes), 3L), ]
+  p <- raw / rowSums(raw)
+  truth <- classes[1L + (seq_len(n) * 7L + (p[, 1L] < .4)) %% length(classes)]
+  data <- data.frame(truth = factor(truth, levels = classes),
+    .pred_class = factor(classes[max.col(p, "first")], levels = classes), p)
+  names(data)[-(1:2)] <- paste0(".pred_", classes)
+  tibble::as_tibble(data)
+}
+# The probability columns of a data frame of predictions as a matrix for venn_abers().
+class_matrix <- function(data, classes) {
+  p <- as.matrix(as.data.frame(data)[paste0(".pred_", classes)])
+  dimnames(p) <- list(NULL, classes)
+  p
+}
+
+# Tied, negative and positive numeric predictions, and outcomes beyond their range.
+numeric_predictions <- function(n = 90L) {
+  prediction <- round(3 * sin(seq_len(n) * 1.3) + cos(seq_len(n) / 7), 1)
+  tibble::tibble(truth = prediction^2 / 2 + prediction + 2 * sin(seq_len(n) * 7.7), .pred = prediction)
+}
+
 # One-vs-one coupling written down independently of the package. Column j of
 # `q` is the probability of the second class of pair j.
 couple_reference <- function(q, classes) {

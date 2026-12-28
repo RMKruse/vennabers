@@ -74,6 +74,7 @@ was saved with \code{saveRDS()} predicts in a new session in which only
 }
 \seealso{
 \code{\link{adjust_venn_abers_probability}} for class probabilities,
+\code{\link{cal_estimate_venn_abers}} for the same calibration in \pkg{probably},
 \code{\link{calibrated_workflow}} and \code{\link{calibrate_workflow}} for
 calibration outside a tailor, \code{\link{venn_abers_regression}} for the
 calibrator itself, and \code{vignette("method", package = "vennabers")} for the
