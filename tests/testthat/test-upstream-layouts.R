@@ -232,6 +232,33 @@ testthat::test_that("a frozen Tailor with a changed layout does not hide its adj
   expect_layout_error(calibrate_workflow(renamed, data[61:120, ], "truth"), "tailor", "adjustments")
 })
 
+testthat::test_that("a Venn-Abers step stops when tailor builds or reads its steps differently", {
+  skip_if_no_integration("tailor")
+  p <- stats::plogis(sin(1:60))
+  data <- tibble::tibble(truth = factor(rep(c("a", "b", "b"), 20)), .pred_class = truth, .pred_a = p, .pred_b = 1 - p)
+  fit_step <- function(x) generics::fit(x, data, outcome = c(truth), estimate = c(.pred_class), probabilities = c(.pred_a, .pred_b))
+  for (element in c("type", "adjustments", "columns", "ptype")) {
+    expect_layout_error(adjust_venn_abers_probability(rename_element(tailor::tailor(), element)), "tailor", element)
+  }
+  custom <- tailor::adjust_predictions_custom(tailor::tailor(), .pred_a = .pred_a)
+  expect_layout_error(adjust_venn_abers_probability(rename_at(custom, list("adjustments", 1L), "outputs")), "tailor", "outputs")
+  # Without this check, a renamed `requires_fit` would let workflows skip C.
+  original <- tailor::adjust_predictions_custom
+  for (element in c("inputs", "outputs", "arguments", "results", "trained", "requires_fit")) local({
+    testthat::local_mocked_bindings(adjust_predictions_custom = function(...) {
+      rename_at(original(...), list("adjustments", 1L), element)
+    }, .package = "tailor")
+    expect_layout_error(adjust_venn_abers_probability(tailor::tailor()), "tailor", element)
+  })
+  added <- adjust_venn_abers_probability(custom)
+  expect_layout_error(fit_step(rename_at(added, list("adjustments", 2L), "arguments")), "tailor", "arguments")
+  fitted <- fit_step(added)
+  for (element in c("arguments", "results")) {
+    expect_layout_error(predict(rename_at(fitted, list("adjustments", 2L), element), data), "tailor", element)
+  }
+  expect_layout_error(predict(rename_at(fitted, list("columns"), "estimate"), data), "tailor", "estimate")
+})
+
 testthat::test_that("a changed parsnip registry is not taken for a foreign registration", {
   skip_if_no_integration()
   original <- parsnip::get_fit

@@ -1,5 +1,13 @@
 # vennabers (development version)
 
+## New features
+
+- `adjust_venn_abers_probability()` calibrates class probabilities as a step of
+  a tailor, for binary and multiclass outcomes (one-vs-one and one-vs-rest). It
+  works in `workflows::add_tailor()` and in tune, and its values are identical
+  to `venn_abers()` on the same predictions. It needs tailor, but not probably.
+  `calibrate_workflow()` refuses a workflow that already contains the step.
+
 ## Fewer errors
 
 - A `calibrate_workflow()` fit whose workflow contains a Tailor postprocessor
@@ -27,7 +35,7 @@
   frozen workflow could have lost a Tailor threshold that
   `calibrate_workflow()` refuses, or report metrics could have vanished.
 - `calibrated_workflow()` no longer depends on the wording of a warning of
-  workflows to recognise a base workflow without case weights.
+  workflows to recognize a base workflow without case weights.
 
 # vennabers 1.1.0
 

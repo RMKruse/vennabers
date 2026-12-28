@@ -134,6 +134,10 @@ calibrate_workflow <- function(fitted_workflow, data_calibration, outcome, ...,
 # the score Venn-Abers calibrates and are kept; every other adjustment is refused.
 .frozen_tailor_adjustments <- function(post) {
   kinds <- vapply(.tailor_layout(post)$adjustments, function(step) class(step)[1L], "")
+  if ("venn_abers_probability_calibration" %in% kinds) {
+    stop("Frozen workflow is already Venn-Abers calibrated: its postprocessor contains adjust_venn_abers_probability(). ",
+         "Use its predictions as they are, or fit the workflow without this step before calibrate_workflow().", call. = FALSE)
+  }
   refused <- unique(kinds[!kinds %in% c("probability_calibration", "numeric_calibration")])
   if (!length(refused)) return(invisible())
   known <- c(probability_threshold = "adjust_probability_threshold()",

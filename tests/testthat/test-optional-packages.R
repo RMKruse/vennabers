@@ -101,6 +101,29 @@ testthat::test_that("a frozen workflow with a Tailor names a missing tailor; one
   testthat::expect_identical(nrow(predict(frozen_plain, new)), 3L)
 })
 
+testthat::test_that("adjust_venn_abers_probability() needs tailor and works without probably", {
+  skip_if_no_integration("tailor")
+  data <- tibble::tibble(truth = factor(rep(c("yes", "no"), 20)), .pred_class = truth,
+                         .pred_no = stats::plogis(sin(1:40)), .pred_yes = 1 - .pred_no)
+  original <- base::requireNamespace
+  without <- function(absent) testthat::local_mocked_bindings(requireNamespace = function(package, ...) {
+    !identical(package, absent) && original(package, ...)
+  }, .package = "base", .env = parent.frame())
+  local({
+    without("probably")
+    fitted <- generics::fit(adjust_venn_abers_probability(tailor::tailor()), data, outcome = c(truth),
+      estimate = c(.pred_class), probabilities = c(.pred_no, .pred_yes))
+    testthat::expect_identical(nrow(predict(fitted, data)), 40L)
+  })
+  expected <- paste0("adjust_venn_abers_probability() requires optional package ", sQuote("tailor"), " >= ", declared_minimum("tailor"))
+  local({
+    without("tailor")
+    testthat::expect_error(adjust_venn_abers_probability(NULL), expected, fixed = TRUE)
+  })
+  local_outdated("tailor")
+  testthat::expect_error(adjust_venn_abers_probability(tailor::tailor()), expected, fixed = TRUE)
+})
+
 testthat::test_that("skip_if_no_integration() skips below a declared minimum and runs otherwise", {
   for (pkg in c(integration, "tune", "dials", "yardstick", "tailor")) testthat::skip_if_not_installed(pkg, declared_minimum(pkg))
   # In the full environment the shared test guard must not skip.
@@ -128,14 +151,16 @@ testthat::test_that("test guards skip missing and outdated packages by their DES
 # The core CI job installs rlang and withr as dependencies of its check tools,
 # so running the core there cannot show that it needs them. This walk of the
 # call graph can: from `roots` it lists the functions with `pkg::name` of an
-# optional package before a top-level call to .integration_packages(). A guard
+# optional package before a top-level call to .integration_packages(), or to
+# .require_optional() for an entry point that needs fewer packages. A guard
 # inside a condition does not count. Names in strings, as in
 # getFromNamespace(), stay unseen.
 unguarded_optional <- function(functions, roots) {
   base <- tools::standard_package_names()$base
   guarded_code <- function(f) {
     statements <- if (is.call(body(f)) && identical(body(f)[[1L]], quote(`{`))) as.list(body(f))[-1L] else list(body(f))
-    guard <- match(TRUE, vapply(statements, identical, logical(1), quote(.integration_packages())))
+    guard <- match(TRUE, vapply(statements, function(statement) identical(statement, quote(.integration_packages())) ||
+      is.call(statement) && identical(statement[[1L]], quote(.require_optional)), logical(1)))
     as.call(c(quote(`{`), unname(as.list(formals(f))), if (is.na(guard)) statements else statements[seq_len(guard - 1L)]))
   }
   # Packages in `pkg::name` and `pkg:::name`, and the methods behind UseMethod().
@@ -173,6 +198,7 @@ testthat::test_that("unguarded_optional() finds direct, indirect, early and cond
     early = function(x) { rlang::sym(x); .integration_packages(); tune::tune() },
     conditional = function(x) { if (x) .integration_packages(); rlang::sym(x) },
     guarded = function(x) { .integration_packages(); helper(x) },
+    guarded_by_name = function(x) { .require_optional(c(withr = "3.0.3"), "guarded_by_name()"); helper(x) },
     dispatch = function(x) UseMethod("dispatch"),
     dispatch.thing = function(x) rlang::sym(x),
     base = function(x, ...) stats::median(x[, 1L], ...))
@@ -183,7 +209,7 @@ testthat::test_that("unguarded_optional() finds direct, indirect, early and cond
   testthat::expect_identical(found("early"), c(early = "rlang"))
   testthat::expect_identical(found("conditional"), c(conditional = "rlang"))
   testthat::expect_identical(found("dispatch"), c(dispatch.thing = "rlang"))
-  testthat::expect_identical(found(c("guarded", "base")), character())
+  testthat::expect_identical(found(c("guarded", "guarded_by_name", "base")), character())
 })
 
 testthat::test_that("the core names no optional package without a guard", {
