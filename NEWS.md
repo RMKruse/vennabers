@@ -13,14 +13,16 @@
   `.pred_va_upper`, which `augment()` and `collect_predictions()` return.
   `tailor::adjust_numeric_range()` may follow it and leaves the bounds unchanged.
 - `calibrated_workflow() |> workflows::add_case_weights()` accepts
-  `hardhat::importance_weights()` for matched Inductive fits of a binary
-  outcome. The weights reach only the fit of the preprocessing and the base
-  model. The split stays the same and the Venn-Abers calibrator counts every
-  row once, which `print()` states. Weights may be zero, but every class needs
-  a row with positive weight in the base training set. A base recipe built from
-  data with a weight column works if the calibrated workflow names the same
-  column. `frequency_weights()`, engines without weight support and all other
-  kinds of fit stop with an error.
+  `hardhat::importance_weights()`, for Inductive and Cross fits of binary,
+  multiclass and regression outcomes, with pairwise training and with
+  `prediction_model = "full"`. The weights reach only the fits of the
+  preprocessing and the base model, each with the weights of its own rows. The
+  split stays the same and the Venn-Abers calibrator counts every row once,
+  which `print()` states. Weights may be zero, but every class needs a row with
+  positive weight in every base training set. A base recipe built from data with
+  a weight column works if the calibrated workflow names the same column.
+  `frequency_weights()`, engines without weight support, and weights together
+  with `postprocessing`, `tuning` or `schema` stop with an error.
 - Sigmoid postprocessing accepts a third input,
   `sigmoid_input = "probability_logit"`. It gives the calibrator the logit of
   the base workflow's probability instead of the probability itself, for every
