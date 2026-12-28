@@ -1,8 +1,10 @@
 # Case weights are declared on the outer workflow and reach only the fits of
 # preprocessing and base model (ADR 0005). `weights` holds one plain number per
 # development row, or is NULL. parsnip strips the class: importance weights
-# arrive as doubles and frequency weights as integers.
-.validate_case_weights <- function(weights, base_workflow) {
+# arrive as doubles and frequency weights as integers. They stay a vector beside
+# the rows and are cut like them; only .fit_base_model() makes them a column.
+.validate_case_weights <- function(weights, base_workflow, columns, parameters) {
+  .require_recipe_weights(.recipe_weight_column(base_workflow), columns, declared = !is.null(weights))
   if (is.null(weights)) return(invisible(NULL))
   if (is.integer(weights)) {
     stop("`frequency_weights()` are not supported: calibration counts every row once, whatever its weight. ",
@@ -18,7 +20,72 @@
     stop("Engine ", sQuote(spec$engine), " of ", class(spec)[1L], "() does not support case weights. ",
          "Choose another engine, or fit without the weights.", call. = FALSE)
   }
-  # No fit uses the weights yet, and none may ignore them.
-  stop("calibrated_workflow() does not use case weights yet. Fit without `add_case_weights()` ",
-       "and without the weight column.", call. = FALSE)
+  # Some fits do not use the weights yet, and none may ignore them.
+  settings <- parameters$requested
+  unused <- c("regression" = settings$mode == "regression",
+              "a multiclass outcome" = settings$mode != "regression" && settings$classification != "binary",
+              "`method = \"cross\"`" = settings$method == "cross",
+              "`prediction_model = \"full\"`" = identical(settings$prediction_model, "full"),
+              "`postprocessing`" = !is.null(settings$postprocessing),
+              "`tuning`" = !is.null(settings$tuning),
+              "`schema`" = !is.null(parameters$schema))
+  if (any(unused)) {
+    stop("calibrated_workflow() does not use case weights yet with ", paste(names(unused)[unused], collapse = ", "),
+         ". Fit without `add_case_weights()` and without the weight column.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# The column a base recipe knows as its case weights, or NULL. recipes assigns
+# the role by itself and allows one such column.
+.recipe_weight_column <- function(workflow) {
+  pre <- workflows::extract_preprocessor(workflow)
+  if (!inherits(pre, "recipe")) return(NULL)
+  variables <- .recipe_variables(pre)
+  column <- variables$variable[variables$role %in% "case_weights"]
+  if (length(column)) column
+}
+
+# The outer workflow must name the weight column of the base recipe. The engine
+# receives only the weights, not the name of their column. But workflows takes
+# the named column out of the data before it selects outcome and predictors, so
+# a recipe column still among `columns` is not the named one. A recipe column
+# that the data do not have at all cannot be told from the named one; the
+# declared weights then take its place.
+.require_recipe_weights <- function(column, columns, declared = TRUE) {
+  if (is.null(column) || declared && !column %in% columns) return(invisible(NULL))
+  stop("The base recipe carries the case-weight column ", sQuote(column),
+       ", but the calibrated workflow does not name it. Add it there with `workflows::add_case_weights()`, ",
+       "or build the recipe from data without this column.", call. = FALSE)
+}
+
+# Every local training set is checked before the first fit.
+.require_weighted_classes <- function(folds, domain) {
+  if (is.null(domain$weights) || is.null(domain$classes)) return(invisible(NULL))
+  for (id in names(folds)) {
+    rows <- folds[[id]]$analysis
+    counted <- domain$y[rows][domain$weights[rows] > 0]
+    absent <- domain$classes[tabulate(counted, nbins = length(domain$classes)) == 0L]
+    if (length(absent)) {
+      stop("The base training set of ", id, " has no row of class ", paste(sQuote(absent), collapse = ", "),
+           " with a positive case weight.", call. = FALSE)
+    }
+  }
+}
+
+# A private copy of the base workflow and its training data with the weights as
+# a column. workflows takes the column out before a formula or a variable
+# selection sees it. A recipe has to know the column, in its own role.
+.with_case_weights <- function(workflow, data, weights) {
+  column <- .recipe_weight_column(workflow)
+  if (is.null(column)) {
+    column <- utils::tail(make.unique(c(names(data), "..case_weights")), 1L)
+    pre <- workflows::extract_preprocessor(workflow)
+    if (inherits(pre, "recipe")) {
+      workflow <- workflows::update_recipe(workflow, .recipe_with_weights(pre, column),
+                                           blueprint = .recipe_blueprint(workflow))
+    }
+  }
+  data[[column]] <- hardhat::importance_weights(weights)
+  list(workflow = rlang::inject(workflows::add_case_weights(workflow, !!column)), data = data)
 }

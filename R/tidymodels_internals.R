@@ -126,6 +126,23 @@
   recipe
 }
 
+# recipes adds no variable to an existing recipe. The row for a weight column is
+# therefore taken from a recipe that has only this column.
+.recipe_with_weights <- function(recipe, column) {
+  weights <- hardhat::importance_weights(rep(1, nrow(.recipe_template(recipe))))
+  row <- .recipe_variables(recipes::recipe(tibble::tibble(!!column := hardhat::importance_weights(1))))
+  if (!identical(row$role, "case_weights")) .layout_error("recipes", "a recipe of a weight column", "case_weights", " role")
+  for (table in c("var_info", "term_info")) {
+    recipe[[table]] <- rbind(.upstream_element(recipe, table, "recipes", "a recipe"), row)
+  }
+  recipe$template[[column]] <- weights
+  # As in .recipe_with_outcome(): recipes saved before recipes 1.1.0 have no ptype.
+  if (!is.null(recipe$ptype)) recipe$ptype[[column]] <- weights[0L]
+  ptype <- recipes::recipes_ptype(recipe)
+  if (!is.null(ptype) && !column %in% names(ptype)) .layout_error("recipes", "a recipe", "ptype")
+  recipe
+}
+
 # rsample ---------------------------------------------------------------------
 
 # The data a split is bound to; rsample exports getters for its two parts only.

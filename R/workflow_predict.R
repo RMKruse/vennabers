@@ -198,6 +198,10 @@ print.vennabers_fit <- function(x, ...) {
   cat("Base fits:", source_fits, "\n")
   cat("Models per nonempty prediction:", retained, "\n")
   cat("Stored calibration rows:", calibration_rows, "(held-out truth and model predictions)\n")
+  if (!is.null(x$case_weights)) {
+    cat("case weights: model fits only; calibrated for rows as sampled\n")
+    cat("Calibration rows with case weight zero:", x$case_weights$zero_calibration_rows, "\n")
+  }
   # Only size-requested plans store U; older fits and calibration_prop plans have none.
   for (part in components) {
     sized <- part$folds$Inductive1

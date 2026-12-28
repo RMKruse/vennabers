@@ -4,7 +4,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
   .validate_dots(...)
   if (inherits(parameters, "vennabers_adapter_callbacks")) return(.fit_model_adapter(x, y, parameters))
   raw <- .calibrated_fit_data(x, y, base_workflow, outcome, parameters)
-  .validate_case_weights(weights, base_workflow)
+  .validate_case_weights(weights, base_workflow, names(x), parameters)
   settings <- parameters$requested
   if (!is.null(settings$seed)) .local_seed(settings$seed)
   counter <- NULL
@@ -30,7 +30,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
       stop("Final fit F must contain every class after the S/F split.", call. = FALSE)
     }
   }
-  .fit_calibrated_components(base_workflow, raw, outcome, parameters, plan)
+  .fit_calibrated_components(base_workflow, raw, outcome, parameters, plan, weights)
 }
 
 .calibrated_fit_data <- function(x, y, base_workflow, outcome, parameters) {
@@ -59,7 +59,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
 
 # Both public fits and proxy candidates enter here with model selection resolved
 # to local searches or fixed pair values; this fitter never selects calibration.
-.fit_calibrated_components <- function(base_workflow, raw, outcome, parameters, tuning_plan) {
+.fit_calibrated_components <- function(base_workflow, raw, outcome, parameters, tuning_plan, weights = NULL) {
   settings <- parameters$requested
   regression <- settings$mode == "regression"
   multiclass <- !regression && settings$classification != "binary"
@@ -107,7 +107,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
   if (identical(settings$model_training, "pairwise")) {
     return(.fit_pairwise(base_workflow, raw, state, tuning_plan))
   }
-  domain <- list(data = raw, workflow = base_workflow, plan = settings$splits,
+  domain <- list(data = raw, weights = weights, workflow = base_workflow, plan = settings$splits,
     schema = parameters$schema,
     outcome = outcome, strata = effective$strata, classes = classes, event = event, y = y,
     # After calibration selection, the local rows are the final-fit F.
@@ -133,6 +133,11 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
   state$calibration <- component$calibration
   if (!is.null(settings$postprocessing)) {
     state$postprocessing <- component$postprocessing
+  }
+  # Only a weighted fit has this field.
+  if (!is.null(weights)) {
+    calibrated <- unlist(lapply(component$calibration, `[[`, "row"), use.names = FALSE)
+    state$case_weights <- list(zero_calibration_rows = sum(weights[calibrated] == 0))
   }
   if (!is.null(state$tuning)) {
     state$tuning$models <- component$model_selection
@@ -215,6 +220,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
       folds[[fold_id]]$calibration_size <- length(folds[[fold_id]]$assessment)
     }
     if (pair && !cross) .pair_fold_classes(folds, local[[domain$outcome]])
+    .require_weighted_classes(folds, domain)
     task$folds(folds, domain$y, settings)
   })
 }
@@ -237,7 +243,8 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
     if (is.null(settings$postprocessing)) {
       selected <- .choose_model(workflow, local[analysis, , drop = FALSE], domain, settings, tuning_plan, role = "source", id)
       model_selection[id] <- list(selected$diagnostics)
-      models[[id]] <- tryCatch(.fit_base_model(selected$workflow, local[analysis, , drop = FALSE], tuning_plan$counter),
+      models[[id]] <- tryCatch(.fit_base_model(selected$workflow, local[analysis, , drop = FALSE], tuning_plan$counter,
+                                               domain$weights[analysis]),
         error = function(e) stop(.domain_label(domain, id), " base workflow training: ", conditionMessage(e), call. = FALSE))
     } else {
       # Each inner B selects its own settings; P and C never enter the search.
