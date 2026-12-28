@@ -92,12 +92,14 @@ Large-Scale Post-Hoc Calibration Benchmark.
 }
 \seealso{
 \code{\link{adjust_venn_abers_numeric}} for numeric predictions,
+\code{\link{cal_estimate_venn_abers}} for the same calibration in \pkg{probably},
 \code{\link{calibrated_workflow}} and \code{\link{calibrate_workflow}} for
 calibration outside a tailor, \code{\link{venn_abers}} for the calibrator itself,
 and \code{vignette("method", package = "vennabers")} for the theory.
 }
 \examples{
-if (all(vapply(c("tailor", "workflows", "parsnip"), requireNamespace, logical(1), quietly = TRUE))) {
+packages <- c("tailor", "workflows", "parsnip")
+if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   set.seed(1)
   d <- data.frame(u = rnorm(300))
   d$truth <- factor(ifelse(runif(300) < plogis(2 * d$u), "yes", "no"), levels = c("yes", "no"))

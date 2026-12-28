@@ -145,6 +145,26 @@ testthat::test_that("adjust_venn_abers_numeric() needs tailor and works without 
   testthat::expect_error(adjust_venn_abers_numeric(tailor::tailor()), expected, fixed = TRUE)
 })
 
+testthat::test_that("cal_estimate_venn_abers() needs probably and works without tailor", {
+  skip_if_no_integration("probably")
+  data <- data.frame(truth = sin(1:40), .pred = cos(1:40))
+  original <- base::requireNamespace
+  without <- function(absent) testthat::local_mocked_bindings(requireNamespace = function(package, ...) {
+    !identical(package, absent) && original(package, ...)
+  }, .package = "base", .env = parent.frame())
+  local({
+    without("tailor")
+    testthat::expect_identical(nrow(probably::cal_apply(data, cal_estimate_venn_abers(data, truth))), 40L)
+  })
+  expected <- paste0("cal_estimate_venn_abers() requires optional package ", sQuote("probably"), " >= ", declared_minimum("probably"))
+  local({
+    without("probably")
+    testthat::expect_error(cal_estimate_venn_abers(data, truth), expected, fixed = TRUE)
+  })
+  local_outdated("probably")
+  testthat::expect_error(cal_estimate_venn_abers(data, truth), expected, fixed = TRUE)
+})
+
 testthat::test_that("skip_if_no_integration() skips below a declared minimum and runs otherwise", {
   for (pkg in c(integration, "tune", "dials", "yardstick", "tailor")) testthat::skip_if_not_installed(pkg, declared_minimum(pkg))
   # In the full environment the shared test guard must not skip.

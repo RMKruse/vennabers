@@ -229,6 +229,29 @@
   .upstream_element(estimate, "estimate", "probably", "a calibration estimate")
 }
 
+# probably does not export the constructor of its calibrations. The public
+# calibration that changes nothing shows the elements and classes of the
+# installed version; every element that probably reads is set by it or here, and
+# a renamed one stops. `component` is our own element.
+.new_calibration <- function(class, data, outcome, columns, method, fit, component) {
+  if (!is.function(get0("cal_adjust", asNamespace("probably"), inherits = FALSE))) {
+    .layout_error("probably", "its namespace", "cal_adjust")
+  }
+  # probably 1.1.0 fails for one prediction column in a base data frame.
+  calibration <- probably::cal_estimate_none(tibble::as_tibble(as.data.frame(data)[c(outcome, columns)]),
+    truth = tidyselect::all_of(outcome), estimate = tidyselect::all_of(columns))
+  for (element in c("type", "truth", "levels", "source_class")) .upstream_element(calibration, element, "probably", "a calibration")
+  values <- list(method = method, rows = fit$observations, estimates = list(list(filter = NULL, estimate = fit)))
+  for (element in names(values)) .upstream_element(calibration, element, "probably", "a calibration")
+  calibration[names(values)] <- values
+  kinds <- setdiff(class(calibration), "cal_estimate_none")
+  if (!any(c("cal_binary", "cal_multi", "cal_regression") %in% kinds) || !"cal_object" %in% kinds) {
+    .layout_error("probably", "a calibration", "cal_object", " class")
+  }
+  calibration$component <- component
+  structure(calibration, class = c(class, kinds))
+}
+
 # parsnip ---------------------------------------------------------------------
 
 # The fit functions registered for a model. `pkg` is optional in set_fit().

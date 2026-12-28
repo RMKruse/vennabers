@@ -12,6 +12,13 @@
   identical values. It always adds the bounds as `.pred_va_lower` and
   `.pred_va_upper`, which `augment()` and `collect_predictions()` return.
   `tailor::adjust_numeric_range()` may follow it and leaves the bounds unchanged.
+- `cal_estimate_venn_abers()` is the same calibration for probably. It learns
+  from a data frame of predictions, for binary, multiclass and numeric
+  outcomes, and `probably::cal_apply()` applies it with the values of the two
+  steps above. `truth` and `estimate` are selected as in the other
+  `cal_estimate_*()` functions. Grouped data, `.by`, tune results and
+  predictions of several configurations stop with an error. It needs probably,
+  but not tailor.
 - `calibrated_workflow() |> workflows::add_case_weights()` accepts
   `hardhat::importance_weights()`, for Inductive and Cross fits of binary,
   multiclass and regression outcomes, with pairwise training and with

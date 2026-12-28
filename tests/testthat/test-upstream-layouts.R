@@ -271,6 +271,37 @@ testthat::test_that("a Venn-Abers step stops when tailor builds or reads its ste
   expect_layout_error(predict(rename_at(fit_numeric(step), list("columns"), "estimate"), numeric), "tailor", "estimate")
 })
 
+testthat::test_that("a Venn-Abers calibration stops when probably builds or reads calibrations differently", {
+  skip_if_no_integration("probably")
+  p <- stats::plogis(sin(1:60))
+  cases <- list(classes = data.frame(truth = factor(rep(c("a", "b", "b"), 20)), .pred_a = p, .pred_b = 1 - p),
+    numbers = data.frame(truth = sin(1:60), .pred = cos(1:60)))
+  original <- probably::cal_estimate_none
+  mock <- function(changed) testthat::local_mocked_bindings(cal_estimate_none = function(...) changed(original(...)),
+    .package = "probably", .env = parent.frame())
+  for (case in names(cases)) {
+    data <- cases[[case]]
+    for (element in c("type", "method", "truth", "levels", "rows", "source_class", "estimates")) local({
+      mock(function(calibration) rename_element(calibration, element))
+      expect_layout_error(cal_estimate_venn_abers(data, truth), "probably", element)
+    })
+    # cal_adjust() and print() would dispatch on another class.
+    local({
+      mock(function(calibration) structure(calibration, class = c("cal_estimate_none", "calibration")))
+      expect_layout_error(cal_estimate_venn_abers(data, truth), "probably", "cal_object")
+    })
+    fitted <- cal_estimate_venn_abers(data, truth)
+    expect_layout_error(probably::cal_apply(data, rename_element(fitted, "estimates")), "probably", "estimates")
+    expect_layout_error(probably::cal_apply(data, rename_at(fitted, list("estimates", 1L), "estimate")), "probably", "estimate")
+  }
+  # Without its generic, probably would never call the method of vennabers.
+  local({
+    present <- base::get0
+    testthat::local_mocked_bindings(get0 = function(x, ...) if (!identical(x, "cal_adjust")) present(x, ...), .package = "base")
+    expect_layout_error(cal_estimate_venn_abers(cases$classes, truth), "probably", "cal_adjust")
+  })
+})
+
 testthat::test_that("a changed parsnip registry is not taken for a foreign registration", {
   skip_if_no_integration()
   original <- parsnip::get_fit

@@ -74,13 +74,15 @@ was saved with \code{saveRDS()} predicts in a new session in which only
 }
 \seealso{
 \code{\link{adjust_venn_abers_probability}} for class probabilities,
+\code{\link{cal_estimate_venn_abers}} for the same calibration in \pkg{probably},
 \code{\link{calibrated_workflow}} and \code{\link{calibrate_workflow}} for
 calibration outside a tailor, \code{\link{venn_abers_regression}} for the
 calibrator itself, and \code{vignette("method", package = "vennabers")} for the
 theory.
 }
 \examples{
-if (all(vapply(c("tailor", "probably", "workflows", "parsnip"), requireNamespace, logical(1), quietly = TRUE))) {
+packages <- c("tailor", "probably", "workflows", "parsnip")
+if (all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   set.seed(1)
   d <- data.frame(u = rnorm(300))
   d$y <- exp(d$u) + rnorm(300, sd = 0.3)
