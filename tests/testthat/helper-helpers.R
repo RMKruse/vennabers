@@ -3,7 +3,8 @@
 # engine therefore names rlang::exec() and holds the two functions as arguments.
 # A model that exists already is extended, and an engine registered before is
 # replaced, so a test file can run again in the same session.
-register_reference_engine <- function(model, mode, fit, predict, type, engine = "reference") {
+# With `weights`, parsnip passes case weights to the argument `weights` of `fit`.
+register_reference_engine <- function(model, mode, fit, predict, type, engine = "reference", weights = FALSE) {
   if (!model %in% parsnip::get_from_env("models")) parsnip::set_new_model(model)
   parsnip::set_model_mode(model, mode)
   parsnip::set_model_engine(model, mode, engine)
@@ -13,7 +14,7 @@ register_reference_engine <- function(model, mode, fit, predict, type, engine = 
   }
   exec <- c(pkg = "rlang", fun = "exec")
   parsnip::set_fit(model, mode, engine,
-    list(interface = "data.frame", protect = c("x", "y"), func = exec, defaults = list(.fn = fit)))
+    list(interface = "data.frame", protect = c("x", "y", if (weights) "weights"), func = exec, defaults = list(.fn = fit)))
   parsnip::set_encoding(model, mode, engine,
     list(predictor_indicators = "none", compute_intercept = FALSE, remove_intercept = FALSE, allow_sparse_x = FALSE))
   parsnip::set_pred(model, mode, engine, type,
