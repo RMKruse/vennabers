@@ -34,7 +34,7 @@
 }
 
 .fit_sigmoid_workflow <- function(workflow, data, plan, domain, input, context) {
-  model <- generics::fit(workflow, data[plan$B, , drop = FALSE])
+  model <- .fit_base_model(workflow, data[plan$B, , drop = FALSE], NULL, domain$weights[plan$B])
   x <- .sigmoid_input(model, data[plan$P, , drop = FALSE], input, domain$classes, "P")
   usable <- .usable_P(x, data[plan$P, , drop = FALSE], domain, "sigmoid")
   x <- x[usable]

@@ -16,8 +16,8 @@
   x[[2L]]
 }
 
-# Fits a base workflow; the fits under postprocessing still call fit() themselves.
-# `weights` holds one number per row of `data`, or is NULL.
+# Every fit of a base workflow. `weights` holds one number per row of `data`, or
+# is NULL. A fit under postprocessing passes no `counter`: its B/P pair counts it.
 .fit_base_model <- function(workflow, data, counter, weights = NULL) {
   if (!is.null(counter)) counter$n <- counter$n + 1L
   if (is.null(weights)) return(generics::fit(workflow, data))

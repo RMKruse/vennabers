@@ -70,9 +70,10 @@
   list(rank = rank, coefficients = coefficients)
 }
 
-.fit_tailor_workflow <- function(workflow, data, data_calibration, domain, method, context) {
+# `weights` belong to the rows of `data` (B); Tailor learns on P without weights.
+.fit_tailor_workflow <- function(workflow, data, data_calibration, domain, method, context, weights = NULL) {
   post <- workflows::extract_postprocessor(workflow)
-  base <- generics::fit(.without_postprocessor(workflow), data)
+  base <- .fit_base_model(.without_postprocessor(workflow), data, NULL, weights)
   prediction <- .tailor_input(base, data_calibration, domain$classes)
   prediction[[domain$outcome]] <- data_calibration[[domain$outcome]]
   prediction <- prediction[.usable_P(prediction[startsWith(names(prediction), ".pred")], data_calibration, domain,
