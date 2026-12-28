@@ -223,6 +223,29 @@
   })
 }
 
+# Which registered fits of a model call a function of `package`.
+.registered_by <- function(model, package) {
+  vapply(.registered_functions(model), function(func) isTRUE(unname(func["pkg"]) == package), logical(1))
+}
+
+# parsnip refuses to change a registered fit, encoding or prediction and has no
+# function to remove one. This removes those of every engine that `package`
+# registered. All tables are read before the first is written, so a changed
+# layout leaves the registry as it was.
+.unregister_engines <- function(model, package) {
+  tables <- paste0(model, c("_fit", "_encoding", "_predict"))
+  entries <- lapply(tables, parsnip::get_from_env)
+  # A model has no encodings until the first one is set.
+  engines <- lapply(entries, function(entry) if (!is.null(entry)) {
+    paste(.upstream_element(entry, "engine", "parsnip", "its model registry"),
+          .upstream_element(entry, "mode", "parsnip", "its model registry"))
+  })
+  own <- engines[[1L]][.registered_by(model, package)]
+  for (i in which(lengths(engines) > 0L)) {
+    parsnip::set_env_val(tables[i], entries[[i]][!engines[[i]] %in% own, ])
+  }
+}
+
 # The `family` argument, unevaluated, that a logistic GLM specification passes
 # to its engine.
 .engine_family <- function(spec) {
