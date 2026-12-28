@@ -46,7 +46,7 @@ instead. Other software is a counter-comparison (see below), never a reference.
 | Manual multiclass one-vs-one and one-vs-rest | Main reference | `venn-abers` 1.5.4; `ovo-environment.json`, `ovr-environment.json` |
 | IVAR and CVAR components | Main reference, model-backed regression path | `venn-abers` 1.5.4; `regression-environment.json`, `cross-regression-environment.json` |
 | Inductive and Cross full-model transfer | Main reference | `venn-abers` 1.5.4; `full-model-environment.json` |
-| Sigmoid direct outputs | Procedure reference scikit-learn `_SigmoidCalibration` | scikit-learn 1.7.2 (tag `1.7.2`); `sigmoid-environment.json`, `generate-sigmoid-reference.py` |
+| Sigmoid direct outputs | Procedure reference scikit-learn `_SigmoidCalibration` | scikit-learn 1.7.2 (tag `1.7.2`); `sigmoid-environment.json`, `probability-logit-environment.json`, `generate-sigmoid-reference.py` |
 | Regression Tailor linear and numeric isotonic postprocessing, CORP graphics and the other R extensions | None | Contract and hand-worked tests only; no numerical parity statement |
 
 The Sigmoid statement covers the calibrator `_SigmoidCalibration`, not the
@@ -59,7 +59,12 @@ to logits first and prefers `predict_proba` over `decision_function`. Its
 results therefore differ from `"probability"` (by up to 0.177 on the stored
 inputs) and, where links are too large for the probability to carry them, from
 `"glm_link"` (by up to 0.135). vennabers keeps both inputs as they are; this is
-no reference deviation. Last checked on 2026-12-19 with scikit-learn 1.10.0 by
+no reference deviation. `sigmoid_input = "probability_logit"`, new in 1.2.0,
+follows the newer path: it clips the probability to `[eps, 1 - eps]` with the
+double-precision machine epsilon and passes its logit on. Its reference values
+come from the same pinned `_SigmoidCalibration`, given these logits; on the
+stored inputs they equal the output of `CalibratedClassifierCV` 1.10.0 for a
+classifier with only `predict_proba` bit for bit. Last checked on 2026-12-19 with scikit-learn 1.10.0 by
 `tools/sigmoid-reference-review.py` in the source repository.
 
 - Classification cores: maximum absolute difference `1e-10`, no relative part.
@@ -128,7 +133,7 @@ Tests are in `tests/testthat` of the source package (installed with
 | Inductive and Cross full-model transfer | T, N | `test-full-model-workflow.R`, `test-full-pairwise-workflow.R`, `test-full-multiclass-workflow.R`, `test-full-regression-workflow.R`, `test-full-multiclass-processes.R`, `test-full-regression-processes.R`; `extdata/full-model-reference.csv`; `examples/full-model-workflow.R`, `examples/full-multiclass-workflow.R`, `examples/full-regression-workflow.R`. Full models do not inherit split-calibration guarantees. |
 | Joint and two-stage Grid selection without postprocessing | E | `test-binary-grid.R`, `test-multiclass-grid.R`, `test-pairwise-grid.R`, `test-pairwise-grid-cache.R`, `test-pairwise-grid-outer.R`, `test-regression-grid.R`, `test-tuning-plan.R`, `test-tuning-score.R`, `test-tuning-replay-grid-binary.R`; `examples/binary-grid.R`, `examples/shared-multiclass-grid.R`, `examples/pairwise-grid.R`, `examples/regression-grid.R`. All 40 cells of the training matrix. Fold names do not influence the selection: `test-fold-names.R`. |
 | Joint and two-stage Bayes selection without postprocessing | E | `test-binary-bayes.R`, `test-multiclass-bayes.R`, `test-pairwise-bayes.R`, `test-regression-bayes.R`, `test-tuning-replay-bayes-binary.R`; `examples/shared-multiclass-bayes.R`, `examples/pairwise-bayes.R`, `examples/regression-bayes.R`. All 40 cells of the training matrix. |
-| Sigmoid holdouts and inner ensembles | N, E, D | `test-sigmoid-holdout.R`, `test-sigmoid-processes.R`, `test-binary-ensemble.R`; `extdata/sigmoid-reference.csv`, `extdata/sigmoid-line-search.csv`; `examples/sigmoid-holdout.R`, `examples/binary-ensemble.R`. Direct outputs match sklearn's smoothed-target fit within `1e-7` on identical inputs; constant P keeps the exact zero-slope solution (D). The composition itself is an R extension (E). |
+| Sigmoid holdouts and inner ensembles | N, E, D | `test-sigmoid-holdout.R`, `test-sigmoid-processes.R`, `test-binary-ensemble.R`; `extdata/sigmoid-reference.csv`, `extdata/sigmoid-line-search.csv`, `extdata/probability-logit-reference.csv`; `examples/sigmoid-holdout.R`, `examples/binary-ensemble.R`. Direct outputs match sklearn's smoothed-target fit within `1e-7` on identical inputs, for probabilities, their clipped logits and GLM links; constant P keeps the exact zero-slope solution (D). The composition itself is an R extension (E). |
 | Tailor logistic holdouts and ensembles | E | `test-tailor-holdout.R`, `test-tailor-logistic-contract.R`, `test-tailor-processes.R`, `test-tailor-boundary.R`, `test-multiclass-ensemble.R`; `examples/tailor-holdout.R`, `examples/multiclass-ensemble.R`. Python has no tidymodels postprocessing. |
 | Tailor multinomial holdouts and ensembles | E, L | `test-tailor-multiclass.R`, `test-tailor-multinomial-compositions.R`, `test-tailor-multiclass-processes.R`; `examples/tailor-multiclass-holdout.R`, `examples/multiclass-ensemble.R`. The P fit uses probably's fixed 100 `nnet::multinom()` iterations; weakly informative inputs can fail to converge, and the composition then fails completely with context (L, maintainer decision of 2026-10-04). |
 | Pairwise OvO postprocessing | E | `test-pairwise-postprocessing.R`, `test-pairwise-postprocessing-contract.R`, `test-pairwise-postprocessing-processes.R`; `examples/pairwise-postprocessing.R`. |

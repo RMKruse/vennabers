@@ -11,15 +11,16 @@ NumPy and SciPy held at the versions in sigmoid-environment.json:
 Every run feeds the stored inputs of tests/testthat/extdata/sigmoid-*.csv to
   direct           the procedure reference, `_SigmoidCalibration` on the stored scores
   direct_logit     the same on the logits of stored probabilities, clipped to
-                   [eps, 1 - eps] as CalibratedClassifierCV does from 1.10.0 on
+                   [eps, 1 - eps] as CalibratedClassifierCV does from 1.10.0 on;
+                   the reference of sigmoid_input = "probability_logit"
   public_proba     CalibratedClassifierCV around a classifier with predict_proba only
   public_decision  the same around a classifier with decision_function only
   public_both      the same around a classifier with both, like LogisticRegression
                    (stored GLM links only)
-and compares `direct` with the stored fixture, all paths with the pinned run in
-<out>, and the public paths with the direct ones of the same run. Differences of
-the public paths describe scikit-learn's composition, not the procedure
-reference.
+and compares `direct` and `direct_logit` with their stored fixtures, all paths
+with the pinned run in <out>, and the public paths with the direct ones of the
+same run. Differences of the public paths describe scikit-learn's composition,
+not the procedure reference.
 """
 import csv
 import json
@@ -83,6 +84,16 @@ def stored_cases():
     yield "probability", "line_search", x, np.array([int(r["truth"]) for r in rows]), x, None
 
 
+def stored_logit_outputs():
+    """Stored `probability_logit` outputs by case, for the scores stored_cases() predicts."""
+    with (FIXTURES / "probability-logit-reference.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    # line_search has no stored prediction scores of its own: only its P rows are compared.
+    return {case: np.array([float(r["probability"]) for r in rows if r["case"] == case
+                            and (case != "line_search" or r["role"] == "P")])
+            for case in dict.fromkeys(r["case"] for r in rows)}
+
+
 def outputs(input_type, x, y, new):
     result = {"direct": _SigmoidCalibration().fit(x, y).predict(new)}
     rows = np.arange(len(y))
@@ -117,13 +128,15 @@ def main(out):
     assert environment["sklearn"] == PIN
     assert (np.__version__, scipy.__version__) == (environment["numpy"], environment["scipy"]), \
         "Hold NumPy and SciPy at the fixture versions."
-    values, from_fixture, from_direct = [], 0.0, {}
+    values, from_fixture, from_direct = [], {"direct": 0.0, "direct_logit": 0.0}, {}
+    stored_logit = stored_logit_outputs()
     for input_type, case, x, y, new, stored in stored_cases():
         result = outputs(input_type, x, y, new)
         for path, probability in result.items():
             values += [[input_type, case, path, i, float(p).hex()] for i, p in enumerate(probability)]
-            if path == "direct" and stored is not None:
-                from_fixture = max(from_fixture, float(np.max(differences(probability, stored))))
+            fixture = {"direct": stored, "direct_logit": stored_logit.get(case)}.get(path)
+            if fixture is not None:
+                from_fixture[path] = max(from_fixture[path], float(np.max(differences(probability, fixture))))
             if path.startswith("public"):
                 for direct in {"direct", "direct_logit"} & result.keys():
                     from_direct.setdefault((path, direct), []).extend(differences(probability, result[direct]))
@@ -147,7 +160,8 @@ def main(out):
 
     print(f"scikit-learn {version}, NumPy {np.__version__}, SciPy {scipy.__version__}, "
           f"Python {sys.version.split()[0]}")
-    print(f"  direct against the stored fixture: max {from_fixture:.3g}")
+    for path, difference in from_fixture.items():
+        print(f"  {path} against the stored fixture: max {difference:.3g}")
     for path in ("direct", "direct_logit", "public_decision", "public_proba", "public_both"):
         rows = [r for key, group in groups.items() if key[0] == path for r in group]
         print(f"  {path} against {PIN}: {sum(r[0] for r in rows)} of {len(rows)} not bitwise equal, "
@@ -155,8 +169,8 @@ def main(out):
     for (path, direct), difference in sorted(from_direct.items()):
         print(f"  {path} against {direct} of this run: max {max(difference):.3g}")
     tolerance = environment["absolute_tolerance"]
-    from_pin = max(r[1] for key, group in groups.items() if key[0] == "direct" for r in group)
-    if max(from_fixture, from_pin) > tolerance:
+    from_pin = max(r[1] for key, group in groups.items() if key[0] in from_fixture for r in group)
+    if max(*from_fixture.values(), from_pin) > tolerance:
         sys.exit(f"Direct Sigmoid outputs differ by more than {tolerance:g}: "
                  + ("the pinned run misses its own fixture, so check the environment." if version == PIN
                     else "D entry and 2.0 candidate."))

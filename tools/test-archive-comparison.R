@@ -180,7 +180,8 @@ stopifnot(identical(archive_source(tarball, tempdir()), normalizePath(tarball)))
 unlink(tarball)
 
 # The catalog covers every manual kernel, one workflow per target and one full
-# workflow fit each for pairwise training, tuning, Tailor and a frozen workflow.
+# workflow fit each for pairwise training, tuning, Tailor, a frozen workflow and
+# the Sigmoid inputs of 1.1.0.
 needed <- c("vennabers", "workflows", "rsample", "recipes", "tailor", "probably", "tune", "dials", "yardstick")
 unavailable <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
 if (!length(unavailable)) {
@@ -219,7 +220,9 @@ if (!length(unavailable)) {
   paths <- list(workflow_pairwise = c(".fit_pairwise", ".fit_component_full", ".couple_pairs"),
     workflow_tuned = c(".bayes_select", ".grid_select"),
     workflow_tailor = c(".configure_tailor_workflow", ".fit_tailor_workflow", "predict.vennabers_tailor_workflow"),
-    workflow_frozen = c(".frozen_tailor_adjustments", ".frozen_data"))
+    workflow_frozen = c(".frozen_tailor_adjustments", ".frozen_data"),
+    workflow_sigmoid_probability = c(".fit_sigmoid_workflow", ".sigmoid_input", "predict.vennabers_sigmoid"),
+    workflow_sigmoid_link = c(".fit_sigmoid_workflow", ".sigmoid_input", "predict.vennabers_sigmoid"))
   stopifnot(all(names(paths) %in% names(cases)))
   for (name in names(paths)) {
     missed <- paths[[name]][!reached(cases[[name]], paths[[name]])]

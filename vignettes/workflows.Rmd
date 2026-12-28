@@ -281,7 +281,8 @@ head(predict(sigmoid_fit, new_data, type = "prob"))
 
 Here `prop` reserves 30% of the local training domain for P, not 30% of the
 entire development data. Sigmoid supports binary and pairwise OvO workflows;
-`sigmoid_input = "glm_link"` selects binomial GLM logit inputs instead.
+`sigmoid_input = "probability_logit"` learns on the logit of the same probability,
+and `sigmoid_input = "glm_link"` on the linear predictor of a binomial GLM.
 
 Other fixed methods are `tailor_logistic` (binary, pairwise OvO or shared
 two-class models), `tailor_multinomial` (shared OvO/OvR with at least three
