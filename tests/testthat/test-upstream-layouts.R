@@ -324,3 +324,22 @@ testthat::test_that("a changed model specification stops the search that sets it
     method = NULL, engine = "proxy")
   expect_layout_error(stats::update(proxy, candidate_id = "model_001"), "parsnip", "eng_args")
 })
+
+testthat::test_that("a base recipe that does not take the case weights stops", {
+  skip_if_no_integration()
+  data <- layout_data()
+  data$w <- hardhat::importance_weights(rep(1:3, 40))
+  fit_recipe <- function(recipe) {
+    base <- workflows::workflow() |> workflows::add_recipe(recipe) |>
+      workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+    generics::fit(workflows::add_case_weights(calibrated_workflow(base, "truth", seed = 1), w), data)
+  }
+  expect_layout_error(fit_recipe(rename_element(layout_recipe(data), "term_info")), "recipes", "term_info")
+  # A recipe saved before recipes 1.1.0 has no prototype, and none is needed.
+  old <- layout_recipe(data)
+  old$ptype <- NULL
+  testthat::expect_s3_class(fit_recipe(old), "workflow")
+  renamed <- rename_element(layout_recipe(data), "ptype")
+  testthat::local_mocked_bindings(recipes_ptype = function(x, ...) x$new_ptype, .package = "recipes")
+  expect_layout_error(fit_recipe(renamed), "recipes", "ptype")
+})

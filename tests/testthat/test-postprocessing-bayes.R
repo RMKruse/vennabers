@@ -185,7 +185,7 @@ testthat::test_that("failed and repeated proposals spend budget; time limits app
   }
   # Initial points are 6, 1, 3; every continuation proposal fails in B.
   fit_base_model <- .fit_base_model
-  testthat::local_mocked_bindings(.fit_base_model = function(workflow, data, counter) {
+  testthat::local_mocked_bindings(.fit_base_model = function(workflow, data, counter, weights = NULL) {
     degree <- workflow_degree(workflow)
     if (!is.na(degree) && !degree %in% c(1, 3, 6)) {
       if (!is.null(counter)) counter$n <- counter$n + 1L

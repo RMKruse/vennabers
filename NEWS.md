@@ -7,6 +7,15 @@
   works in `workflows::add_tailor()` and in tune, and its values are identical
   to `venn_abers()` on the same predictions. It needs tailor, but not probably.
   `calibrate_workflow()` refuses a workflow that already contains the step.
+- `calibrated_workflow() |> workflows::add_case_weights()` accepts
+  `hardhat::importance_weights()` for matched Inductive fits of a binary
+  outcome. The weights reach only the fit of the preprocessing and the base
+  model. The split stays the same and the Venn-Abers calibrator counts every
+  row once, which `print()` states. Weights may be zero, but every class needs
+  a row with positive weight in the base training set. A base recipe built from
+  data with a weight column works if the calibrated workflow names the same
+  column. `frequency_weights()`, engines without weight support and all other
+  kinds of fit stop with an error.
 - Sigmoid postprocessing accepts a third input,
   `sigmoid_input = "probability_logit"`. It gives the calibrator the logit of
   the base workflow's probability instead of the probability itself, for every

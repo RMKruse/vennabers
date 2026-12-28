@@ -330,8 +330,9 @@ fitted <- calibrated_workflow(boosted, "truth", seed = 42) |>
 P trains only the postprocessor, and outer assessment rows never reach a fit.
 An invalid setting fails the whole fit with its fold, pair or B/P context.
 Internal validation is not an independent assessment of the procedure. No
-support is promised for observation weights, offsets or an external
-`eval_set`. The installed example `engine-options.R` runs fixed rpart options.
+support is promised for offsets or an external `eval_set`. Case weights are
+declared on the calibrated workflow; `?calibrated_workflow` lists the fits that
+use them. The installed example `engine-options.R` runs fixed rpart options.
 
 ## Names, assessment and next steps
 
