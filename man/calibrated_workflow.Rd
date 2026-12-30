@@ -214,7 +214,8 @@ row with positive weight in every base training set, also in every fold, class
 pair and postprocessing B; regression needs one such row in each.
 \code{hardhat::frequency_weights()} are an error, because calibration counts
 rows: expand the data to one row per observation. An engine that parsnip lists
-without case weights is an error too. All these errors come before the first fit,
+without case weights is an error too, and so is a \code{\link{model_adapter}}
+whose \code{fit} has no argument \code{weights}. All these errors come before the first fit,
 except for the B of a full model, which is drawn only after the other base fits.
 
 The weight column is never a predictor, also not with a formula such as

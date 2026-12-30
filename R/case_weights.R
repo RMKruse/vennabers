@@ -16,6 +16,12 @@
     stop("Case weights must be finite and not negative; invalid in ", .row_list(invalid), ".", call. = FALSE)
   }
   spec <- workflows::extract_spec_parsnip(base_workflow)
+  # Weights join a workflow after model_adapter() built its model, so only the
+  # fit can tell that the callback has no place for them.
+  if (inherits(spec, "vennabers_adapter") && !.takes_weights(rlang::eval_tidy(spec$eng_args$parameters)$fit)) {
+    stop("The `fit` callback of model_adapter() has no argument `weights`, so it cannot use case weights. ",
+         "Define it as `function(x, y, weights = NULL)` (`...` does not count), or fit without the weights.", call. = FALSE)
+  }
   if (!parsnip::case_weights_allowed(spec)) {
     stop("Engine ", sQuote(spec$engine), " of ", class(spec)[1L], "() does not support case weights. ",
          "Choose another engine, or fit without the weights.", call. = FALSE)
@@ -26,6 +32,19 @@
          "Fit without `add_case_weights()` and without the weight column.", call. = FALSE)
   }
   invisible(NULL)
+}
+
+# calibrate_workflow() has no declaration that names a weight column, so the
+# class of a column decides.
+.weight_class_columns <- function(data) names(data)[vapply(data, hardhat::is_case_weights, NA)]
+
+.refuse_calibration_counts <- function(data) {
+  counts <- names(data)[vapply(data, hardhat::is_frequency_weights, NA)]
+  if (!length(counts)) return(invisible(NULL))
+  stop("`data_calibration` has `frequency_weights()` in column ", sQuote(counts[1L]),
+       ", but calibration counts every row once, whatever its weight. Expand the data to one row per observation, ",
+       "or use `importance_weights()` if the weights only expressed how strongly a row influenced the model fit; ",
+       "calibration ignores those.", call. = FALSE)
 }
 
 # The column a base recipe knows as its case weights, or NULL. recipes assigns

@@ -57,7 +57,7 @@ testthat::test_that("an engine without weight support is named before the first 
   testthat::expect_identical(fits, 1L)
 })
 
-testthat::test_that("tuning and model_adapter() do not ignore case weights", {
+testthat::test_that("tuning does not ignore case weights", {
   skip_if_no_integration("tune")
   data <- weighted_data()
   base <- workflows::workflow() |>
@@ -71,13 +71,6 @@ testthat::test_that("tuning and model_adapter() do not ignore case weights", {
   spec <- workflows::add_case_weights(calibrated_workflow(base, "truth", tuning = tuning, seed = 1), w)
   outer <- suppressWarnings(suppressMessages(tune::fit_resamples(spec, resamples(data))))
   testthat::expect_match(tune::collect_notes(outer)$note, "does not use case weights yet", fixed = TRUE)
-
-  adapter <- unweighted_base(model_adapter("classification",
-    fit = function(x, y) stop("a callback was called"), predict = function(object, new_data) NULL))
-  expect_error_text(fit_weighted(data, base = adapter), "does not support case weights")
-  # Without vennabers around it, parsnip stops before the callback, in its own words.
-  error <- testthat::expect_error(generics::fit(workflows::add_case_weights(adapter, w), data))
-  testthat::expect_no_match(conditionMessage(error), "a callback was called", fixed = TRUE)
 })
 
 # Inductive binary ------------------------------------------------------------

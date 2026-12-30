@@ -69,6 +69,13 @@ testthat::test_that("the package loads over the registration of vennabers 1.1.0"
     'spec <- calibrated_workflow(base, "truth", seed = 42)',
     'stopifnot(parsnip::case_weights_allowed(workflows::extract_spec_parsnip(spec)))',
     'fit <- generics::fit(spec, data)',
-    'stopifnot(identical(predict(fit, data, type = "prob"), venn_abers_details(fit, data)$prediction))'),
+    'stopifnot(identical(predict(fit, data, type = "prob"), venn_abers_details(fit, data)$prediction))',
+    # model_adapter() takes weights since 1.2 as well.
+    'adapter <- model_adapter("classification", fit = function(x, y, weights) { stopifnot(is.double(weights)); levels(y) },',
+    '  predict = function(object, new_data) matrix(.5, nrow(new_data), 2L, dimnames = list(NULL, object)))',
+    'data$w <- hardhat::importance_weights(rep(c(1, 2), 40))',
+    'spec <- calibrated_workflow(workflows::update_model(base, adapter), "truth", seed = 42)',
+    'fit <- generics::fit(workflows::add_case_weights(spec, w), data)',
+    'stopifnot(nrow(parsnip::get_fit("vennabers_adapter")) == 4L, nrow(predict(fit, data)) == 80L)'),
     attach = FALSE)
 })

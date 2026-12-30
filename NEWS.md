@@ -33,6 +33,14 @@
   column is added after `venn_abers_encode()` and is no part of the schema; new
   data may have it or not. `frequency_weights()`, engines without weight
   support, and weights together with `tuning` stop with an error.
+- The `fit` function of a `model_adapter()` receives case weights as plain
+  numbers if it has an argument `weights`, as in
+  `function(x, y, weights = NULL)`. Without this argument a weighted `fit()`
+  stops; `...` does not count. A `function(x, y)` works unchanged in fits
+  without weights.
+- `print()` of a `calibrate_workflow()` fit names a
+  `hardhat::importance_weights()` column of the calibration data as ignored. It
+  had no effect on the calibrator before either.
 - Sigmoid postprocessing accepts a third input,
   `sigmoid_input = "probability_logit"`. It gives the calibrator the logit of
   the base workflow's probability instead of the probability itself, for every
@@ -51,6 +59,17 @@
   method for 'predict' applied to an object of class "tailor"".
   `calibrate_workflow()` failed in the same way on a fitted workflow restored
   with `readRDS()`. If tailor is not installed, the error now names it.
+- `calibrate_workflow()` with a `schema` accepts a workflow whose recipe knows
+  the weight column of its own fit. The encoded calibration and prediction data
+  may contain a column of case weights, which is no part of the schema.
+
+## New errors
+
+- `calibrate_workflow()` stops if the calibration data have a
+  `hardhat::frequency_weights()` column. It used to ignore the counts, so that
+  every row of a count table weighed the same and the calibrated probabilities
+  were wrong. Expand the data to one row per observation. A workflow that was
+  trained with frequency weights is still accepted.
 
 ## Performance
 
