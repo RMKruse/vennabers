@@ -102,4 +102,5 @@ testthat::test_that("a base workflow changed after construction stops before the
       testthat::expect_length(audit$fits, 0L)
     }
   }
+  skip_if_no_packages("tailor") # records that the postprocessor case is missing
 })
