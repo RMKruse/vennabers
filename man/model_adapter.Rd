@@ -28,7 +28,9 @@ regression, return a plain numeric vector with one finite value per row.
 Return \code{NA} for a row that the model cannot predict.}
 }
 \value{An unfitted \code{parsnip} model specification of class
-\code{vennabers_adapter} with engine \code{"callbacks"}. Add it to a workflow
+\code{vennabers_adapter} with engine \code{"callbacks"}, or
+\code{"callbacks_with_weights"} if \code{fit} has an argument \code{weights}.
+Add it to a workflow
 with \code{workflows::add_model()}. After fitting,
 \code{workflows::extract_fit_engine()} returns a \code{vennabers_adapter_fit}
 whose \code{state} element is the object your \code{fit} returned.}
@@ -79,7 +81,8 @@ check that it uses them.
 A weighted \code{fit()} stops if \code{fit} has no argument \code{weights}, before
 any callback runs. \code{...} does not count, because a function could take the
 weights there without using them. The error comes at \code{fit()} and not from
-\code{model_adapter()}, because the weights are declared later.
+\code{model_adapter()}, because the weights are declared later. In a workflow
+without \code{calibrated_workflow()} parsnip stops instead, in its own words.
 
 Without case weights \code{fit} is called with \code{x} and \code{y} only, so
 \code{weights} needs a default such as \code{NULL} if the function should serve

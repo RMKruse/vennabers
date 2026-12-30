@@ -101,8 +101,8 @@ testthat::test_that("a fit callback without the formal `weights` stops a weighte
       testthat::expect_match(conditionMessage(error), "function(x, y, weights = NULL)", fixed = TRUE)
       testthat::expect_match(conditionMessage(error), "`...` does not count", fixed = TRUE)
     }
-    # The adapter alone in a workflow follows the same rule.
-    expect_error_text(generics::fit(workflows::add_case_weights(base, w), data), "has no argument `weights`", info = name)
+    # Alone in a workflow the adapter stops as well, with the words of parsnip.
+    testthat::expect_error(generics::fit(workflows::add_case_weights(base, w), data), info = name)
     testthat::expect_identical(called, 0L, info = name)
     # An outer resampling records the error of every fit instead of a result.
     folds <- withr::with_seed(2, rsample::vfold_cv(data, v = 2))
@@ -115,6 +115,21 @@ testthat::test_that("a fit callback without the formal `weights` stops a weighte
     testthat::expect_identical(dim(predict(fitted, data[1:3, c("id", "x")], type = "prob")), c(3L, 2L), info = name)
     called <- 0L
   }
+})
+
+testthat::test_that("only a callback with the formal `weights` is registered to take them", {
+  skip_if_no_integration()
+  half <- function(object, new_data) matrix(.5, nrow(new_data), 2L, dimnames = list(NULL, object))
+  plain <- model_adapter("classification", function(x, y, ...) levels(y), half)
+  aware <- model_adapter("classification", function(x, y, weights) levels(y), half)
+  testthat::expect_identical(c(plain$engine, aware$engine), c("callbacks", "callbacks_with_weights"))
+  testthat::expect_identical(c(parsnip::case_weights_allowed(plain), parsnip::case_weights_allowed(aware)), c(FALSE, TRUE))
+  # parsnip stores the registration in the fit. For a function(x, y) it is that
+  # of 1.1.0, so its fits have no new field.
+  data <- adapter_data(adapter_tasks()$binary$truth)[c("id", "x", "truth")]
+  stored <- workflows::extract_fit_parsnip(generics::fit(formula_base(plain), data))$spec$method$fit
+  testthat::expect_identical(stored$protect, c("x", "y"))
+  testthat::expect_named(stored$args, c("x", "y", "parameters"))
 })
 
 testthat::test_that("postprocessor and Tailor component learn unweighted behind a weighted adapter", {

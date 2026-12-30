@@ -16,11 +16,16 @@
     stop("Case weights must be finite and not negative; invalid in ", .row_list(invalid), ".", call. = FALSE)
   }
   spec <- workflows::extract_spec_parsnip(base_workflow)
+  # Weights join a workflow after model_adapter() built its model, so only the
+  # fit can tell that the callback has no place for them.
+  if (inherits(spec, "vennabers_adapter") && !.takes_weights(rlang::eval_tidy(spec$eng_args$parameters)$fit)) {
+    stop("The `fit` callback of model_adapter() has no argument `weights`, so it cannot use case weights. ",
+         "Define it as `function(x, y, weights = NULL)` (`...` does not count), or fit without the weights.", call. = FALSE)
+  }
   if (!parsnip::case_weights_allowed(spec)) {
     stop("Engine ", sQuote(spec$engine), " of ", class(spec)[1L], "() does not support case weights. ",
          "Choose another engine, or fit without the weights.", call. = FALSE)
   }
-  if (inherits(spec, "vennabers_adapter")) .require_adapter_weights(rlang::eval_tidy(spec$eng_args$parameters))
   # The searches do not use the weights yet, and none may ignore them.
   if (!is.null(parameters$requested$tuning)) {
     stop("calibrated_workflow() does not use case weights yet with `tuning`. ",
@@ -40,14 +45,6 @@
        ", but calibration counts every row once, whatever its weight. Expand the data to one row per observation, ",
        "or use `importance_weights()` if the weights only expressed how strongly a row influenced the model fit; ",
        "calibration ignores those.", call. = FALSE)
-}
-
-# Weights join a workflow after model_adapter() built its model, so only a fit
-# can tell that a callback has no place for them.
-.require_adapter_weights <- function(callbacks) {
-  if ("weights" %in% names(formals(callbacks$fit))) return(invisible(NULL))
-  stop("The `fit` callback of model_adapter() has no argument `weights`, so it cannot use case weights. ",
-       "Define it as `function(x, y, weights = NULL)` (`...` does not count), or fit without the weights.", call. = FALSE)
 }
 
 # The column a base recipe knows as its case weights, or NULL. recipes assigns

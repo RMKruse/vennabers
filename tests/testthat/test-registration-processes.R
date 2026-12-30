@@ -76,6 +76,6 @@ testthat::test_that("the package loads over the registration of vennabers 1.1.0"
     'data$w <- hardhat::importance_weights(rep(c(1, 2), 40))',
     'spec <- calibrated_workflow(workflows::update_model(base, adapter), "truth", seed = 42)',
     'fit <- generics::fit(workflows::add_case_weights(spec, w), data)',
-    'stopifnot(nrow(parsnip::get_fit("vennabers_adapter")) == 2L, nrow(predict(fit, data)) == 80L)'),
+    'stopifnot(nrow(parsnip::get_fit("vennabers_adapter")) == 4L, nrow(predict(fit, data)) == 80L)'),
     attach = FALSE)
 })

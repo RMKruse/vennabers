@@ -39,10 +39,10 @@
 
 # All package models share the data.frame fit interface, untouched predictors
 # and the exported prediction entry points. parsnip hands case weights only to a
-# fit that protects `weights`, and stops for the others. It also refuses to
-# change a registered value, so the entries of an earlier load, perhaps of
-# another release, are removed first.
-.register_model <- function(model, engines, fun, weights = FALSE) {
+# fit that protects `weights`, and stops for the others; `weights` names the
+# engines that take them. parsnip also refuses to change a registered value, so
+# the entries of an earlier load, perhaps of another release, are removed first.
+.register_model <- function(model, engines, fun, weights = character()) {
   if (model %in% parsnip::get_from_env("models")) {
     if (identical(.registration[[model]], parsnip::get_fit(model))) return(invisible(NULL))
     if (!.owns_model(model)) {
@@ -57,7 +57,7 @@
     parsnip::set_model_engine(model, mode, engine)
     parsnip::set_dependency(model, engine, pkg = "vennabers", mode = mode)
     parsnip::set_fit(model, mode, engine,
-                     list(interface = "data.frame", protect = c("x", "y", if (weights) "weights"),
+                     list(interface = "data.frame", protect = c("x", "y", if (engine %in% weights) "weights"),
                           func = c(pkg = "vennabers", fun = fun), defaults = list()))
     parsnip::set_encoding(model, mode, engine,
                           list(predictor_indicators = "none", compute_intercept = FALSE,
@@ -75,7 +75,7 @@
 
 .register_vennabers <- function() {
   if (utils::packageVersion("parsnip") < .integration_versions[["parsnip"]]) return(invisible(NULL))
-  .register_model("vennabers", c("inductive", "cross"), "fit_vennabers", weights = TRUE)
+  .register_model("vennabers", c("inductive", "cross"), "fit_vennabers", weights = c("inductive", "cross"))
   .register_model_adapter()
 }
 
@@ -84,10 +84,13 @@
 }
 
 # Callback adapters reuse the public fit entry point: their validated callbacks
-# arrive as `parameters` (see model_adapter()). The registration cannot depend
-# on a callback, so .require_adapter_weights() checks each one.
+# arrive as `parameters` (see model_adapter()). A callback with the formal
+# `weights` gets its own engine: parsnip stores the registration in every fit,
+# and that of a function(x, y) must stay as it was.
+.adapter_engines <- c(plain = "callbacks", weights = "callbacks_with_weights")
+
 .register_model_adapter <- function() {
-  .register_model("vennabers_adapter", "callbacks", "fit_vennabers", weights = TRUE)
+  .register_model("vennabers_adapter", unname(.adapter_engines), "fit_vennabers", weights = .adapter_engines[["weights"]])
 }
 
 #' @export
