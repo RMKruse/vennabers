@@ -168,6 +168,68 @@ for (kept in c("matched", "full")) {
   passed("calibrated XGBoost, pairwise Cross, ", kept, ": every model learned with the weights of its rows")
 }
 
+# Searches inside a weighted calibrated workflow -------------------------------
+
+# recording() checks that every booster of a search learns with the weights of
+# its rows and never sees the weight column. The search is over `tree_depth`,
+# because of the defect with `trees` named under "Known limits".
+depths <- c(1L, 3L)
+tree <- function(depth) base(boosted("classification", tree_depth = depth))
+# The first three quarters of the local rows train and the others calibrate.
+ordered_split <- function(d) rsample::make_splits(list(analysis = seq_len(nrow(d) * 3 / 4),
+                                                       assessment = seq(floor(nrow(d) * 3 / 4) + 1, nrow(d))), d)
+halves <- function(d) withr::with_seed(191, rsample::vfold_cv(d, v = 2L))
+log_loss <- function(points, truth) -mean(log(points[cbind(seq_along(truth), as.integer(truth))]))
+search_depth <- function(d, strategy, ...) {
+  model <- list(method = "grid", grid = data.frame(tree_depth = depths))
+  pairwise <- identical(list(...)$model_training, "pairwise")
+  tuning <- if (strategy == "joint" && pairwise) list(joint_resamples = halves) else NULL
+  if (is.null(tuning)) model$resamples <- halves
+  tuning <- c(list(strategy = strategy, model = model), tuning)
+  fitted <- recording(quiet(parsnip::fit(calibrated(base(boosted("classification", tree_depth = tune::tune())), splits = ordered_split, tuning = tuning, ...), d)), d)
+  list(state = workflows::extract_fit_engine(fitted), tuning = venn_abers_tuning(fitted))
+}
+# `score` gives the points of one depth for the rows `test` after learning from
+# the rows `train`, without the search.
+same_scores <- function(search, candidates, d, score) {
+  for (i in seq_along(candidates)) for (j in seq_along(search$resamples)) {
+    part <- search$resamples[[j]]
+    test <- d[part$assessment, ]
+    expected <- log_loss(score(d[part$analysis, ], test, depths[i]), test$y)
+    stopifnot(abs(search$scores[[candidates[i]]][[j]] - expected) < 1e-6)
+  }
+}
+plain_score <- function(train, test, depth) {
+  point_columns(stats::predict(weighted_model(tree(depth), seq_len(nrow(train)), train), test[c("x", "z")], type = "prob"))
+}
+d <- data$multiclass
+training <- d[seq_len(n * 3L / 4L), ]
+found <- search_depth(d, "two_stage", classification = "ovo")
+same_scores(found$tuning$models$Inductive1, 1:2, training, plain_score)
+passed("search over tree_depth, OvO, two_stage: scores of plain weighted XGBoost models")
+found <- search_depth(d, "two_stage", classification = "ovo", model_training = "pairwise")
+for (pair in found$state$pair_models) {
+  local <- droplevels(d[pair$rows, ])
+  same_scores(found$tuning$models[[pair$pair_id]]$Inductive1, 1:2, local[pair$folds$Inductive1$analysis, ], plain_score)
+}
+passed("search over tree_depth, pairwise, two_stage: scores of plain weighted XGBoost models of each pair")
+for (training_kind in c("shared", "pairwise")) {
+  options <- list(classification = "ovo", model_training = training_kind)
+  found <- do.call(search_depth, c(list(d, "joint"), options))
+  fixed_score <- function(train, test, depth) {
+    fixed <- do.call(calibrated, c(list(tree(depth), splits = ordered_split), options))
+    point_columns(stats::predict(quiet(parsnip::fit(fixed, train)), test[c("x", "z")], type = "prob"))
+  }
+  if (training_kind == "shared") same_scores(found$tuning$models$Inductive1, 1:2, training, fixed_score) else {
+    # Of the eight combinations, the first and the last have one depth for all pairs.
+    same_scores(found$tuning$joint, c(1L, 8L), d, fixed_score)
+    stopifnot(found$tuning$joint$cost$observed_base_fits == 12L, found$tuning$joint$budget$reused_base_fits == 36L)
+  }
+  passed("search over tree_depth, ", training_kind, ", joint: scores of fixed calibrated fits with the same weights")
+}
+
+# Calibrated workflows in a workflow set ---------------------------------------
+
 # In a workflow set a calibrated workflow predicts what its own fits predict.
 check_mapped <- function(case, set, id) {
   workflow <- workflowsets::extract_workflow(set, id)

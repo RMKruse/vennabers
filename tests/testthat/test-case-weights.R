@@ -46,32 +46,6 @@ testthat::test_that("an engine without weight support is named before the first 
   testthat::expect_identical(fits, 1L)
 })
 
-testthat::test_that("pairwise tuning does not ignore case weights", {
-  skip_if_no_integration("tune")
-  audit <- weight_audit("classification")
-  data <- audit_data(three_classes())
-  resamples <- function(d) rsample::vfold_cv(d, v = 2)
-  loss <- list(method = "grid", grid = data.frame(option = c("log", "brier")), resamples = resamples)
-  grid <- size_search("grid")
-  recipe <- recipes::recipe(truth ~ ., data[names(data) != "w"])
-  tuned <- workflows::workflow() |> workflows::add_model(audit$spec) |>
-    workflows::add_recipe(recipes::step_poly(recipe, x, degree = tune::tune("size")))
-  refused <- function(base, tuning, ...) {
-    spec <- calibrated_workflow(base, "truth", classification = "ovo", model_training = "pairwise", tuning = tuning, seed = 1, ...)
-    text <- "does not use case weights yet with `tuning` and pairwise model training"
-    expect_error_text(generics::fit(workflows::add_case_weights(spec, w), data), text)
-    # An outer resampling records the error of every fit instead of a result.
-    outer <- suppressWarnings(suppressMessages(tune::fit_resamples(workflows::add_case_weights(spec, w), resamples(data))))
-    testthat::expect_match(tune::collect_notes(outer)$note, text, fixed = TRUE)
-  }
-  refused(tuned, list(strategy = "two_stage", model = grid))
-  refused(tuned, list(strategy = "joint", model = grid[c("method", "grid")], joint_resamples = resamples))
-  refused(tuned, list(strategy = "joint", model = size_search("bayes"), joint_resamples = resamples))
-  refused(unweighted_base(audit$spec, truth ~ .), list(strategy = "joint", calibration = loss, selection_prop = .4),
-    loss = quote(tune::tune("option")))
-  testthat::expect_length(audit$fits, 0L)
-})
-
 # Inductive binary ------------------------------------------------------------
 
 # glm warns about non-integer successes; the weights here are whole numbers.

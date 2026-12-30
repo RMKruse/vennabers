@@ -1,8 +1,8 @@
 # What a search with case weights refuses, and how its errors read.
 
-# Rows 1 to 80 train and the rest calibrates. The resamples A and B take the
-# halves of these 80 rows in turn, and a nested fit trains on two thirds.
-first_rows <- function(d) rsample::make_splits(list(analysis = seq_len(nrow(d) * 2 / 3), assessment = seq(floor(nrow(d) * 2 / 3) + 1, nrow(d))), d)
+# With first_rows() rows 1 to 80 of 120 train and the rest calibrates. The
+# resamples A and B take the halves of these 80 rows in turn, and a nested fit
+# trains on two thirds.
 halves <- function(d) {
   half <- seq_len(nrow(d) / 2)
   rsample::manual_rset(list(rsample::make_splits(list(analysis = half, assessment = half + length(half)), d),
@@ -41,6 +41,26 @@ testthat::test_that("a class without positive weight in a nested training set is
   reason <- paste0("B: The base training set of Inductive1 has no row of class ", sQuote("yes"), " with a positive case weight.")
   testthat::expect_identical(found("grid"), paste("No eligible model grid candidate:", reason))
   testthat::expect_identical(found("bayes"), paste("Bayes needs at least 2 complete initial model candidates; found 0:", reason))
+})
+
+testthat::test_that("a pairwise joint Grid names the resample and the pair without positive weight", {
+  skip_if_no_integration("tune")
+  audit <- weight_audit("classification")
+  # Only the rows in `weighted` of class "a" have a positive weight.
+  run <- function(weighted) {
+    data <- audit_data(three_classes(360))
+    data$w <- hardhat::importance_weights(ifelse(data$truth == "a" & !seq_len(360) %in% weighted, 0, 1))
+    tuning <- replace(pairwise_search("grid", "joint"), "joint_resamples", list(halves))
+    audited_search(audit, data, tuning, classification = "ovo", model_training = "pairwise", splits = first_rows, compare = FALSE)
+  }
+  expect_error_text(run(1:180), paste0("The training set of joint resample ", sQuote("B"), " has no row of class ", sQuote("a"), " with a positive case weight."))
+  testthat::expect_length(audit$fits, 0L)
+  # In resample B only rows that the pairs calibrate with have weight.
+  error <- testthat::expect_error(run(c(1:180, 340:360)))
+  testthat::expect_identical(conditionMessage(error), paste0("No eligible joint grid candidate: B: pair_1 Inductive1: ",
+    "The base training set of Inductive1 has no row of class ", sQuote("a"), " with a positive case weight."))
+  # Resample A was fitted: two settings for each of the three pairs.
+  testthat::expect_length(audit$fits, 6L)
 })
 
 testthat::test_that("a tune() ID may be called weights, except in a Bayes search with case weights", {

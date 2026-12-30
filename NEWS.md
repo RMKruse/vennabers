@@ -33,8 +33,8 @@
   column is added after `venn_abers_encode()` and is no part of the schema; new
   data may have it or not. With `tuning`, every candidate of a Grid or Bayes
   search learns with the weights of its own rows, and the selection metrics count
-  every assessment row once, as in tune. `frequency_weights()`, engines without
-  weight support, and weights together with pairwise `tuning` stop with an error.
+  every assessment row once, as in tune. `frequency_weights()` and engines
+  without weight support stop with an error.
 - The `fit` function of a `model_adapter()` receives case weights as plain
   numbers if it has an argument `weights`, as in
   `function(x, y, weights = NULL)`. Without this argument a weighted `fit()`

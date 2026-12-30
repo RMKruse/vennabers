@@ -17,11 +17,10 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
     identical(settings$tuning$strategy, "joint") && !is.null(settings$tuning$model)
   grid_joint <- joint_pairwise && .pairwise_grid_joint(settings$tuning, TRUE, settings$postprocessing)
   if (!is.null(settings$tuning$calibration) || joint_pairwise) {
-    chosen <- if (grid_joint) .choose_pairwise_joint(raw, base_workflow, outcome, parameters, counter) else
+    chosen <- if (grid_joint) .choose_pairwise_joint(raw, base_workflow, outcome, parameters, counter, weights) else
       if (!is.null(settings$tuning$calibration)) .choose_calibration(raw, base_workflow, outcome, parameters, counter, weights) else
-        .assess_pairwise_joint(raw, base_workflow, outcome, parameters, counter)
+        .assess_pairwise_joint(raw, base_workflow, outcome, parameters, counter, weights)
     raw <- chosen$data
-    # NULL after a pairwise joint search, which a weighted fit does not reach yet.
     weights <- chosen$weights
     parameters$requested <- chosen$settings
     plan <- .model_tuning_plan(chosen$settings, counter, chosen$pairs, chosen$pair_grid_id)

@@ -74,6 +74,9 @@ test-tailor-regression-processes.R
 test-tailor-regression.R
 test-tuning-case-weights-audit.R
 test-tuning-case-weights-calibration.R
+test-tuning-case-weights-pairwise-bayes.R
+test-tuning-case-weights-pairwise-grid.R
+test-tuning-case-weights-pairwise.R
 test-tuning-case-weights-postprocessing.R
 test-tuning-case-weights-processes.R
 test-tuning-case-weights-schema.R

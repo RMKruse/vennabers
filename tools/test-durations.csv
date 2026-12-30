@@ -1,10 +1,10 @@
 "file","seconds"
 "test-tuning-case-weights-audit.R",57.13
 "test-tuning-case-weights-calibration.R",55.297
-"test-tuning-case-weights-errors.R",8.984
+"test-tuning-case-weights-errors.R",10.226
 "test-tuning-case-weights-postprocessing.R",28.958
-"test-tuning-case-weights-processes.R",31.026
-"test-tuning-case-weights-schema.R",53.302
+"test-tuning-case-weights-processes.R",45.133
+"test-tuning-case-weights-schema.R",61.507
 "test-tuning-case-weights.R",23.151
 "test-details-scoring.R",9.4
 "test-prepared-resample-columns.R",6.893
@@ -153,3 +153,6 @@
 "test-adapter-case-weights.R",6.575
 "test-frozen-case-weights.R",5.497
 "test-fit-best.R",13.191
+"test-tuning-case-weights-pairwise-bayes.R",63.448
+"test-tuning-case-weights-pairwise-grid.R",52.769
+"test-tuning-case-weights-pairwise.R",26.482
