@@ -27,7 +27,8 @@
 "test-registration-processes.R",2.902
 "test-regression-mean-oracle.R",1.01
 "test-seed-rng-kind.R",22.971
-"test-tuning-replay-bayes-pairwise.R",937.154
+"test-tuning-replay-bayes-pairwise-joint.R",764.829
+"test-tuning-replay-bayes-pairwise-two-stage.R",350.52
 "test-upper-scan-oracle.R",1.504
 "test-postprocessing-bayes.R",372.607
 "test-tuning-replay-bayes-regression.R",400.595
@@ -151,4 +152,4 @@
 "test-schema-case-weights.R",30.207
 "test-adapter-case-weights.R",6.575
 "test-frozen-case-weights.R",5.497
-"test-fit-best.R",27.693
+"test-fit-best.R",13.191

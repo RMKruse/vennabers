@@ -1,8 +1,19 @@
 # Run from any directory: Rscript --vanilla tools/verify.R [processes=4] [tarball]
+# With --quick, files recorded above 60 seconds are left out, except those named
+# after it. That is for work in progress; CI and releases run without it.
 order_tests <- function(files, timings) {
   seconds <- timings$seconds[match(files, timings$file)]
   seconds[is.na(seconds)] <- max(c(0, timings$seconds))
   files[order(-seconds, files)]
+}
+
+# The quick profile: every file except those recorded above `limit` seconds.
+# Files without a recorded time and files named by the caller always run.
+quick_tests <- function(files, timings, named = character(), limit = 60) {
+  unknown <- setdiff(named, files)
+  if (length(unknown)) stop("No such test file: ", paste(unknown, collapse = ", "))
+  long <- timings$file[timings$seconds > limit]
+  files[!files %in% long | files %in% named]
 }
 
 run_test <- function(file, test_dir, output) {
@@ -32,7 +43,7 @@ run_test <- function(file, test_dir, output) {
   result
 }
 
-verify <- function(root, processes = 4L, tarball = NULL) {
+verify <- function(root, processes = 4L, tarball = NULL, quick = FALSE, named = character()) {
   if (length(processes) != 1L || is.na(processes) || processes < 1L) {
     stop("Processes must be a positive integer.")
   }
@@ -65,6 +76,14 @@ verify <- function(root, processes = 4L, tarball = NULL) {
   timing_file <- file.path(root, "tools", "test-durations.csv")
   timings <- read.csv(timing_file)
   stopifnot(!anyDuplicated(timings$file), all(is.finite(timings$seconds)), all(timings$seconds >= 0))
+  left_out <- character()
+  if (quick) {
+    selected <- quick_tests(files, timings, named)
+    left_out <- order_tests(setdiff(files, selected), timings)
+    files <- selected
+    cat("QUICK RUN, no full verification;", length(left_out), "files left out:\n")
+    cat(sprintf("  %s (%.0fs)\n", left_out, timings$seconds[match(left_out, timings$file)]), sep = "")
+  }
   files <- order_tests(files, timings)
   cat(length(files), "files;", processes, "processes; longest recorded durations first\n")
   started <- proc.time()[["elapsed"]]
@@ -88,18 +107,29 @@ verify <- function(root, processes = 4L, tarball = NULL) {
     print(results[bad, ], row.names = FALSE)
     stop("Verification failed; see logs in ", output)
   }
-  write.csv(results[c("file", "seconds")], timing_file, row.names = FALSE)
-  cat("PASS; refreshed", timing_file, "\n")
+  if (quick) {
+    # The table must keep the files left out, so a quick run never writes it.
+    cat("QUICK PASS, no full verification;", length(left_out), "files left out, see the list above\n")
+  } else {
+    write.csv(results[c("file", "seconds")], timing_file, row.names = FALSE)
+    cat("PASS; refreshed", timing_file, "\n")
+  }
   invisible(results)
+}
+
+usage <- "Usage: Rscript --vanilla tools/verify.R [processes=4] [tarball] [--quick [test-file.R ...]]"
+parse_arguments <- function(args) {
+  quick <- "--quick" %in% args
+  is_test <- grepl("(^|/)test-[^/]*[.]R$", args)
+  rest <- args[!is_test & args != "--quick"]
+  if (length(rest) > 2L || any(startsWith(rest, "-")) || (any(is_test) && !quick) ||
+      (length(rest) && !grepl("^[1-9][0-9]*$", rest[1]))) stop(usage)
+  list(processes = if (length(rest)) as.integer(rest[1]) else 4L,
+    tarball = if (length(rest) == 2L) rest[2], quick = quick, named = basename(args[is_test]))
 }
 
 if (sys.nframe() == 0L) {
   script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
   root <- dirname(dirname(normalizePath(script)))
-  args <- commandArgs(trailingOnly = TRUE)
-  if (length(args) > 2L || (length(args) && !grepl("^[1-9][0-9]*$", args[1]))) {
-    stop("Usage: Rscript --vanilla tools/verify.R [processes=4] [tarball]")
-  }
-  verify(root, if (length(args)) as.integer(args[1]) else 4L,
-    if (length(args) == 2L) args[2] else NULL)
+  do.call(verify, c(list(root), parse_arguments(commandArgs(trailingOnly = TRUE))))
 }

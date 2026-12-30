@@ -19,13 +19,29 @@ This installs the package and its tests in a temporary library and runs every
 test file once across four processes, longest files first. Failures, errors,
 warnings and skips all fail verification. Logs and results stay in the printed
 temporary directory, and a successful run refreshes `tools/test-durations.csv`.
-Use `R_LIBS` to point at an additional dependency library. A complete run takes
-about 16 minutes with four processes.
+Use `R_LIBS` to point at an additional dependency library.
+
+While you work on a change, run the quick profile and name the test files your
+change affects:
+
+```sh
+Rscript --vanilla tools/verify.R 9 --quick test-regression-grid.R
+```
+
+It leaves out every file recorded above 60 seconds in `tools/test-durations.csv`,
+except the files you name. Files without a recorded time always run. It lists
+the files left out and never changes the table. With nine processes on a
+Mac with 15 cores, a quick run takes about 4 minutes and a complete run about
+15.
+
+A quick run is no full verification. Run the complete suite once, on the state
+merged with the release branch, before you merge into that branch. CI, the
+weekly run against tidymodels and release acceptance always run the complete
+suite.
 
 CRAN checks use a short profile: `tests/cran-long-tests.txt` lists the process,
 worker and integration matrix files excluded there. Set `NOT_CRAN=true` to run
-the complete suite under `R CMD check`; `tools/verify.R` always runs every
-test file.
+the complete suite under `R CMD check`. `tools/verify.R` does not use this list.
 
 ## Measuring test coverage
 
