@@ -103,6 +103,24 @@
 - `calibrated_workflow()` no longer depends on the wording of a warning of
   workflows to recognize a base workflow without case weights.
 
+## Documentation
+
+- `?calibrated_workflow` has a new section on choosing and interpreting case
+  weights: which population the probabilities describe, why class weights
+  hardly change decisions at 0.5 after calibration, where to oversample, and
+  what the warning of `glm` about non-integer successes means. The workflow
+  guide shows this for a rare class.
+- The workflow guide explains the tailor steps and `cal_estimate_venn_abers()`,
+  and the new example `tailor-venn-abers.R` runs them.
+- `?calibrated_workflow`, `?calibrate_workflow` and the pages of the new
+  functions now say that calibration can make a good model worse, and which
+  combinations calibrate twice without a message.
+- `?calibrated_workflow` now says what happens to a factor level that the fit
+  data did not have, and that `nearest_neighbor()` with kknn stops for rows with
+  missing predictors.
+- `PARITY.md` lists case weights as an R extension of their own. General fit
+  arguments and an external `eval_set` stay unsupported.
+
 # vennabers 1.1.0
 
 No function, argument or default changes: code written for 1.0.0 runs

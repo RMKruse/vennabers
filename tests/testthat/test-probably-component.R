@@ -310,3 +310,10 @@ testthat::test_that("the plots of probably draw the calibrated predictions", {
   data <- numeric_predictions()
   draw(probably::cal_plot_regression(probably::cal_apply(data, cal_estimate_venn_abers(data, truth)), truth, .pred))
 })
+
+testthat::test_that("the example of the tailor steps and of this calibration runs without a warning", {
+  skip_if_no_integration("tailor", "probably", "tune", "yardstick")
+  # The script stops by itself if a value differs from the manual functions.
+  testthat::expect_no_warning(output <- utils::capture.output(shipped_example("tailor-venn-abers.R")))
+  testthat::expect_match(output, "mn_log_loss", fixed = TRUE, all = FALSE)
+})

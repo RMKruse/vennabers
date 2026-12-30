@@ -95,7 +95,8 @@ and commands for running the installed originals:
   sizes, full-model transfer, pairwise training and adoption of already fitted
   models.
 - [Learned postprocessing](articles/examples-postprocessing.html): Sigmoid,
-  Tailor and isotonic holdouts, ensembles and full compositions.
+  Tailor and isotonic holdouts, ensembles and full compositions, and Venn-Abers
+  as a step of a tailor or with probably.
 - [Grid and Bayes selection](articles/examples-tuning.html): binary, shared
   multiclass, pairwise and regression searches, including postprocessing.
 
