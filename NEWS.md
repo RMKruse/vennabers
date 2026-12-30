@@ -61,6 +61,11 @@
   method for 'predict' applied to an object of class "tailor"".
   `calibrate_workflow()` failed in the same way on a fitted workflow restored
   with `readRDS()`. If tailor is not installed, the error now names it.
+- `tune::finalize_workflow()` and `tune::fit_best()` work for a
+  `calibrated_workflow()`, also in a workflow set. They stopped with "need an
+  object with call component". `finalize_workflow()` returns the workflow
+  unchanged, because its own searches run inside `fit()`, and `fit_best()` gives
+  the same fit as `fit()` on the same rows.
 - `calibrate_workflow()` with a `schema` accepts a workflow whose recipe knows
   the weight column of its own fit. The encoded calibration and prediction data
   may contain a column of case weights, which is no part of the schema.
