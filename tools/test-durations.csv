@@ -1,4 +1,11 @@
 "file","seconds"
+"test-tuning-case-weights-audit.R",57.13
+"test-tuning-case-weights-calibration.R",55.297
+"test-tuning-case-weights-errors.R",8.984
+"test-tuning-case-weights-postprocessing.R",28.958
+"test-tuning-case-weights-processes.R",31.026
+"test-tuning-case-weights-schema.R",53.302
+"test-tuning-case-weights.R",23.151
 "test-details-scoring.R",9.4
 "test-prepared-resample-columns.R",6.893
 "test-single-precision.R",2.4
