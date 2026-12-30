@@ -98,6 +98,7 @@ All these sources are committed and excluded from the R source package by
 | `acceptance-v09-matrix.R` | 80 original Grid/Bayes cases and 40 targeted postprocessing cases; CLI and optional `MATRIX_ONLY` selection documented in its header |
 | `migration-v09.R` | Migration from the fixed 0.9.0 commit, 22 representative saved-object/refit paths |
 | `xgboost-early-stopping.R` | Real XGBoost early-stopping fits on every local fit; xgboost stays outside `Suggests`, so install it in a throwaway library and pass that after the candidate library |
+| `ecosystem.R` | Case weights and the tailor components with workflowsets, racing from finetune and a real XGBoost model, compared with plain weighted fits and the manual functions; see "Ecosystem check (1.x)" |
 | `corp-parity-reliabilitydiag.R` | Counter-comparison of the CORP estimate and both resampling bands of `corp_plot()` with reliabilitydiag 0.2.1 (48 runs); reliabilitydiag stays outside `Suggests`, so pass a throwaway library holding it |
 | `counter-comparison.sh` and its `counter-comparison-*` sources | Counter-comparison with MAPIE, calibrated-explanations and fast-ivap (ptocca/VennABERS); see "Counter-comparisons (1.x)" |
 | `corp-coverage-study.R` and `test-corp-coverage-study.R` | Simulated pointwise coverage of the CORP bands (hard criterion for the consistency band only) and one-call run time and memory; a measurement, not a performance gate |
@@ -199,6 +200,25 @@ gh workflow run tidymodels-main.yaml -f ref=<ref>     # or of another ref
 - The workflow tests the branch in `DEVELOPMENT_BRANCH`, or `dev` while that
   branch does not exist. Set it to the next minor's branch when that is opened;
   the change takes effect once it is on `main`.
+
+## Ecosystem check (1.x)
+
+`tools/ecosystem.R` runs weighted calibrated workflows and the two tailor steps
+with workflowsets, finetune and xgboost. None of these packages may enter
+`DESCRIPTION`, so no test or `R CMD check` covers them. It takes about half a
+minute. Run it at the minor checkpoint, by hand or on GitHub:
+
+```sh
+Rscript --vanilla tools/ecosystem.R <candidate-lib> <ecosystem-lib>
+gh workflow run ecosystem.yaml --ref <ref>            # once the file is on main
+```
+
+`<ecosystem-lib>` is a throwaway library with workflowsets, finetune, xgboost,
+lme4 and BradleyTerry2. Every line `ok` is a comparison with a calculation
+outside the package; any difference stops the script. The lines `limit` name
+what does not work today and is documented in `vignettes/tuning.Rmd`. A line
+`CHANGED` does not fail the run: check the limit again and change the vignette.
+stacks is not tested.
 
 ## Sigmoid procedure reference (1.x)
 

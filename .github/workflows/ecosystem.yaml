@@ -1,0 +1,44 @@
+# Case weights and the tailor components with workflowsets, racing (finetune)
+# and a real XGBoost model, against the CRAN releases of all three. None of them
+# is a dependency of vennabers, so R-CMD-check does not cover them. Part of the
+# minor checkpoint (tools/RELEASE.md); started by hand, never a required check.
+name: ecosystem
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  ecosystem:
+    name: workflowsets, finetune and XGBoost
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"all"'
+          extra-packages: >-
+            any::workflowsets any::finetune any::xgboost any::lme4 any::BradleyTerry2
+          # Its library must not reach the release matrix, which runs without these packages.
+          cache: false
+      - name: Record package versions
+        run: Rscript --vanilla tools/ci-environment.R "$RUNNER_TEMP/evidence"
+      - name: Install vennabers
+        run: R CMD INSTALL .
+      - name: Run the ecosystem check
+        run: Rscript --vanilla tools/ecosystem.R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecosystem
+          path: ${{ runner.temp }}/evidence
