@@ -33,6 +33,18 @@ stopifnot(length(unique(edge_calibration$key)) == 13L, nrow(edge_calibration) ==
   identical(edge[c("key", "row")], read("edge-input-new.csv")[c("key", "row")]),
   all(unhex(edge$lower) <= unhex(edge$upper)))
 
+# The weighted case has every role, positive weights with some zeros in the
+# second weight column, and those only in calibration rows.
+weighted <- read("weighted-input.csv")
+weighted_new <- read("vb-weighted-inductive.csv")
+weighted_scores <- read("vb-weighted-calibration.csv")
+stopifnot(identical(as.vector(table(weighted$role)[c("train", "calibration", "new")]), c(400L, 200L, 300L)),
+  !is.unsorted(match(weighted$role, c("train", "calibration", "new"))),
+  all(unhex(weighted$weight) > 0), sum(unhex(weighted$weight_zero) == 0) == 50L,
+  all(weighted$role[unhex(weighted$weight_zero) == 0] == "calibration"),
+  nrow(weighted_new) == 300L, nrow(weighted_scores) == 200L,
+  all(unhex(weighted_new$lower) <= unhex(weighted_new$upper)))
+
 # A vennabers that is not the package of the checkout stops the script before
 # it writes anything, although the version is the same.
 other <- tempfile("counter-comparison-checkout-")

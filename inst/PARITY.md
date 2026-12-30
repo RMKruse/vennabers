@@ -166,10 +166,11 @@ MAPIE and calibrated-explanations are compared by
 randomized sets) with 17,444 new rows, the 105 Cross cases with their folds
 (2,520 rows), and 33 one-vs-one/one-vs-rest cases with two to four classes
 (372 rows), for Cross with a shared two-fold plan. Precision is `NULL`, 0, 2,
--1 and 4, tolerance `1e-10` absolute. As a control, the main reference matches
+-1 and 4, tolerance `1e-10` absolute. One further MAPIE case trains its base
+model with case weights, see below. As a control, the main reference matches
 vennabers everywhere (at most `1.22e-15`) when multiclass rows are normalized as
 vennabers normalizes them; MAPIE and the main reference do not normalize rows
-themselves. Last checked on 2026-12-27 with the vennabers 1.2 development
+themselves. Last checked on 2026-12-30 with the vennabers 1.2 development
 sources, R 4.6.1 and Python 3.12 (NumPy 2.5.4) on macOS arm64; the earlier
 runs with calibrated-explanations 1.0.2, on 2026-10-25 with vennabers 1.0.0,
 on 2026-10-28 and on 2026-10-29 at the 1.1 minor checkpoint, gave identical
@@ -186,7 +187,8 @@ results.
 - **Compared:** `VennAbersCalibrator(cv = "prefit")`, the private core, the
   Inductive and Cross calibrators over stored per-fold arrays (binary and
   one-vs-one) and the private one-vs-rest function; lower and upper values, Log
-  and Brier points, class decisions.
+  and Brier points, class decisions. With case weights, one Inductive binary
+  case through MAPIE's public `fit(sample_weight = )`.
 - **Result:** The lower value matches everywhere. The upper value differs
   exactly where a new score lies above the largest (rounded) calibration
   score: MAPIE returns the last slope of the convex minorant there instead
@@ -203,15 +205,37 @@ results.
   ties: at a Log point of exactly 0.5, MAPIE's formula (like the main
   reference's) gives `0x1.fffffffffffffp-2` and class 0, while vennabers gives
   0.5 and the event.
-- **Not comparable:** MAPIE's own training paths (its own splits, `shuffle`
-  on by default where the main reference has it off, per-pair folds in Cross
-  multiclass), its public one-vs-rest, Brier on the prefit path, and
-  regression, which MAPIE does not offer.
+- **Case weights:** MAPIE gives each model fit the weights of its own rows and
+  leaves the calibrator unweighted, as `calibrated_workflow()` does. In one
+  generated case (400 training, 200 calibration and 300 new rows, positive
+  weights that are no counts, `precision = NULL`, the same split in both)
+  each package trains its own unpenalized logistic regression, with `glm()`
+  and with scikit-learn. The model scores agree within `3.4e-15` and the lower
+  values within `1.2e-16`. The upper values, Log and Brier points agree within
+  `2.3e-16`, except in the 26 new rows above the largest calibration score,
+  which show the difference explained above (up to 0.077 in the upper value);
+  with the added line they agree too. Two differences concern the use of
+  weights. MAPIE passes them through scikit-learn's `OneVsOneClassifier`, which
+  refuses them by default: the call works only with
+  `sklearn.set_config(enable_metadata_routing=True)` and a base model with
+  `set_fit_request(sample_weight=True)`. And MAPIE removes rows of weight 0
+  before its split, so they leave the calibration set too, while vennabers
+  counts every calibration row once. With weight 0 on 50 of the 200
+  calibration rows, vennabers returns unchanged values and MAPIE those of the
+  other 150 rows, again except above the largest of their scores. One case is
+  no evidence for Cross, multiclass or other models with weights.
+- **Not comparable:** MAPIE's own training paths beyond that case (its own
+  splits, `shuffle` on by default where the main reference has it off, per-pair
+  folds in Cross multiclass), its public one-vs-rest, Brier on the prefit path,
+  and regression, which MAPIE does not offer.
 - **Switching:** `cv = "prefit"` corresponds to `venn_abers()` on existing
   predictions. MAPIE's prefit path silently ignores `loss` and returns Log
   even for `"brier"`; vennabers applies `loss`. Above the largest calibration
   score, vennabers returns the upper value 1, as the main reference does. Two
   classes take MAPIE's binary path; see "Two-class factor truth".
+  `sample_weight` corresponds to `hardhat::importance_weights()` named with
+  `workflows::add_case_weights()`; remove rows of weight 0 yourself if they
+  must not calibrate.
 
 ### calibrated-explanations
 
