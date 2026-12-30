@@ -202,7 +202,10 @@ same_fit <- function(actual, id) {
 for (id in cross$wflow_id) same_fit(quiet(tune::fit_best(workflowsets::extract_workflow_set_result(cross, id))), id)
 passed("tune::fit_best() equals fit() for the calibrated workflows ", toString(cross$wflow_id))
 best <- workflowsets::rank_results(cross, rank_metric = "brier_class", select_best = TRUE)$wflow_id[1L]
+# workflowsets 1.1.1 finds select_best() only if tune is attached, for every set.
+suppressPackageStartupMessages(library(tune))
 same_fit(quiet(workflowsets::fit_best(cross, metric = "brier_class")), best)
+detach("package:tune")
 passed("workflowsets::fit_best() fits the best calibrated workflow of the set, ", best)
 
 # Racing and workflow sets with a component -----------------------------------
