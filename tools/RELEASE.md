@@ -82,7 +82,8 @@ temporary working directory. Leave `NOT_CRAN` unset for the short CRAN profile:
 `tests/cran-long-tests.txt` explicitly lists the longer process/worker and
 integration matrix files excluded there, without removing them from the
 tarball. `NOT_CRAN=true` enables the full in-check suite; `tools/verify.R`
-always executes every installed test file, irrespective of the CRAN profile.
+without `--quick` executes every installed test file, irrespective of the CRAN
+profile. Never use `--quick` for release evidence.
 Allow R's incoming/index/time checks their own online access and report their
 findings separately from product tests. Inspect each new NOTE and WARNING;
 do not inherit an earlier environment's explanations.
