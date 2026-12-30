@@ -335,6 +335,12 @@ Rscript --vanilla tools/corp-parity-reliabilitydiag.R /absolute/path/to/temporar
   output directory receives
   `summary.csv`, `causes.csv`, `examples.json`, their `-mapie-patched`
   variants and both environment records.
+- One MAPIE case trains the base model in both packages with case weights, so
+  the R side also needs parsnip, workflows, rsample and hardhat. Its rows in
+  `summary.csv` have the path `VennAbersCalibrator(inductive=True).fit(sample_weight)`,
+  its rows in `causes.csv` start with "case weights". The script stops when
+  MAPIE accepts weights without scikit-learn's metadata routing; then correct
+  `inst/PARITY.md`.
 - The same run compares fast-ivap, the binary IVAP from `ptocca/VennABERS`,
   through `counter-comparison-fast-ivap.py` on the binary fixtures and the
   constructed edge sets of `counter-comparison-inputs.R`, again with the main

@@ -15,6 +15,11 @@
 #   single point, scores at 0 and 1) whose new scores are every calibration
 #   score, the midpoints between them and points outside their range, with
 #   the vennabers results for precision NULL;
+# - weighted-input.csv, vb-weighted-calibration.csv, vb-weighted-inductive.csv:
+#   one binary case with case weights, whose base model both packages train
+#   themselves (400 training, 200 calibration and 300 new rows), with the
+#   source model's scores and the vennabers results for precision NULL. It
+#   needs parsnip, workflows, rsample and hardhat;
 # - vennabers-environment.txt.
 # Run from anywhere; the libraries are optional and put before the site
 # library. The first vennabers found must be built from this checkout; the
@@ -160,6 +165,52 @@ write_hex(do.call(rbind, lapply(names(edge_sets), function(name) with(edge_sets[
              class_brier = as.integer(predict(fit, new, loss = "brier", type = "class")))
 }))), "vb-binary-edge.csv")
 
+# One Inductive binary case with case weights. The other inputs hold stored
+# scores; here the weights act in the training of the base model, so each
+# package fits its own unpenalized logistic regression. glm() gets a tight
+# tolerance, as the scores must agree between two solvers. The truth has an
+# interaction the model lacks and the weights follow the predictors, so the
+# weighted fit ranks the rows differently from an unweighted one. The new rows
+# spread wider than the others and the seed is chosen so that the highest
+# calibration score is a non-event: the case then also reaches the range where
+# MAPIE's upper value differs.
+set.seed(20261240)
+sizes <- c(train = 400L, calibration = 200L, new = 300L)
+spread <- rep(c(1, 1, 2), sizes)
+weighted <- data.frame(role = rep(names(sizes), sizes), row = sequence(sizes),
+                       x1 = rnorm(900, sd = spread), x2 = rnorm(900, sd = spread))
+weighted$truth <- rbinom(900, 1, plogis(weighted$x1 - weighted$x2 + 1.5 * weighted$x1 * weighted$x2))
+weighted$weight <- exp(weighted$x1 + rnorm(900, sd = 0.5))
+# The same weights with every fourth calibration row at zero.
+weighted$weight_zero <- ifelse(weighted$role == "calibration" & weighted$row %% 4L == 0L, 0, weighted$weight)
+write_hex(weighted, "weighted-input.csv")
+weighted_fit <- function(weight) {
+  known <- weighted$role != "new"
+  data <- data.frame(weighted[known, c("x1", "x2")], truth = factor(weighted$truth[known], levels = c(1, 0)))
+  split <- rsample::make_splits(list(analysis = which(weighted$role == "train"),
+                                     assessment = which(weighted$role == "calibration")), data)
+  model <- parsnip::set_engine(parsnip::logistic_reg(), "glm", control = stats::glm.control(1e-14, 100))
+  base <- workflows::workflow() |> workflows::add_formula(truth ~ x1 + x2) |> workflows::add_model(model)
+  data$w <- hardhat::importance_weights(weight[known])
+  # glm() warns about non-integer successes for weights that are no counts.
+  fit <- withCallingHandlers(
+    generics::fit(workflows::add_case_weights(calibrated_workflow(base, "truth", splits = split), w), data),
+    warning = function(cnd) if (grepl("non-integer #successes", conditionMessage(cnd))) invokeRestart("muffleWarning"))
+  source <- workflows::extract_fit_engine(fit)$models[["Inductive1"]]
+  score <- function(role) predict(source, weighted[weighted$role == role, c("x1", "x2")], type = "prob")$.pred_1
+  new <- weighted[weighted$role == "new", c("x1", "x2")]
+  log <- venn_abers_details(fit, new, loss = "log")$details
+  brier <- venn_abers_details(fit, new, loss = "brier")$details
+  list(calibration = data.frame(row = seq_len(sizes[["calibration"]]), score = score("calibration")),
+       new = data.frame(row = log$row, score = score("new"), lower = log$lower, upper = log$upper,
+                        log = log$probability, brier = brier$probability))
+}
+weighted_result <- weighted_fit(weighted$weight)
+# The calibrator counts every calibration row once, whatever its weight.
+stopifnot(identical(weighted_result, weighted_fit(weighted$weight_zero)))
+write_hex(weighted_result$calibration, "vb-weighted-calibration.csv")
+write_hex(weighted_result$new, "vb-weighted-inductive.csv")
+
 # Manual multiclass OvO and OvR, Inductive and Cross. Matrices are padded to
 # four columns so that every case fits one table.
 mc_cal <- fixture("ovo-calibration.csv")
@@ -228,5 +279,5 @@ write_hex(do.call(rbind, mc_parts), "vb-multiclass-parts.csv")
 
 writeLines(c(R.version.string, paste("vennabers", packageVersion("vennabers"), "from", find.package("vennabers")),
              paste("R code identical to", root), paste("platform", R.version$platform)), file.path(out, "vennabers-environment.txt"))
-cat(sprintf("%d binary calibration sets, %d edge sets, %d multiclass cases written to %s\n", length(sets),
-            length(edge_sets), length(mc_inputs_cal), out))
+cat(sprintf("%d binary calibration sets, %d edge sets, 1 weighted case, %d multiclass cases written to %s\n",
+            length(sets), length(edge_sets), length(mc_inputs_cal), out))
