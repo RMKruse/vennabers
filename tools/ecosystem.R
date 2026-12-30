@@ -190,8 +190,23 @@ cross <- workflowsets::as_workflow_set(
   sigmoid = calibrated(xgboost$binary, postprocessing = list(method = "sigmoid", sigmoid_input = "probability",
                                                             strategy = "holdout", prop = .3)))
 cross <- quiet(workflowsets::workflow_map(cross, "fit_resamples", resamples = folds$binary, seed = 189, metrics = proper,
-                                          control = tune::control_resamples(save_pred = TRUE)))
+                                          control = tune::control_resamples(save_pred = TRUE, save_workflow = TRUE)))
 for (id in cross$wflow_id) check_mapped("workflow_map(\"fit_resamples\"), binary", cross, id)
+
+# fit_best() has nothing to finalize in a calibrated workflow, so it is fit() on
+# all rows. In a set it takes the best workflow.
+same_fit <- function(actual, id) {
+  direct <- quiet(parsnip::fit(workflowsets::extract_workflow(cross, id), data$binary))
+  stopifnot(identical(venn_abers_details(actual, new_data), venn_abers_details(direct, new_data)))
+}
+for (id in cross$wflow_id) same_fit(quiet(tune::fit_best(workflowsets::extract_workflow_set_result(cross, id))), id)
+passed("tune::fit_best() equals fit() for the calibrated workflows ", toString(cross$wflow_id))
+best <- workflowsets::rank_results(cross, rank_metric = "brier_class", select_best = TRUE)$wflow_id[1L]
+# workflowsets 1.1.1 finds select_best() only if tune is attached, for every set.
+suppressPackageStartupMessages(library(tune))
+same_fit(quiet(workflowsets::fit_best(cross, metric = "brier_class")), best)
+detach("package:tune")
+passed("workflowsets::fit_best() fits the best calibrated workflow of the set, ", best)
 
 # Racing and workflow sets with a component -----------------------------------
 
@@ -291,9 +306,6 @@ limit("finetune: a race of one workflow without tuning parameters stops",
       finetune::tune_race_win_loss(calibrations$binary, folds$binary, metrics = proper), "n < m")
 limit("tune: fit_best() has no calibration set for a tailor calibration",
       tune::fit_best(raced$binary), "`data_calibration`")
-# To be repaired here, so it is not in the vignette: issue #207.
-limit("vennabers: finalize_workflow() and fit_best() stop for a calibrated workflow",
-      tune::finalize_workflow(calibrations$binary, list()), "need an object with call component")
 # parsnip asks xgboost for one tree too many, so a search over `trees` scores a
 # slightly different model than the one it selects.
 trees <- function(k) quiet(parsnip::fit(parsnip::set_args(boosted("regression"), trees = k), y ~ x + z, data$regression))

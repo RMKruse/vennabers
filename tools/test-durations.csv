@@ -151,3 +151,4 @@
 "test-schema-case-weights.R",30.207
 "test-adapter-case-weights.R",6.575
 "test-frozen-case-weights.R",5.497
+"test-fit-best.R",27.693
