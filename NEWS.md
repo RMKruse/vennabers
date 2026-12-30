@@ -66,6 +66,12 @@
   object with call component". `finalize_workflow()` returns the workflow
   unchanged, because its own searches run inside `fit()`, and `fit_best()` gives
   the same fit as `fit()` on the same rows.
+- A `glm` base model now fits and predicts when a row has a factor level that no
+  training row had. `fit()` and `predict()` stopped with "must return finite
+  probabilities", although the probabilities were finite: `predict.glm()` marks
+  such rows in an attribute, which the check took for an invalid value. One row
+  with a rare level in the calibration set was enough. The probabilities are those
+  of the base workflow, and R's warning about the rank-deficient fit remains.
 - `calibrate_workflow()` with a `schema` accepts a workflow whose recipe knows
   the weight column of its own fit. The encoded calibration and prediction data
   may contain a column of case weights, which is no part of the schema.

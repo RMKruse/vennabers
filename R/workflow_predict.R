@@ -31,6 +31,11 @@
          if (length(rows) > shown) paste(" and", length(rows) - shown, "more"))
 }
 
+# Numbers of an engine without the attributes it puts on them: predict.glm()
+# marks the doubtful rows of a rank-deficient fit in "non-estim". Classed values
+# and matrices are no plain numbers and stay as they are for the caller's check.
+.plain_values <- function(x) if (is.object(x) || !is.null(dim(x)) || is.vector(x)) x else as.vector(x)
+
 # Returns `p` with every missing row set to NA in all columns; any other invalid
 # value stops and names its rows. `rows` labels them.
 .validate_base_probabilities <- function(p, n, classes, id, rows = seq_len(n), missing_ok = TRUE) {
@@ -40,6 +45,7 @@
     stop(id, " base workflow probability prediction returned ", nrow(p),
          " rows for ", n, " input rows.", call. = FALSE)
   }
+  if (is.data.frame(p)) p[] <- lapply(p, .plain_values)
   requirement <- paste0(id, " base workflow must return finite probabilities for original classes ",
     paste(sQuote(classes), collapse = ", "), " in columns ", paste(sQuote(expected), collapse = ", "))
   if (!is.data.frame(p) || !setequal(names(p), expected) ||
@@ -72,6 +78,7 @@
 
 # Missing values pass; infinite ones stop and name their rows.
 .validate_base_numeric <- function(x, label, rows = seq_along(x)) {
+  x <- .plain_values(x)
   if (!is.vector(x) || !(is.numeric(x) || is.logical(x) && all(is.na(x)))) {
     stop("`", label, "` must be a numeric vector of finite values.", call. = FALSE)
   }
