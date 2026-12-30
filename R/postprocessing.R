@@ -152,7 +152,8 @@
     # One draw per B gives each search its own stream: data-dependent draws of
     # another B's search (which may contain this P) cannot shift this one.
     search_seed <- if (!is.null(tuning_plan$model)) sample.int(.Machine$integer.max, 1L)
-    choose <- function() .choose_model(workflow, data[plan$B, , drop = FALSE], domain, settings, tuning_plan, role, id)
+    choose <- function() .choose_model(workflow, data[plan$B, , drop = FALSE], domain, settings, tuning_plan, role, id,
+                                       weights = domain$weights[plan$B])
     selected <- if (is.null(search_seed)) choose() else withr::with_seed(search_seed, choose())
     workflow <- selected$workflow
     if (!is.null(selected$diagnostics)) {

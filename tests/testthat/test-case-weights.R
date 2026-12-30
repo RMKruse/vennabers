@@ -2,17 +2,6 @@
 # reach only the fits of preprocessing and base model (ADR 0005). Every weight
 # is checked before the first of these fits.
 
-weighted_data <- function(weights = hardhat::importance_weights(rep(1:4, 20))) {
-  truth <- factor(rep(c("yes", "no", "no", "yes"), 20), levels = c("yes", "no"))
-  data.frame(x = sin(1:80) + as.integer(truth) / 2, z = cos(1:80 * 1.7), w = weights, truth = truth)
-}
-unweighted_base <- function(model = parsnip::logistic_reg(engine = "glm"), formula = truth ~ x + z) {
-  workflows::workflow() |> workflows::add_formula(formula) |> workflows::add_model(model)
-}
-fit_weighted <- function(data, ..., base = unweighted_base(), outcome = "truth") {
-  generics::fit(workflows::add_case_weights(calibrated_workflow(base, outcome, ..., seed = 1), w), data)
-}
-
 testthat::test_that("frequency weights are refused with both ways out", {
   skip_if_no_integration()
   data <- weighted_data(hardhat::frequency_weights(rep(1:4, 20)))
@@ -57,26 +46,35 @@ testthat::test_that("an engine without weight support is named before the first 
   testthat::expect_identical(fits, 1L)
 })
 
-testthat::test_that("tuning does not ignore case weights", {
+testthat::test_that("pairwise tuning does not ignore case weights", {
   skip_if_no_integration("tune")
-  data <- weighted_data()
-  base <- workflows::workflow() |>
-    workflows::add_recipe(recipes::recipe(truth ~ x + z, data) |> recipes::step_poly(x, degree = tune::tune("degree"))) |>
-    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
-  resamples <- function(d) rsample::vfold_cv(d, v = 2, strata = truth, pool = 0)
-  tuning <- list(strategy = "two_stage",
-                 model = list(method = "grid", grid = data.frame(degree = 1:2), resamples = resamples))
-  expect_error_text(fit_weighted(data, base = base, tuning = tuning), "does not use case weights yet")
-  # An outer resampling records the error of every fit instead of a result.
-  spec <- workflows::add_case_weights(calibrated_workflow(base, "truth", tuning = tuning, seed = 1), w)
-  outer <- suppressWarnings(suppressMessages(tune::fit_resamples(spec, resamples(data))))
-  testthat::expect_match(tune::collect_notes(outer)$note, "does not use case weights yet", fixed = TRUE)
+  audit <- weight_audit("classification")
+  data <- audit_data(three_classes())
+  resamples <- function(d) rsample::vfold_cv(d, v = 2)
+  loss <- list(method = "grid", grid = data.frame(option = c("log", "brier")), resamples = resamples)
+  grid <- size_search("grid")
+  recipe <- recipes::recipe(truth ~ ., data[names(data) != "w"])
+  tuned <- workflows::workflow() |> workflows::add_model(audit$spec) |>
+    workflows::add_recipe(recipes::step_poly(recipe, x, degree = tune::tune("size")))
+  refused <- function(base, tuning, ...) {
+    spec <- calibrated_workflow(base, "truth", classification = "ovo", model_training = "pairwise", tuning = tuning, seed = 1, ...)
+    text <- "does not use case weights yet with `tuning` and pairwise model training"
+    expect_error_text(generics::fit(workflows::add_case_weights(spec, w), data), text)
+    # An outer resampling records the error of every fit instead of a result.
+    outer <- suppressWarnings(suppressMessages(tune::fit_resamples(workflows::add_case_weights(spec, w), resamples(data))))
+    testthat::expect_match(tune::collect_notes(outer)$note, text, fixed = TRUE)
+  }
+  refused(tuned, list(strategy = "two_stage", model = grid))
+  refused(tuned, list(strategy = "joint", model = grid[c("method", "grid")], joint_resamples = resamples))
+  refused(tuned, list(strategy = "joint", model = size_search("bayes"), joint_resamples = resamples))
+  refused(unweighted_base(audit$spec, truth ~ .), list(strategy = "joint", calibration = loss, selection_prop = .4),
+    loss = quote(tune::tune("option")))
+  testthat::expect_length(audit$fits, 0L)
 })
 
 # Inductive binary ------------------------------------------------------------
 
 # glm warns about non-integer successes; the weights here are whole numbers.
-state_of <- function(fitted) workflows::extract_fit_engine(fitted)
 source_of <- function(fitted) workflows::extract_fit_engine(state_of(fitted)$models[[1L]])
 # Calibration and training rows of the only split.
 rows_of <- function(fitted) state_of(fitted)$folds$Inductive1[c("analysis", "assessment")]
@@ -255,41 +253,6 @@ testthat::test_that("weighted fits run in outer resampling and last_fit()", {
 
 # Every other local fit -------------------------------------------------------
 
-# An engine that records the rows and the weights of every fit. The column `id`
-# names a row. Its predictions depend on the learned rows but not on their
-# weights, so a weighted and an unweighted fit calibrate the same scores.
-weight_audit <- function(mode) {
-  audit <- new.env()
-  audit$fits <- list()
-  learn <- function(x, y, weights = NULL) {
-    audit$fits[[length(audit$fits) + 1L]] <- list(id = x$id, y = y, weights = weights)
-    list(levels = levels(y), centre = mean(x$id))
-  }
-  number <- function(object, new_data) sin(new_data$id) + object$centre / 1000
-  prob <- function(object, new_data) {
-    score <- vapply(seq_along(object$levels), function(i) exp(sin(new_data$id * i + object$centre)), numeric(nrow(new_data)))
-    score <- matrix(score, nrow(new_data))
-    stats::setNames(as.data.frame(score / rowSums(score)), paste0(".pred_", object$levels))
-  }
-  model <- "va_weight_audit"
-  register_reference_engine(model, mode, learn, if (mode == "regression") number else prob,
-    type = if (mode == "regression") "numeric" else "prob", weights = TRUE)
-  audit$spec <- parsnip::new_model_spec(model, args = list(), eng_args = NULL, mode = mode, method = NULL, engine = "reference")
-  audit
-}
-audit_data <- function(truth) {
-  n <- length(truth)
-  # No two positive weights are equal, and no weight is its row number.
-  w <- sqrt(seq_len(n)) * ifelse(seq_len(n) %% 9 == 0, 0, 1)
-  data.frame(id = 1000 + rev(seq_len(n)), x = cos(seq_len(n)), w = hardhat::importance_weights(w), truth = truth)
-}
-three_classes <- function(n = 90) factor(rep(c("a", "b", "c", "a", "c", "b"), length.out = n))
-audit_tasks <- function() list(
-  binary = list(truth = factor(rep(c("yes", "no", "no"), 30), levels = c("yes", "no"))),
-  ovo = list(truth = three_classes(), classification = "ovo"),
-  ovr = list(truth = three_classes(), classification = "ovr"),
-  pairwise = list(truth = three_classes(), classification = "ovo", model_training = "pairwise"),
-  regression = list(truth = sin(1:90) + 1:90 / 50))
 # One shared component, or one per class pair with its rows of the data.
 parts_of <- function(state, n) if (is.null(state$pair_models)) list(c(unclass(state), list(rows = seq_len(n)))) else state$pair_models
 

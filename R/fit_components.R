@@ -18,9 +18,11 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
   grid_joint <- joint_pairwise && .pairwise_grid_joint(settings$tuning, TRUE, settings$postprocessing)
   if (!is.null(settings$tuning$calibration) || joint_pairwise) {
     chosen <- if (grid_joint) .choose_pairwise_joint(raw, base_workflow, outcome, parameters, counter) else
-      if (!is.null(settings$tuning$calibration)) .choose_calibration(raw, base_workflow, outcome, parameters, counter) else
+      if (!is.null(settings$tuning$calibration)) .choose_calibration(raw, base_workflow, outcome, parameters, counter, weights) else
         .assess_pairwise_joint(raw, base_workflow, outcome, parameters, counter)
     raw <- chosen$data
+    # NULL after a pairwise joint search, which a weighted fit does not reach yet.
+    weights <- chosen$weights
     parameters$requested <- chosen$settings
     plan <- .model_tuning_plan(chosen$settings, counter, chosen$pairs, chosen$pair_grid_id)
     plan$config <- settings$tuning
@@ -238,7 +240,8 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
     analysis <- folds[[id]]$analysis
     assessment <- folds[[id]]$assessment
     if (is.null(settings$postprocessing)) {
-      selected <- .choose_model(workflow, local[analysis, , drop = FALSE], domain, settings, tuning_plan, role = "source", id)
+      selected <- .choose_model(workflow, local[analysis, , drop = FALSE], domain, settings, tuning_plan, role = "source", id,
+                                weights = domain$weights[analysis])
       model_selection[id] <- list(selected$diagnostics)
       models[[id]] <- tryCatch(.fit_base_model(selected$workflow, local[analysis, , drop = FALSE], tuning_plan$counter,
                                                domain$weights[analysis]),
@@ -306,7 +309,7 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
   id <- utils::tail(make.unique(c(names(sources$folds), "Full1")), 1L)
   diagnostics <- NULL
   if (is.null(settings$postprocessing)) {
-    selected <- .choose_model(domain$workflow, local, domain, settings, tuning_plan, role = "full", id)
+    selected <- .choose_model(domain$workflow, local, domain, settings, tuning_plan, role = "full", id, weights = domain$weights)
     model <- tryCatch(.fit_base_model(selected$workflow, local, tuning_plan$counter, domain$weights),
       error = function(e) stop(.domain_label(domain, id), " base workflow training: ", conditionMessage(e), call. = FALSE))
     selection <- selected$diagnostics
