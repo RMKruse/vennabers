@@ -38,7 +38,8 @@ postprocessing_replay_snapshot <- function(fit, new, schema = NULL) {
 environment(postprocessing_replay_snapshot) <- globalenv() # see helper-snapshots.R
 
 # Shared checks for the independently scheduled search/domain replay tests.
-check_tuning_replay <- function(search, domain) {
+# A slow combination has one test file per strategy.
+check_tuning_replay <- function(search, domain, strategies = c("joint", "two_stage")) {
   skip_if_no_integration("tune", "yardstick", "future", "rpart")
   snapshot <- function(fit, new, schema = NULL) {
     tuning <- venn_abers_tuning(fit)
@@ -58,7 +59,7 @@ check_tuning_replay <- function(search, domain) {
   }
   saved <- tempfile(fileext = ".rds")
   on.exit(unlink(saved), add = TRUE)
-  for (strategy in c("joint", "two_stage")) {
+  for (strategy in strategies) {
     data <- withr::with_seed(81, data.frame(x = stats::rnorm(720),
       truth = if (domain == "regression") stats::rnorm(720) else
         factor(rep(if (domain == "binary") c("a", "b") else c("a", "b", "c"), length.out = 720))))

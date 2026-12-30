@@ -84,7 +84,8 @@ test-tuning-case-weights.R
 test-tuning-replay-bayes-binary.R
 test-tuning-replay-bayes-ovo.R
 test-tuning-replay-bayes-ovr.R
-test-tuning-replay-bayes-pairwise.R
+test-tuning-replay-bayes-pairwise-joint.R
+test-tuning-replay-bayes-pairwise-two-stage.R
 test-tuning-replay-bayes-regression.R
 test-tuning-replay-grid-binary.R
 test-tuning-replay-grid-ovo.R
