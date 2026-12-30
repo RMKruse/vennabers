@@ -3,7 +3,8 @@
 Runs MAPIE, calibrated-explanations and, as a control, the main reference
 venn-abers 1.5.4 on the inputs written by counter-comparison-inputs.R and
 compares every result with the vennabers result at absolute tolerance 1e-10
-(inst/PARITY.md, "Counter-comparisons"). Not binding: differences are
+(inst/PARITY.md, "Counter-comparisons"). One MAPIE case trains its own base
+model with case weights. Not binding: differences are
 explained, never fixed. Normally started by counter-comparison.sh:
 
     python -I tools/counter-comparison-mapie-ce.py <data> <out> [--mapie-patched]
@@ -26,6 +27,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+import sklearn
+from sklearn.linear_model import LogisticRegression
 
 import mapie
 import calibrated_explanations
@@ -520,6 +523,94 @@ for r in results:
 written = {precision for precision, _ in vb_bin}
 skipped = {path: written - precisions for path, precisions in compared.items() if precisions != written}
 assert not skipped, f"precisions not compared: {skipped}"
+
+# ------------------------------------------------- binary with case weights
+# One Inductive case written for precision None only, hence after the check
+# above. MAPIE trains its own base model here, through its public fit().
+# shuffle=False with a whole number as calib_size puts the calibration rows last,
+# as the vennabers split does.
+weighted = defaultdict(list)
+for r in read("weighted-input.csv"):
+    weighted[r["role"]].append(r)
+known = weighted["train"] + weighted["calibration"]
+
+
+def column(rows, *names):
+    return np.array([[num(r[name]) for name in names] for r in rows])
+
+
+def mapie_weighted(weight):
+    """MAPIE fitted on the known rows: its results on the new rows, its source scores and calibration labels."""
+    model = LogisticRegression(C=np.inf, solver="newton-cholesky", tol=1e-12, max_iter=1000)
+    n_calibration = len(weighted["calibration"])
+    if weight is not None:
+        weight = column(known, weight).ravel()
+        # Rows of weight 0 leave MAPIE's data before the split.
+        n_calibration = int((weight[len(weighted["train"]):] > 0).sum())
+        model.set_fit_request(sample_weight=True)
+    calibrator = VennAbersCalibrator(estimator=model, inductive=True)
+    calibrator.fit(column(known, "x1", "x2"), column(known, "truth").ravel().astype(int), sample_weight=weight,
+                   calib_size=n_calibration, shuffle=False)
+    pair, = calibrator.va_calibrator_.multiclass_va_estimators
+    x_new = column(weighted["new"], "x1", "x2")
+    p, bounds = calibrator.predict_proba(x_new, p0_p1_output=True)
+    return dict(lower=bounds[0][:, 0], upper=bounds[0][:, 1], log=p[:, 1],
+                brier=calibrator.predict_proba(x_new, loss="brier")[:, 1],
+                calibration=pair.clf_p_cal[0][:, 1], labels=pair.clf_y_cal[0].ravel().astype(float),
+                new=pair.estimators[1].predict_proba(x_new)[:, 1])
+
+
+def reference_core(scores, labels, new):
+    core = rva.VennAbers()
+    core.fit(two(scores), labels)
+    p, bounds = core.predict_proba(two(new))
+    return dict(lower=bounds[:, 0], upper=bounds[:, 1], log=p[:, 1])
+
+
+# MAPIE hands sample_weight to scikit-learn's OneVsOneClassifier, which refuses
+# it unless metadata routing is on (inst/PARITY.md).
+try:
+    mapie_weighted("weight")
+    sys.exit("MAPIE now accepts sample_weight without metadata routing; update inst/PARITY.md.")
+except (ValueError, RuntimeError) as error:
+    assert "enable_metadata_routing=True" in str(error), error
+with sklearn.config_context(enable_metadata_routing=True):
+    fits = {weight: mapie_weighted(weight) for weight in ("weight", "weight_zero", None)}
+vb_new = read("vb-weighted-inductive.csv")
+vb_weighted = {name: column(vb_new, name).ravel() for name in ("score", "lower", "upper", "log", "brier")}
+vb_scores = column(read("vb-weighted-calibration.csv"), "score").ravel()
+keys = [f"weighted|row{r['row']}" for r in vb_new]
+fit = fits["weight"]
+path = "VennAbersCalibrator(inductive=True).fit(sample_weight)"
+record(MAPIE, path, "binary", "Inductive", "-", "none", "-", "source score, calibration rows",
+       fit["calibration"], vb_scores)
+record(MAPIE, path, "binary", "Inductive", "-", "none", "-", "source score, new rows",
+       fit["new"], vb_weighted["score"], keys)
+for q in ["lower", "upper", "log"]:
+    record(MAPIE, path, "binary", "Inductive", "-", "none", "log", "point" if q == "log" else q,
+           fit[q], vb_weighted[q], keys)
+record(MAPIE, path, "binary", "Inductive", "-", "none", "brier", "point", fit["brier"], vb_weighted["brier"], keys)
+# Control: the main reference's core on the scores of MAPIE's weighted model.
+control = reference_core(fit["calibration"], fit["labels"], fit["new"])
+for q in ["lower", "upper", "log"]:
+    record(REF, "VennAbers (core) on MAPIE's weighted model", "binary", "Inductive", "-", "none", "log",
+           "point" if q == "log" else q, control[q], vb_weighted[q], keys)
+above = vb_weighted["score"] > vb_scores.max()
+record_cause(MAPIE, "case weights: lower value differs nowhere", "none", off(fit["lower"], vb_weighted["lower"]), False)
+record_cause(MAPIE, "case weights: other values differ only above the largest calibration score", "none",
+             off(fit["upper"], vb_weighted["upper"]) | off(fit["log"], vb_weighted["log"])
+             | off(fit["brier"], vb_weighted["brier"]), above)
+# With weights of 0 on calibration rows, vennabers returns the same values. MAPIE
+# returns what the main reference gives without these rows.
+zero = fits["weight_zero"]
+kept = column(weighted["calibration"], "weight_zero").ravel() > 0
+without = reference_core(vb_scores[kept], column(weighted["calibration"], "truth").ravel()[kept], vb_weighted["score"])
+record_cause(MAPIE, "case weights: calibration rows of weight 0 are left out", "none",
+             off(zero["lower"], vb_weighted["lower"]) | off(zero["upper"], vb_weighted["upper"]),
+             ~off(zero["lower"], without["lower"])
+             & (~off(zero["upper"], without["upper"]) | (vb_weighted["score"] > vb_scores[kept].max())))
+# The case shows weights only if MAPIE's own values change without them.
+assert off(fits[None]["lower"], fit["lower"]).mean() > 0.5, "the weighted case does not depend on the weights"
 
 write_csv(f"summary{SUFFIX}.csv", results)
 write_csv(f"causes{SUFFIX}.csv", causes)
