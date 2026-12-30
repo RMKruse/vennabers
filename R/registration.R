@@ -84,9 +84,10 @@
 }
 
 # Callback adapters reuse the public fit entry point: their validated callbacks
-# arrive as `parameters` (see model_adapter()).
+# arrive as `parameters` (see model_adapter()). The registration cannot depend
+# on a callback, so .require_adapter_weights() checks each one.
 .register_model_adapter <- function() {
-  .register_model("vennabers_adapter", "callbacks", "fit_vennabers")
+  .register_model("vennabers_adapter", "callbacks", "fit_vennabers", weights = TRUE)
 }
 
 #' @export

@@ -18,9 +18,14 @@ model_adapter <- function(mode, fit, predict) {
   parsnip::set_engine(spec, "callbacks", parameters = callbacks)
 }
 
-.fit_model_adapter <- function(x, y, callbacks) {
+# Without weights the callback is called with x and y only, so its own default
+# for `weights` holds.
+.fit_model_adapter <- function(x, y, callbacks, weights = NULL) {
+  # An adapter in a plain workflow comes here without .validate_case_weights().
+  if (!is.null(weights)) .require_adapter_weights(callbacks)
   if (is.data.frame(y) && ncol(y) == 1L) y <- y[[1L]]
-  state <- tryCatch(callbacks$fit(as.data.frame(x), y),
+  state <- tryCatch(if (is.null(weights)) callbacks$fit(as.data.frame(x), y) else
+                      callbacks$fit(as.data.frame(x), y, weights = weights),
                     error = function(e) stop("model_adapter() `fit` callback: ", conditionMessage(e), call. = FALSE))
   structure(list(state = state, predict = callbacks$predict, mode = callbacks$mode,
                  class_levels = if (callbacks$mode == "classification") levels(y)),
