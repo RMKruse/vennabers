@@ -79,8 +79,15 @@
   .register_model_adapter()
 }
 
+# A search with case weights uses its own engine, because parsnip reserves the
+# argument `weights` in an engine that takes them. In the other one it stays free
+# for a tune() ID of that name.
+.proxy_engines <- c(plain = "proxy", weights = "proxy_with_weights")
+
+.proxy_engine <- function(weight_column) .proxy_engines[[if (is.null(weight_column)) "plain" else "weights"]]
+
 .register_grid_proxy <- function() {
-  .register_model("vennabers_grid", "proxy", "fit_vennabers_proxy")
+  .register_model("vennabers_grid", unname(.proxy_engines), "fit_vennabers_proxy", weights = .proxy_engines[["weights"]])
 }
 
 # Callback adapters reuse the public fit entry point: their validated callbacks

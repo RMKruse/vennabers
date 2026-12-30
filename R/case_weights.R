@@ -26,10 +26,15 @@
     stop("Engine ", sQuote(spec$engine), " of ", class(spec)[1L], "() does not support case weights. ",
          "Choose another engine, or fit without the weights.", call. = FALSE)
   }
-  # The searches do not use the weights yet, and none may ignore them.
-  if (!is.null(parameters$requested$tuning)) {
-    stop("calibrated_workflow() does not use case weights yet with `tuning`. ",
-         "Fit without `add_case_weights()` and without the weight column.", call. = FALSE)
+  tuning <- parameters$requested$tuning
+  # The pairwise searches do not use the weights yet, and none may ignore them.
+  if (!is.null(tuning) && identical(parameters$requested$model_training, "pairwise")) {
+    stop("calibrated_workflow() does not use case weights yet with `tuning` and pairwise model training. ",
+         "Use `model_training = \"shared\"`, or fit without `add_case_weights()` and without the weight column.", call. = FALSE)
+  }
+  # tune_bayes() passes the parameters by their IDs, next to the weights of parsnip.
+  for (search in tuning[c("model", "calibration")]) if (identical(search$method, "bayes") && "weights" %in% search$ids) {
+    stop("A Bayes search with case weights cannot tune a parameter with the ID `weights`; choose another ID.", call. = FALSE)
   }
   invisible(NULL)
 }
@@ -102,13 +107,20 @@
   list(zero_calibration_rows = sum(zero))
 }
 
+# A name for the weight column of a private copy, beside the columns it has.
+.free_weight_column <- function(columns) utils::tail(make.unique(c(columns, "..case_weights")), 1L)
+
+.name_weights <- function(workflow, column) {
+  if (is.null(column)) workflow else rlang::inject(workflows::add_case_weights(workflow, !!column))
+}
+
 # A private copy of the base workflow and its training data with the weights as
 # a column. workflows takes the column out before a formula or a variable
 # selection sees it. A recipe has to know the column, in its own role.
 .with_case_weights <- function(workflow, data, weights) {
   column <- .recipe_weight_column(workflow)
   if (is.null(column)) {
-    column <- utils::tail(make.unique(c(names(data), "..case_weights")), 1L)
+    column <- .free_weight_column(names(data))
     pre <- workflows::extract_preprocessor(workflow)
     if (inherits(pre, "recipe")) {
       workflow <- workflows::update_recipe(workflow, .recipe_with_weights(pre, column),
@@ -116,5 +128,5 @@
     }
   }
   data[[column]] <- hardhat::importance_weights(weights)
-  list(workflow = rlang::inject(workflows::add_case_weights(workflow, !!column)), data = data)
+  list(workflow = .name_weights(workflow, column), data = data)
 }
