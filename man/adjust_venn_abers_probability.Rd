@@ -47,26 +47,47 @@ act on the calibrated probabilities; before it they are an error.
 The adjustment learns on the calibration set: the rows given to \code{fit()} as
 \code{data_calibration}, which must not have trained the model. In resampling,
 tune splits them off each analysis set itself. With ten folds that is a tenth of
-the analysis set, so the final fit can have a much larger calibration set than
-the resamples that assess it.
-Every class must be observed there if the outcome has three or more classes; a
-resample without one fails and its note names the class. Rows without a prediction
-are dropped with a warning.
+the analysis set, about 9 \% of the data. The final fit can have a much larger
+calibration set than the resamples that assess it. Every class must be observed
+there if the outcome has three or more classes; a resample without one fails and
+its note names the class. Rows without a prediction are dropped with a warning.
 
 All calibrations of a tailor learn on the same rows, so a second one, before or
 after this adjustment, is an error. To calibrate a postprocessed model, use
 \code{\link{calibrated_workflow}(postprocessing = )}, which holds out separate
 rows for each. \code{\link{calibrate_workflow}} refuses a workflow that already
-contains this adjustment.
+contains this adjustment. A workflow made by \code{\link{calibrated_workflow}} is
+calibrated already; adding this adjustment to it calibrates a second time, without
+a message.
 
-Case weights of the workflow affect the model only. The adjustment never sees
-them and learns unweighted; \code{print()} says so.
+Calibration can make a good model worse, above all with a small calibration set.
+Compare the calibrated with the uncalibrated model by a proper score, such as
+\code{\link{log_loss}} or \code{\link{brier_score}}, on rows that trained neither.
 
 The adjustment needs \pkg{tailor}, but not \pkg{probably}. A fitted workflow that
 was saved with \code{saveRDS()} predicts in a new session in which only
 \pkg{workflows} is attached; tailor and vennabers must be installed there.
 }
+\section{Case weights and sampling}{
+Case weights of the workflow affect the model only. The adjustment never sees
+them and learns unweighted; \code{print()} says so.
+
+Every calibration row counts once. A table with one row per cell and a column of
+counts therefore gives wrong probabilities, without an error: expand it to one row
+per observation first. To oversample a rare class, use a step in the recipe of the
+workflow, which leaves the calibration set as it is.
+
+The calibrated probabilities refer to cases that are sampled like the calibration
+rows, not to the population behind survey weights or a case-control design. Class
+weights lose most of their effect on decisions at a probability of 0.5, because
+the calibration restores the class frequencies of its rows. Use
+\code{tailor::adjust_probability_threshold()} after this adjustment to find more
+cases of a rare class.
+}
 \section{Bounds and tune}{
+The bounds are two probabilities, one for each label the new case can have. They are
+not a confidence interval.
+
 tune 2.1.0 takes every column that starts with \code{.pred} for a class
 probability when it summarizes predictions. With \code{bounds = TRUE},
 \code{augment()} on the result of \code{last_fit()} or \code{fit_resamples()} and

@@ -39,7 +39,9 @@ apply any threshold or range to the calibrated predictions. A workflow with
 \code{\link{adjust_venn_abers_probability}()} or
 \code{\link{adjust_venn_abers_numeric}()} is already Venn-Abers calibrated and is
 refused as well.
-\code{\link{calibrated_workflow}} likewise rejects these postprocessors.}
+\code{\link{calibrated_workflow}} likewise rejects these postprocessors.
+A fitted \code{\link{calibrated_workflow}} is accepted, but it is calibrated
+already: this function then calibrates a second time, without a message.}
 \item{data_calibration}{A nonempty data frame in the original learned input
 format, including the outcome. Do not pre-bake the data. Rows for which the
 stored workflow returns a missing prediction, usually because of missing
@@ -49,7 +51,7 @@ Every row counts once. A \code{hardhat::frequency_weights()} column is therefore
 an error: expand the data to one row per observation. A
 \code{hardhat::importance_weights()} column has no effect on the calibrator, and
 \code{print()} of the result names it as ignored, unless the workflow learned it
-as an ordinary predictor. Such a column is recognised by its class, not by its
+as an ordinary predictor. Such a column is recognized by its class, not by its
 name; a plain number is no weight.}
 \item{outcome}{One column name matching the trained outcome. Calibration truth
 must be a nonmissing factor with exactly the trained class universe; missing
@@ -137,7 +139,22 @@ refitted or bypassed through an extracted engine or a raw fallback.
 The user is responsible for keeping the new calibration data outside all earlier
 model, preprocessing, postprocessing and parameter-selection data. Assessment
 data must also be separate from calibration and selection. This history is not
-automatically verified. Frozen adoption is an R extension, neither Cross
+automatically verified.
+
+The calibrated probabilities refer to cases that are sampled like the rows of
+\code{data_calibration}, whatever weights or oversampling the workflow was trained
+with. Use rows as they were observed: do not oversample a class in them or reduce
+one. Balanced classes in the training of the workflow therefore lose most of their
+effect on decisions at 0.5; compare the calibrated probability with a smaller
+threshold instead.
+
+Calibration can make a good model worse, above all with few calibration rows.
+Compare the result with the original workflow by a proper score, such as
+\code{\link{log_loss}} or \code{\link{brier_score}}, on rows that trained neither.
+For multiclass models of tabular data, independent evidence that Venn-Abers helps
+is weak; see \sQuote{Multiclass} in \code{\link{adjust_venn_abers_probability}}.
+
+Frozen adoption is an R extension, neither Cross
 calibration nor full-model transfer. \code{\link{calibrated_workflow}} is the
 separate path that trains new base workflows on its own split.
 

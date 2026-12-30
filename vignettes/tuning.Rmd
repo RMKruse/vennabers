@@ -240,6 +240,12 @@ therefore resamples it, also a race from finetune. On its own it cannot be
 raced: finetune stops with an unclear error, as for any workflow without tuning
 parameters.
 
+For the same reason there is nothing to finalize: `tune::finalize_workflow()`
+returns a calibrated workflow unchanged. `tune::fit_best()` gives the same fit as
+`fit()` on the same rows; it needs results from
+`control_resamples(save_workflow = TRUE)`. `workflowsets::fit_best()` of
+workflowsets 1.1.1 also needs `library(tune)`, with every workflow set.
+
 To race the parameters of the model, race the base workflow and calibrate the
 winner. workflowsets and finetune are not vennabers dependencies, so this chunk
 is not run:
@@ -268,8 +274,9 @@ final fit on other rows. With case weights, take them off the winner with
 
 A workflow with `adjust_venn_abers_probability()` or
 `adjust_venn_abers_numeric()` in its tailor can be raced directly: the step is
-learned again for every candidate, on rows that tune holds back. Two limits come
-from tune and parsnip, not from these steps:
+learned again for every candidate, on rows that tune holds back. These are few: with
+ten folds, about 9% of the data. Two limits come from tune and parsnip, not from
+these steps:
 
 - `tune::fit_best()` stops for every tailor with a calibration, because it has no
   argument for the calibration set. Use `tune::finalize_workflow()`, then

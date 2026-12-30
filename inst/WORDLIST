@@ -12,6 +12,7 @@ DSC
 Dimitriadis
 Elkan
 Fedorova
+finetune
 Gammerman
 Gneiting
 Holzmüller
@@ -75,6 +76,7 @@ integrations
 isotonic
 ivap
 ji
+kknn
 knitr
 ldots
 le
@@ -97,6 +99,8 @@ nonfinite
 nonmissing
 nonsyntactic
 overfits
+oversample
+Oversample
 pkgdown
 pnas
 postprocessing
@@ -150,4 +154,5 @@ unsummarized
 untuned
 venn
 winsorized
+workflowsets
 xgboost

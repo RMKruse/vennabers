@@ -44,11 +44,11 @@ workflow returns only \code{.pred}.
 The adjustment learns on the calibration set: the rows given to \code{fit()} as
 \code{data_calibration}, which must not have trained the model. In resampling,
 tune splits them off each analysis set itself. With ten folds that is a tenth of
-the analysis set, so the final fit can have a much larger calibration set than
-the resamples that assess it. A fixed \code{m} moderates a small calibration set
-more than a large one; \code{epsilon} keeps the level about the same. At least
-three calibration rows are needed. Rows without a prediction are dropped with a
-warning.
+the analysis set, about 9 \% of the data. The final fit can have a much larger
+calibration set than the resamples that assess it. A fixed \code{m} moderates a
+small calibration set more than a large one; \code{epsilon} keeps the level about
+the same. At least three calibration rows are needed. Rows without a prediction
+are dropped with a warning.
 
 \code{tailor::adjust_numeric_range()} may follow this adjustment; before it, it is
 an error. It limits the prediction and leaves the bounds unchanged, so a limited
@@ -58,10 +58,13 @@ All calibrations of a tailor learn on the same rows, so a second one, before or
 after this adjustment, is an error. To calibrate a postprocessed model, use
 \code{\link{calibrated_workflow}(postprocessing = )}, which holds out separate
 rows for each. \code{\link{calibrate_workflow}} refuses a workflow that already
-contains this adjustment.
+contains this adjustment. A workflow made by \code{\link{calibrated_workflow}} is
+calibrated already; adding this adjustment to it calibrates a second time, without
+a message.
 
-Case weights of the workflow affect the model only. The adjustment never sees
-them and learns unweighted; \code{print()} says so.
+Calibration can make a good model worse, above all with a small calibration set.
+Compare the calibrated with the uncalibrated model by the mean squared error, on
+rows that trained neither.
 
 If the new data contain the outcome, \code{augment()} on a fitted workflow also
 returns \code{.resid}. In workflows 1.3.0 this is the residual of the model
@@ -71,6 +74,17 @@ before any adjustment of a tailor, not of the calibrated prediction. Subtract
 The adjustment needs \pkg{tailor}, but not \pkg{probably}. A fitted workflow that
 was saved with \code{saveRDS()} predicts in a new session in which only
 \pkg{workflows} is attached; tailor and vennabers must be installed there.
+}
+\section{Case weights and sampling}{
+Case weights of the workflow affect the model only. The adjustment never sees
+them and learns unweighted; \code{print()} says so.
+
+Every calibration row counts once. A table with one row per cell and a column of
+counts therefore gives wrong predictions, without an error: expand it to one row
+per observation first.
+
+The calibrated predictions refer to cases that are sampled like the calibration
+rows, not to the population behind survey weights.
 }
 \seealso{
 \code{\link{adjust_venn_abers_probability}} for class probabilities,

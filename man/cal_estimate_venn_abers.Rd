@@ -42,7 +42,8 @@ which the probabilities of the calibration set are rounded, as in
 \code{\link{venn_abers}}.}
 \item{bounds}{\code{TRUE} makes \code{cal_apply()} add the lower and upper
 Venn-Abers value of the event as columns \code{.pred_va_lower} and
-\code{.pred_va_upper}, for a binary outcome only.}
+\code{.pred_va_upper}, for a binary outcome only. They are two probabilities, one for
+each label the new case can have, and not a confidence interval.}
 \item{m, epsilon}{The moderation of \code{\link{venn_abers_regression}}, for a
 numeric outcome only: \code{m} is one whole number with
 \eqn{1 \le m \le \lfloor(k-1)/2\rfloor} for \eqn{k} calibration rows, default 1.
@@ -80,12 +81,28 @@ The bounds of a numeric prediction concern a regularized conditional expectation
 They are not confidence or prediction intervals for individual outcomes; see
 \code{\link{venn_abers_regression}}.
 
-The calibration learns unweighted, which \code{print()} says: a data frame of
-predictions does not show whether the model was fitted with case weights.
+Calibration can make a good model worse, above all with a small calibration set.
+Compare the calibrated with the uncalibrated model by a proper score, such as
+\code{\link{log_loss}} or \code{\link{brier_score}}, or by the mean squared error,
+on rows that trained neither.
 
 The function needs \pkg{probably}, but not \pkg{tailor}. A calibration that was
 saved with \code{saveRDS()} works in a new session in which only \pkg{probably} is
 attached; vennabers must be installed there.
+}
+\section{Case weights and sampling}{
+The calibration learns unweighted, which \code{print()} says: a data frame of
+predictions does not show whether the model was fitted with case weights.
+
+Every calibration row counts once. A table with one row per cell and a column of
+counts therefore gives wrong predictions, without an error: expand it to one row
+per observation first. Do not oversample a class in \code{.data} either.
+
+The calibrated predictions refer to cases that are sampled like the calibration
+rows, not to the population behind survey weights or a case-control design. Class
+weights lose most of their effect on decisions at a probability of 0.5, because
+the calibration restores the class frequencies of its rows. Use a smaller
+threshold to find more cases of a rare class.
 }
 \section{Multiclass}{
 The validity statement of Venn-Abers prediction holds for each binary subproblem,
