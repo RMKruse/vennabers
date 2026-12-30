@@ -60,6 +60,20 @@ size_search <- function(method, candidates = 2, iter = 1) {
     control = tune::control_bayes(save_pred = TRUE, seed = 4))
 }
 
+# A split of local rows: the first two thirds train and the rest calibrates.
+first_rows <- function(d) rsample::make_splits(list(analysis = seq_len(nrow(d) * 2 / 3), assessment = seq(floor(nrow(d) * 2 / 3) + 1, nrow(d))), d)
+
+# A pairwise model search. The joint strategy also resamples the global data. Its
+# Grid is one Cartesian grid over the pairs, without a search inside a pair. Its
+# Bayes search runs inside every pair, so one global resample keeps it short.
+pairwise_search <- function(method, strategy) {
+  model <- size_search(method)
+  if (strategy == "two_stage") return(list(strategy = strategy, model = model))
+  if (method == "grid") return(list(strategy = strategy, model = model[c("method", "grid")], joint_resamples = model$resamples))
+  list(strategy = strategy, model = model,
+    joint_resamples = function(d) withr::with_seed(2, rsample::mc_cv(d, prop = .6, times = 1)))
+}
+
 # An audited search over the number of predictors. The engine's predictions
 # ignore the weights, so a search without them is the same search.
 audited_search <- function(audit, data, tuning, ..., size = quote(tune::tune("size")), compare = TRUE) {
@@ -83,14 +97,42 @@ expect_audited <- function(audit, data, ..., info) {
   testthat::expect_true(all(vapply(fits, function(one) identical(one$weights, as.double(data$w)[match(one$id, data$id)]), NA)), info = info)
   testthat::expect_identical(setdiff(unlist(lapply(fits, `[[`, "columns")), c("id", paste0("x_poly_", 1:6))), character(), info = info)
   if (is.null(found$plain)) return(invisible(found))
-  # Rows, candidates, scores, calibrators and predictions are those without weights.
+  # Rows, candidates, scores, reused pair fits, calibrators and predictions are those without weights.
   testthat::expect_identical(lapply(found$plain$fits, `[`, c("id", "y", "columns")), lapply(fits, `[`, c("id", "y", "columns")), info = info)
   searched <- function(x) if (is.list(x) && !is.data.frame(x)) {
-    if (!is.null(x$candidates)) x[c("chosen", "selected", "candidates", "scores", "resamples", "stop_reason", "attempts", "cost")] else lapply(x, searched)
+    if (!is.null(x$candidates)) x[c("chosen", "selected", "candidates", "scores", "resamples", "stop_reason", "attempts", "cost", "budget")] else lapply(x, searched)
   }
   plain <- venn_abers_tuning(found$plain$fitted)
-  testthat::expect_identical(searched(tuning[c("models", "calibration")]), searched(plain[c("models", "calibration")]), info = info)
+  searches <- c("models", "calibration", "joint")
+  testthat::expect_identical(searched(tuning[searches]), searched(plain[searches]), info = info)
   testthat::expect_identical(predict(found$weighted$fitted, data[1:9, c("id", "x")]), predict(found$plain$fitted, data[1:9, c("id", "x")]), info = info)
+  invisible(found)
+}
+
+# expect_audited() for pairwise models, with a split of either kind.
+expect_audited_pairs <- function(audit, data, tuning, split = "inductive", ...) {
+  splits <- list(inductive = list(method = "inductive"), cross = list(method = "cross", v = 2))
+  do.call(expect_audited, c(list(audit, data, tuning, classification = "ovo", model_training = "pairwise", ...), splits[[split]]), quote = TRUE)
+}
+# A calibration search on S. The final pair models learn on F, and print() counts
+# a row of weight zero in F once for every pair that calibrates with it.
+expect_audited_pair_calibration <- function(method, strategy, compare) {
+  audit <- weight_audit("classification")
+  data <- audit_data(three_classes(360))
+  tuning <- list(strategy = if (strategy == "fixed") "joint" else strategy, calibration = option_search(method, "loss"), selection_prop = .6)
+  if (strategy != "fixed") tuning$model <- pairwise_search(method, strategy)$model
+  label <- paste(method, strategy)
+  found <- expect_audited_pairs(audit, data, tuning, loss = quote(tune::tune("option")), calibration_prop = .4,
+    size = if (strategy == "fixed") 2L else quote(tune::tune("size")), compare = compare, info = label)
+  roles <- venn_abers_tuning(found$weighted$fitted)$calibration$roles
+  fits <- found$weighted$fits
+  testthat::expect_true(all(fits[[1L]]$id %in% data$id[roles$assessment]), info = label)
+  models <- state_of(found$weighted$fitted)$pair_models
+  rows <- function(part) lapply(unname(models), function(model) roles$analysis[model$rows][model$folds$Inductive1[[part]]])
+  # Searches inside the pairs may lie between the final fits of two pairs.
+  testthat::expect_true(all(lapply(rows("analysis"), function(i) data$id[i]) %in% lapply(fits, `[[`, "id")), info = label)
+  testthat::expect_identical(state_of(found$weighted$fitted)$case_weights$zero_calibration_rows,
+    sum(as.double(data$w)[unlist(rows("assessment"))] == 0), info = label)
   invisible(found)
 }
 
@@ -104,6 +146,14 @@ tuned_data <- function(n = 240) withr::with_seed(7, {
     class = factor(c("a", "b", "c")[1L + (signal > .3) + (signal > 2)]),
     y = signal + stats::rnorm(n))
 })
+
+# Three classes for pairs of glm fits, which do not converge on the separable
+# classes above.
+tuned_pair_data <- function(n) {
+  data <- tuned_data(n)
+  data$class <- cut(data$y, c(-Inf, .3, 2, Inf), labels = c("a", "b", "c"))
+  data[c("x", "z", "class", "w")]
+}
 
 # A search over the tune() ID `option`, the loss or `epsilon` of the calibration.
 option_search <- function(method, option) {

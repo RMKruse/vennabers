@@ -207,13 +207,12 @@ column or not; every other extra column stays an error. Declare the column with
 \code{tune::fit_resamples()} stop, because workflows then builds the object anew.
 
 With \code{tuning}, every candidate of a Grid or Bayes search learns with the
-weights of its own training rows, also in the calibration search and under
-\code{postprocessing}. The selection metrics count every assessment row once, as
-tune does for importance weights. The functions for \code{resamples},
-\code{selection_split} and \code{splits} receive the data without the weight
-column. A Bayes search with case weights cannot tune a parameter with the ID
-\code{weights}. With \code{model_training = "pairwise"}, a weighted \code{fit()}
-with \code{tuning} currently stops instead of ignoring the weights.
+weights of its own training rows, also in every class pair, in the calibration
+search and under \code{postprocessing}. The selection metrics count every
+assessment row once, as tune does for importance weights. The functions for
+\code{resamples}, \code{joint_resamples}, \code{selection_split} and
+\code{splits} receive the data without the weight column. A Bayes search with
+case weights cannot tune a parameter with the ID \code{weights}.
 
 Weights may be zero, but not negative, missing or infinite. Every class needs a
 row with positive weight in every base training set, also in every fold, class

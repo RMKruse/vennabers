@@ -26,14 +26,8 @@
     stop("Engine ", sQuote(spec$engine), " of ", class(spec)[1L], "() does not support case weights. ",
          "Choose another engine, or fit without the weights.", call. = FALSE)
   }
-  tuning <- parameters$requested$tuning
-  # The pairwise searches do not use the weights yet, and none may ignore them.
-  if (!is.null(tuning) && identical(parameters$requested$model_training, "pairwise")) {
-    stop("calibrated_workflow() does not use case weights yet with `tuning` and pairwise model training. ",
-         "Use `model_training = \"shared\"`, or fit without `add_case_weights()` and without the weight column.", call. = FALSE)
-  }
   # tune_bayes() passes the parameters by their IDs, next to the weights of parsnip.
-  for (search in tuning[c("model", "calibration")]) if (identical(search$method, "bayes") && "weights" %in% search$ids) {
+  for (search in parameters$requested$tuning[c("model", "calibration")]) if (identical(search$method, "bayes") && "weights" %in% search$ids) {
     stop("A Bayes search with case weights cannot tune a parameter with the ID `weights`; choose another ID.", call. = FALSE)
   }
   invisible(NULL)
