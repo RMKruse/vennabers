@@ -105,8 +105,18 @@ update.vennabers_grid <- function(object, ..., fresh = FALSE) {
   .replace_engine_arguments(object, rlang::enquos(...))
 }
 
-# tune finalizes every model spec, also one without parameters. Callback
-# settings are fixed in the functions, so nothing else may be replaced.
+# tune finalizes every model spec, also one without parameters. The searches of
+# a calibrated workflow run inside fit(), so tune has nothing to fill in.
+#' @export
+update.vennabers <- function(object, ..., fresh = FALSE) {
+  if (...length()) {
+    stop("The model of a calibrated workflow has no parameters to update; ",
+         "build a new workflow with calibrated_workflow().", call. = FALSE)
+  }
+  object
+}
+
+# Callback settings are fixed in the functions, so nothing may be replaced.
 #' @export
 update.vennabers_adapter <- function(object, ..., fresh = FALSE) {
   if (...length()) {
