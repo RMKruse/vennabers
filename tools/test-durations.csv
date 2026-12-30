@@ -156,3 +156,4 @@
 "test-tuning-case-weights-pairwise-bayes.R",63.448
 "test-tuning-case-weights-pairwise-grid.R",52.769
 "test-tuning-case-weights-pairwise.R",26.482
+"test-base-workflow-check.R",14.9

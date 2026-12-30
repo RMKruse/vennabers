@@ -3,7 +3,8 @@
 fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NULL, ...) {
   .validate_dots(...)
   if (inherits(parameters, "vennabers_adapter_callbacks")) return(.fit_model_adapter(x, y, parameters, weights))
-  raw <- .calibrated_fit_data(x, y, base_workflow, outcome, parameters)
+  .check_base_workflow(base_workflow, outcome, parameters$requested)
+  raw <- .calibrated_fit_data(x, y, outcome, parameters)
   .validate_case_weights(weights, base_workflow, names(x), parameters)
   settings <- parameters$requested
   if (!is.null(settings$seed)) .local_seed(settings$seed)
@@ -34,15 +35,22 @@ fit_vennabers <- function(x, y, base_workflow, outcome, parameters, weights = NU
   .fit_calibrated_components(base_workflow, raw, outcome, parameters, plan, weights)
 }
 
-.calibrated_fit_data <- function(x, y, base_workflow, outcome, parameters) {
+# Runs once per fit, before its first base fit. The candidates of its searches
+# are not checked again: they differ from this workflow only in the values of the
+# placeholders that a search resolves, and any other placeholder stops here.
+.check_base_workflow <- function(base_workflow, outcome, settings) {
   .integration_packages()
-  settings <- parameters$requested
   # A saved specification can be fitted in a session without its optional packages.
   if (!is.null(settings$tuning)) .tuning_packages()
   .postprocessing_packages(settings$postprocessing)
-  regression <- settings$mode == "regression"
   .validate_base_workflow(base_workflow, outcome, settings$classification,
-                          allow_tune = !is.null(settings$tuning$model), postprocessing = settings$postprocessing)
+                          searched = as.character(settings$tuning$model$ids), postprocessing = settings$postprocessing)
+}
+
+# The checked data of a fit or of one candidate, whose rows are a resample.
+.calibrated_fit_data <- function(x, y, outcome, parameters) {
+  settings <- parameters$requested
+  regression <- settings$mode == "regression"
   .validate_names(names(x), "input column")
   if (is.data.frame(y) && ncol(y) == 1L) y <- y[[1L]]
   classes <- .validate_truth(y, outcome, settings$classification, settings$mode)

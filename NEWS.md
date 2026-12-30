@@ -86,6 +86,11 @@
 - `predict()` on a multiclass workflow with a shared model no longer builds
   the detail table that only `venn_abers_details()` returns. No result
   changes.
+- `fit()` with `tuning` checks the base workflow once and no longer again for
+  every candidate of a search. A joint Bayes search with pairwise training took
+  about a fifth less time. No result changes. If the base workflow of a finished
+  specification was replaced and has a `tune()` placeholder that no search
+  resolves, `fit()` now says so before the first fit, in every kind of search.
 
 ## Compatibility with tidymodels
 

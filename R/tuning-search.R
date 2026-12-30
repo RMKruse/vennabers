@@ -64,7 +64,7 @@ fit_vennabers_proxy <- function(x, y, outcome, parameters, ...) {
       data[[outcome]] <- y
       .fit_base_model(candidate$workflow, data, parameters$counter, weights)
     } else {
-      data <- .calibrated_fit_data(x, y, candidate$workflow, outcome, candidate$parameters)
+      data <- .calibrated_fit_data(x, y, outcome, candidate$parameters)
       seed <- candidate$parameters$requested$seed
       if (!is.null(seed)) .local_seed(seed)
       .fit_calibrated_components(candidate$workflow, data, outcome,

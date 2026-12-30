@@ -56,7 +56,8 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
          "e.g. `function(data) ", provider, "`, or use `postprocessing$",
          if (postprocessing$strategy == "holdout") "prop" else "v", "`.", call. = FALSE)
   }
-  mode <- .validate_base_workflow(workflow, outcome, classification, allow_tune = !is.null(tuning),
+  # With `tuning`, .validate_tuning() compares the placeholders with the searches.
+  mode <- .validate_base_workflow(workflow, outcome, classification, searched = if (is.null(tuning)) character(),
                                   postprocessing = postprocessing)
   if (!is.null(postprocessing)) workflow <- .postprocessing_workflow(workflow, postprocessing)
   if (!is.null(schema)) {
@@ -238,7 +239,8 @@ outcome_names.vennabers_workflow <- function(x, data = NULL, ...) {
   outcome
 }
 
-.validate_base_workflow <- function(workflow, outcome, classification, allow_tune = FALSE, postprocessing = NULL) {
+# `searched` holds the tune() IDs that a search resolves; NULL accepts every ID.
+.validate_base_workflow <- function(workflow, outcome, classification, searched, postprocessing = NULL) {
   if (!inherits(workflow, "workflow")) stop("`workflow` must be an unfitted workflow.", call. = FALSE)
   fitted <- tryCatch(workflows::extract_fit_parsnip(workflow), error = function(e) NULL)
   if (!is.null(fitted)) stop("`workflow` is already fitted.", call. = FALSE)
@@ -274,6 +276,8 @@ outcome_names.vennabers_workflow <- function(x, data = NULL, ...) {
       stop("Base formula outcome must be the raw column ", sQuote(outcome), ".", call. = FALSE)
     }
   }
-  if (!allow_tune && nrow(generics::tune_args(workflow))) stop("Resolve all tune() placeholders before calibration.", call. = FALSE)
+  if (!is.null(searched) && !all(generics::tune_args(workflow)$id %in% searched)) {
+    stop("Resolve all tune() placeholders before calibration.", call. = FALSE)
+  }
   spec$mode
 }
