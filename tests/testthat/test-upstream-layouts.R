@@ -107,6 +107,28 @@ testthat::test_that("case weights of a base workflow are found under any wording
   }
 })
 
+testthat::test_that("the warning of a workflow without case weights is read once and compared again when it changes", {
+  skip_if_no_integration()
+  data <- layout_data()
+  data$w <- hardhat::importance_weights(rep(1:4, 30))
+  weighted <- workflows::add_case_weights(layout_base(), w)
+  original <- workflows::remove_case_weights
+  empty <- 0L
+  testthat::local_mocked_bindings(remove_case_weights = function(x) {
+    if (!length(x$pre$actions)) empty <<- empty + 1L
+    original(x)
+  }, .package = "workflows")
+  for (i in 1:3) calibrated_workflow(layout_base(), "truth")
+  testthat::expect_identical(empty, 1L)
+  # cli formats the warning for the console, so its text can change in a session.
+  for (options in list(list(cli.num_colors = 1L), list(cli.num_colors = 256L), list(cli.num_colors = 1L, cli.width = 20L))) {
+    withr::with_options(options, {
+      testthat::expect_s3_class(calibrated_workflow(layout_base(), "truth"), "workflow")
+      expect_error_text(calibrated_workflow(weighted, "truth"), "base workflow must not carry case weights")
+    })
+  }
+})
+
 testthat::test_that("changed workflow actions stop the fit that reads them", {
   skip_if_no_integration()
   data <- layout_data()

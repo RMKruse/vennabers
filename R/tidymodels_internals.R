@@ -72,6 +72,10 @@
 # warns when the workflow has none. An empty workflow shows how that warning
 # reads in the installed version. Only the same warnings count as absence, so
 # an unexpected one rejects the workflow instead of letting weights through.
+# Formatting the warning is slow, and resampling asks several times per fold, so
+# the last one is kept. Its text also depends on the colours and width of the
+# console: a different text is compared again, never taken for case weights.
+.absent_weights <- new.env(parent = emptyenv())
 .has_case_weights <- function(workflow) {
   removal_warnings <- function(workflow) {
     messages <- character()
@@ -81,9 +85,15 @@
     })
     messages
   }
+  remove <- workflows::remove_case_weights
+  found <- removal_warnings(workflow)
+  if (length(found) && identical(found, .absent_weights$warnings) &&
+      identical(remove, .absent_weights$remove)) return(FALSE)
   absent <- removal_warnings(workflows::workflow())
   if (!length(absent)) .layout_error("workflows", "remove_case_weights()", "no case weights", " warning")
-  !identical(removal_warnings(workflow), absent)
+  .absent_weights$warnings <- absent
+  .absent_weights$remove <- remove
+  !identical(found, absent)
 }
 
 # The column of `data` that add_case_weights() names, or none. The selection is

@@ -63,8 +63,10 @@ calibrated_workflow <- function(workflow, outcome, ..., predictors = NULL,
   if (!is.null(schema)) {
     if (!identical(mode, schema$mode)) stop("Base workflow mode must agree with `schema`.", call. = FALSE)
     pre <- workflows::extract_preprocessor(workflow)
-    template <- if (inherits(pre, "recipe")) .recipe_template(pre)
-    if (!is.null(template)) .schema_encoded_data(template, schema, truth = TRUE, weights = .recipe_weight_column(workflow))
+    # No local copy of the template: the stored outcome selector keeps this frame.
+    if (inherits(pre, "recipe") && !is.null(.recipe_template(pre))) {
+      .schema_encoded_data(.recipe_template(pre), schema, truth = TRUE, weights = .recipe_weight_column(workflow))
+    }
   }
   regression <- mode == "regression"
   if ((regression || classification == "binary") && explicit[["model_training"]]) {

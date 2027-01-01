@@ -36,6 +36,19 @@ testthat::test_that("an encoded schema is kept by the fit and decodes its predic
   testthat::expect_true(TRUE)
 })
 
+testthat::test_that("a calibrated workflow stores the data of its base recipe only in the recipe", {
+  skip_if_no_integration("recipes")
+  list2env(schema_logistic_case(), environment())
+  base <- workflows::workflow() |>
+    workflows::add_recipe(recipes::recipe(reformulate(setdiff(names(data), outcome), outcome), data = data)) |>
+    workflows::add_model(parsnip::logistic_reg(engine = "glm"))
+  model <- calibrated_workflow(base, outcome, schema = schema, seed = 42)
+  # The selector keeps the frame it was written in, and every saved fit holds it.
+  frame <- rlang::quo_get_env(workflows::extract_preprocessor(model)$outcomes)
+  testthat::expect_true("schema" %in% names(frame))
+  testthat::expect_identical(names(Filter(is.data.frame, as.list(frame, all.names = TRUE))), character())
+})
+
 testthat::test_that("data, plans and requests that conflict with the schema are rejected", {
   skip_if_no_integration("tune", "yardstick")
   list2env(schema_logistic_case(), environment())
