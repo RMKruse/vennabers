@@ -45,3 +45,4 @@ sigmoid-holdout.R,suite,tests/testthat/test-sigmoid-processes.R,Suite sources th
 tailor-holdout.R,suite,tests/testthat/test-tailor-processes.R,Suite sources the complete example and checks native outer evaluation.
 tailor-multiclass-holdout.R,suite,tests/testthat/test-tailor-multiclass-processes.R,Suite sources the complete example before fresh-process RDS checks.
 tailor-regression-holdout.R,suite,tests/testthat/test-tailor-regression-processes.R,Suite sources the complete example before fresh-process RDS checks.
+tailor-venn-abers.R,suite,tests/testthat/test-probably-component.R,Suite sources the complete example for the tailor steps and the probably calibration without warnings.

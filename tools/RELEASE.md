@@ -74,7 +74,7 @@ The package acceptance tool runs unmapped tutorials in fresh processes and
 checks the core without integration packages and all Rd examples. Its
 `acceptance-v09-example-coverage.csv` maps the larger installed examples to
 their full-suite owners. Therefore run it only after the complete suite passes
-with no skips on this archive. All 46 installed files are accounted for across
+with no skips on this archive. All 47 installed files are accounted for across
 suite, core, helpers and standalone examples.
 
 Run `R CMD check --as-cran /absolute/path/to/vennabers_1.2.0.tar.gz` from a
