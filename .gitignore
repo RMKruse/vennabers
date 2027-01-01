@@ -39,6 +39,8 @@ docs/
 # Keep the executable migration check from 0.9.0.
 !/tools/migration-v09.R
 !/tools/test-migration-v09.R
+# Keep the check that objects saved with earlier 1.x releases predict as before.
+!/tools/saved-fits.R
 # Keep the v0.9 acceptance matrices and benchmark sources available in fresh checkouts.
 !/tools/acceptance-v09-matrix.R
 !/tools/benchmark-v08.R

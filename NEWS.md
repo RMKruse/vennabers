@@ -1,4 +1,11 @@
-# vennabers (development version)
+# vennabers 1.2.0
+
+This release adds case weights for the base model of `calibrated_workflow()`
+and Venn-Abers calibration as a step of a tailor and as a calibration for
+probably. No argument or default changes: code written for 1.1.0 runs unchanged
+and gives the same results, except for `calibrate_workflow()` with a
+`hardhat::frequency_weights()` column in the calibration data, which is now an
+error (see "New errors"). Fits saved with 1.0.0 or 1.1.0 predict as before.
 
 ## New features
 

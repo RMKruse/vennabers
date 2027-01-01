@@ -64,8 +64,9 @@ follows the newer path: it clips the probability to `[eps, 1 - eps]` with the
 double-precision machine epsilon and passes its logit on. Its reference values
 come from the same pinned `_SigmoidCalibration`, given these logits; on the
 stored inputs they equal the output of `CalibratedClassifierCV` 1.10.0 for a
-classifier with only `predict_proba` bit for bit. Last checked on 2026-12-19 with scikit-learn 1.10.0 by
-`tools/sigmoid-reference-review.py` in the source repository.
+classifier with only `predict_proba` bit for bit. Last checked on 2027-01-01
+with scikit-learn 1.10.0 by `tools/sigmoid-reference-review.py` in the source
+repository.
 
 - Classification cores: maximum absolute difference `1e-10`, no relative part.
   The `1e-6` input row-sum check (`1e-8` in 1.0.0) is a separate validation
@@ -171,11 +172,11 @@ randomized sets) with 17,444 new rows, the 105 Cross cases with their folds
 model with case weights, see below. As a control, the main reference matches
 vennabers everywhere (at most `1.22e-15`) when multiclass rows are normalized as
 vennabers normalizes them; MAPIE and the main reference do not normalize rows
-themselves. Last checked on 2026-12-30 with the vennabers 1.2 development
-sources, R 4.6.1 and Python 3.12 (NumPy 2.5.4) on macOS arm64; the earlier
-runs with calibrated-explanations 1.0.2, on 2026-10-25 with vennabers 1.0.0,
-on 2026-10-28 and on 2026-10-29 at the 1.1 minor checkpoint, gave identical
-results.
+themselves. Last checked on 2027-01-01 at the 1.2 minor checkpoint with the
+vennabers 1.2 development sources, R 4.6.1 and Python 3.12 (NumPy 2.5.4) on
+macOS arm64; the earlier runs with calibrated-explanations 1.0.2, on 2026-10-25
+with vennabers 1.0.0, on 2026-10-28 and on 2026-10-29 at the 1.1 minor
+checkpoint, gave identical results.
 
 ### MAPIE
 
@@ -282,8 +283,8 @@ results.
   (`fast_ivap/sklearn.py`), identical to the files of that commit; the
   compiled core comes from the wheel. MIT licence (Paolo Toccaceli, Royal
   Holloway, University of London); installed only in the temporary
-  environment, no code is taken over. Last checked on 2026-10-29 at the 1.1
-  minor checkpoint with the vennabers 1.1 development sources, R 4.6.1 and
+  environment, no code is taken over. Last checked on 2027-01-01 at the 1.2
+  minor checkpoint with the vennabers 1.2 development sources, R 4.6.1 and
   Python 3.12 (NumPy 2.5.4) on macOS arm64, by
   `tools/counter-comparison-fast-ivap.py`; the first run on 2026-10-28 gave
   identical results.
@@ -339,8 +340,8 @@ results.
 ### reliabilitydiag
 
 - **Version:** reliabilitydiag 0.2.1 from CRAN, with dplyr 1.2.1 and tibble
-  3.3.1 and without monotone. Last checked on 2026-10-29 at the 1.1 minor
-  checkpoint with the vennabers 1.1 development sources, R 4.6.1 on macOS
+  3.3.1 and without monotone. Last checked on 2027-01-01 at the 1.2 minor
+  checkpoint with the vennabers 1.2 development sources, R 4.6.1 on macOS
   arm64, by `tools/corp-parity-reliabilitydiag.R`; the first run on 2026-10-21
   with vennabers 1.0.0 gave identical results.
 - **Compared:** the CORP estimate and both resampling bands of `corp_plot()`
