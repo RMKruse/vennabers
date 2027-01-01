@@ -11,6 +11,19 @@ coverage_table <- function(coverage) {
   files[order(files$percent, files$file), ]
 }
 
+# The instrumented package calls covr when it loads. Some tests start R with only
+# the library of the package under test and R's own one, so covr and everything
+# it imports must also be in the former.
+provide_covr <- function(library, from = .libPaths()) {
+  installed <- installed.packages(lib.loc = from)
+  needed <- c("covr", tools::package_dependencies("covr", installed, recursive = TRUE)[["covr"]])
+  base <- rownames(installed)[installed[, "Priority"] %in% "base"]
+  needed <- setdiff(needed, c(base, list.files(library)))
+  copied <- file.copy(find.package(needed, lib.loc = from), library, recursive = TRUE)
+  if (!all(copied)) stop("Could not copy to the test library: ", paste(needed[!copied], collapse = ", "))
+  invisible(needed)
+}
+
 # Runs inside the covr subprocess, where the instrumented package comes first
 # on the library path.
 coverage_tests <- function(root, processes, output) {
@@ -19,6 +32,7 @@ coverage_tests <- function(root, processes, output) {
     MKL_NUM_THREADS = "1", VECLIB_MAXIMUM_THREADS = "1",
     NOT_CRAN = "true",
     R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+  provide_covr(dirname(find.package("vennabers")))
   test_dir <- file.path(find.package("vennabers"), "tests", "testthat")
   files <- order_tests(list.files(test_dir, "^test-.*[.]R$"),
     read.csv(file.path(root, "tools", "test-durations.csv")))

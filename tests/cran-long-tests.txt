@@ -1,9 +1,13 @@
+test-base-workflow-check.R
 test-binary-bayes.R
 test-binary-ensemble-processes.R
 test-binary-ensemble.R
 test-binary-grid.R
+test-case-weights.R
 test-cross-multiclass-workflow.R
 test-cross-workflow.R
+test-details-scoring.R
+test-fit-best.R
 test-fold-names.R
 test-fresh-processes.R
 test-frozen-multiclass-processes.R
@@ -74,6 +78,7 @@ test-tailor-regression-processes.R
 test-tailor-regression.R
 test-tuning-case-weights-audit.R
 test-tuning-case-weights-calibration.R
+test-tuning-case-weights-errors.R
 test-tuning-case-weights-pairwise-bayes.R
 test-tuning-case-weights-pairwise-grid.R
 test-tuning-case-weights-pairwise.R

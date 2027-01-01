@@ -8,12 +8,12 @@ and has no additional R dependencies. Run from a fresh checkout of the
 candidate commit. Disposable archives, installed libraries, logs and RDS
 results belong outside `.scratch`; keep only the Markdown result summary there.
 
-The commands below are those of 1.1.0, with 1.0.0 (tag `v1.0.0`) as the
-previous release; `--ref v1.1.0` is the release branch, whose tip must be the
+The commands below are those of 1.2.0, with 1.1.0 (tag `v1.1.0`) as the
+previous release; `--ref v1.2.0` is the release branch, whose tip must be the
 candidate commit. For a later release, use its versions in the commands. The
 `archive-comparison` and `performance-comparison` workflows on this branch
-compare with 1.1.0 by default. While 1.1.0 is not on CRAN, pass
-`-f previous_ref=<submitted commit>`; to compare with another release, pass
+compare with 1.1.0 from CRAN by default. While 1.1.0 is not on CRAN, pass
+`-f previous_ref=v1.1.0`; to compare with another release, pass
 `-f previous=<version>`.
 
 ## One-time setup
@@ -52,13 +52,13 @@ and share the specific hashed archive for all checks of the same candidate.
 Install and check that archive, keeping output in a temporary directory:
 
 ```sh
-R CMD INSTALL --install-tests --library=/absolute/path/to/new-lib /absolute/path/to/vennabers_1.1.0.tar.gz
+R CMD INSTALL --install-tests --library=/absolute/path/to/new-lib /absolute/path/to/vennabers_1.2.0.tar.gz
 Rscript --vanilla tools/test-build-candidate.R
 Rscript --vanilla tools/test-verify.R
 Rscript --vanilla tools/test-acceptance-v09-package.R
 Rscript --vanilla tools/test-migration-v09.R
-Rscript --vanilla tools/verify.R 4 /absolute/path/to/vennabers_1.1.0.tar.gz
-Rscript --vanilla tools/acceptance-v09-package.R /absolute/path/to/new-lib /absolute/path/to/deps /absolute/path/to/vennabers_1.1.0.tar.gz /absolute/path/to/package-evidence
+Rscript --vanilla tools/verify.R 4 /absolute/path/to/vennabers_1.2.0.tar.gz
+Rscript --vanilla tools/acceptance-v09-package.R /absolute/path/to/new-lib /absolute/path/to/deps /absolute/path/to/vennabers_1.2.0.tar.gz /absolute/path/to/package-evidence
 ```
 
 Create the installation library before `R CMD INSTALL`. The complete suite
@@ -77,7 +77,7 @@ their full-suite owners. Therefore run it only after the complete suite passes
 with no skips on this archive. All 46 installed files are accounted for across
 suite, core, helpers and standalone examples.
 
-Run `R CMD check --as-cran /absolute/path/to/vennabers_1.1.0.tar.gz` from a
+Run `R CMD check --as-cran /absolute/path/to/vennabers_1.2.0.tar.gz` from a
 temporary working directory. Leave `NOT_CRAN` unset for the short CRAN profile:
 `tests/cran-long-tests.txt` explicitly lists the longer process/worker and
 integration matrix files excluded there, without removing them from the
@@ -98,6 +98,7 @@ All these sources are committed and excluded from the R source package by
 | `acceptance-v09-package.R` and coverage CSV | Installation, core-only operation, load orders, installed tutorials and static Python/network scan |
 | `acceptance-v09-matrix.R` | 80 original Grid/Bayes cases and 40 targeted postprocessing cases; CLI and optional `MATRIX_ONLY` selection documented in its header |
 | `migration-v09.R` | Migration from the fixed 0.9.0 commit, 22 representative saved-object/refit paths |
+| `saved-fits.R` | Objects saved with an earlier 1.x release: the 22 cases of `migration-v09.R` and three unfitted specifications must predict, print and return details and tuning records exactly as before; see "Saved fits (1.x)" |
 | `xgboost-early-stopping.R` | Real XGBoost early-stopping fits on every local fit; xgboost stays outside `Suggests`, so install it in a throwaway library and pass that after the candidate library |
 | `ecosystem.R` | Case weights and the tailor components with workflowsets, racing from finetune and a real XGBoost model, compared with plain weighted fits and the manual functions; see "Ecosystem check (1.x)" |
 | `corp-parity-reliabilitydiag.R` | Counter-comparison of the CORP estimate and both resampling bands of `corp_plot()` with reliabilitydiag 0.2.1 (48 runs); reliabilitydiag stays outside `Suggests`, so pass a throwaway library holding it |
@@ -129,7 +130,7 @@ the performance comparison. `R-CMD-check` runs by itself only on pushes to
 `main`, so start it by hand on the candidate ref:
 
 ```sh
-gh workflow run R-CMD-check.yaml --ref v1.1.0
+gh workflow run R-CMD-check.yaml --ref v1.2.0
 ```
 
 **Text-only correction.** A new candidate is a text-only correction of the
@@ -220,6 +221,20 @@ outside the package; any difference stops the script. The lines `limit` name
 what does not work today and is documented in `vignettes/tuning.Rmd`. A line
 `CHANGED` does not fail the run: check the limit again and change the vignette.
 stacks is not tested.
+
+## Saved fits (1.x)
+
+Objects saved with an earlier 1.x release must work as before. Run this once per
+earlier minor, each installed in its own library; it takes about a minute:
+
+```sh
+Rscript --vanilla tools/saved-fits.R <previous-lib> <candidate-lib> <deps-lib> /absolute/path/to/new-temporary-out-dir
+```
+
+Any difference in predictions, details, tuning records or printed output is
+named and makes the exit status 1. The specifications are fitted only by the
+candidate, so a documented "Changed result" of a minor in between can show up
+there.
 
 ## Sigmoid procedure reference (1.x)
 
@@ -408,10 +423,10 @@ complete suite passes, from a checkout of the candidate:
 
 ```sh
 Rscript --vanilla tools/test-archive-comparison.R
-Rscript --vanilla tools/archive-comparison.R <previous> /absolute/path/to/vennabers_1.1.0.tar.gz /absolute/path/to/temporary-out-dir
+Rscript --vanilla tools/archive-comparison.R <previous> /absolute/path/to/vennabers_1.2.0.tar.gz /absolute/path/to/temporary-out-dir
 ```
 
-`<previous>` is a CRAN version such as `1.0.0` (CRAN archive, or
+`<previous>` is a CRAN version such as `1.1.0` (CRAN archive, or
 `src/contrib` while it is the current release), a source tarball URL, or a
 local source tarball. While the previous release is not on CRAN, pass its
 durable candidate archive. The tool installs both versions into their own
@@ -487,8 +502,8 @@ is the CRAN version of the previous release (default `1.1.0`);
 `previous_ref` builds it from a Git ref instead:
 
 ```sh
-gh workflow run archive-comparison.yaml --ref v1.1.0 -f previous=1.0.0        # 1.0.0 from CRAN
-gh workflow run archive-comparison.yaml --ref v1.1.0 -f previous_ref=v1.0.0   # 1.0.0 from its tag
+gh workflow run archive-comparison.yaml --ref v1.2.0 -f previous=1.1.0        # 1.1.0 from CRAN
+gh workflow run archive-comparison.yaml --ref v1.2.0 -f previous_ref=v1.1.0   # 1.1.0 from its tag
 ```
 
 A release gets its tag `v<version>` on the submitted commit once CRAN has
@@ -523,7 +538,7 @@ single-threaded processes (`RELEASE-ROADMAP-1.x.md` §3.4 and §4,
 ```sh
 Rscript --vanilla tools/test-performance-comparison.R
 Rscript --vanilla tools/performance-comparison.R [--parts new,performance,shared,v09] [--quick] \
-  /absolute/path/to/vennabers_1.0.0.tar.gz /absolute/path/to/vennabers_1.1.0.tar.gz <deps-lib> <out>
+  /absolute/path/to/vennabers_1.1.0.tar.gz /absolute/path/to/vennabers_1.2.0.tar.gz <deps-lib> <out>
 Rscript --vanilla tools/performance-comparison.R --summarize <out>
 Rscript --vanilla tools/performance-comparison.R --combine <out> <run>...
 ```
@@ -883,7 +898,7 @@ script's header.
 
 The reference run happens on the maintainer's machine: Ubuntu 24.04 under
 WSL2, x86_64, 24 cores, 30 GB RAM. Build both source packages there without
-vignettes or manual (the previous one from `git archive v1.0.0`), run
+vignettes or manual (the previous one from `git archive v1.1.0`), run
 `tools/test-performance-comparison.R`, then a smoke run with `--quick`, then
 one run of all parts at measurement size, as above. Its headline must read
 `Reference run – maintainer's machine (WSL2)`; any other headline makes it a
@@ -901,10 +916,10 @@ comparison, it is started by hand on the candidate ref and must also exist on
 `main` to be offered:
 
 ```sh
-gh workflow run performance-comparison.yaml --ref v1.1.0 [-f previous_ref=v1.0.0] [-f quick=true]
+gh workflow run performance-comparison.yaml --ref v1.2.0 [-f previous_ref=v1.1.0] [-f quick=true]
 ```
 
-`previous` (a CRAN version or tarball URL, default `1.0.0`) and `previous_ref`
+`previous` (a CRAN version or tarball URL, default `1.1.0`) and `previous_ref`
 behave as in the archive comparison. A first job checks the helpers
 (`tools/test-performance-comparison.R`) and builds both source packages once,
 without vignettes or manual; every part measures these two archives. Then
