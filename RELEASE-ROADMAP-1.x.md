@@ -17,12 +17,12 @@ hat der Maintainer am 25. Dezember 2026 neu festgelegt ([Karte zu
 **Produktstatus:** Ausgangspunkt ist vennabers 1.0.0, seit dem 7. November
 2026 auf CRAN.
 
-- **1.1** (Abschnitt 4): noch nicht veröffentlicht. Auf dem Branch `v1.1.0`
-  umgesetzt sind Leistungspaket, Releasetreue-Werkzeuge,
-  Paritätsdokumentation und die meisten Fehlerbehebungen. Offen sind die
-  restlichen Tickets des GitHub-Milestones `v1.1.0`, der Minor-Prüfpunkt und
-  die Abnahme eines neuen Kandidaten (#79).
-- **1.2 bis 1.5** (Abschnitte 5 bis 8): geplant, nicht umgesetzt.
+- **1.1** (Abschnitt 4): abgenommen, seit dem 1. Januar 2027 als Vorabversion
+  `v1.1.0` auf GitHub. Die Einreichung bei CRAN steht noch aus.
+- **1.2** (Abschnitt 5): auf dem Branch `v1.2.0` umgesetzt, Kandidat
+  `f63c261` geprüft (#191). Die Veröffentlichung folgt erst nach der
+  CRAN-Annahme von 1.1.0.
+- **1.3 bis 1.5** (Abschnitte 6 bis 8): geplant, nicht umgesetzt.
 
 Die Datei behauptet keine bestandenen Abnahmen; diese belegt das
 Release-Prüfprotokoll.

@@ -1,22 +1,16 @@
 ## Update
 
-This is an update from 1.0.0 to 1.1.0. It fixes bugs found after the first
-release and makes calibrator fits and `cross_venn_abers_regression()`
-predictions faster. No exported function was added or removed, and no argument
-or default changed. `NEWS.md` lists the cases in which results or errors differ
-from 1.0.0.
-
-## Request from the review of 1.0.0
-
-When 1.0.0 was accepted, the reviewers asked for the references in the
-Description field to use the form authors (year) <doi:...>. All five references
-now read that way, with the year in parentheses and no comma before it.
-The two PMLR papers have no DOI and use authors (year) <https:...>.
+This is an update from 1.1.0 to 1.2.0. It adds case weights for the base model
+of `calibrated_workflow()` and three functions that offer the same calibration
+inside the suggested packages tailor and probably. No existing argument or
+default changes. One call is a new error: `calibrate_workflow()` with a column
+of `hardhat::frequency_weights()` in the calibration data, which gave wrong
+probabilities before. `NEWS.md` has the details.
 
 ## Test environments
 
 * Local: macOS 26 arm64, R 4.6.1
-* win-builder: R-release (4.6.2) and R-devel (2026-12-25 r91158)
+* win-builder: R-release (4.6.2) and R-devel (2026-12-27 r91164)
 * GitHub Actions: Ubuntu 24.04, Windows Server 2025, macOS 15 x86_64 and
   arm64, each with R-release (4.6.2) and R-oldrel-1 (4.5.3); Ubuntu with
   R-devel; Ubuntu with the declared minimum versions of the suggested
@@ -30,8 +24,7 @@ The two PMLR papers have no DOI and use authors (year) <https:...>.
 0 errors | 0 warnings | 0 notes
 
 This is the result of the local check with `--as-cran` and of win-builder with
-R-release and R-devel. "CRAN incoming feasibility" is OK there, without a note
-on misspelled words.
+R-release and R-devel.
 
 The completed R-hub checks report no errors, warnings or notes, except on
 Windows (the two macOS machines checked nothing: x86_64 failed to set up R, and
@@ -59,4 +52,4 @@ the GitHub Actions matrix and locally before each release.
 
 ## Reverse dependencies
 
-None on CRAN or Bioconductor (checked on 2026-12-27).
+None on CRAN or Bioconductor (checked on 2027-01-01).
